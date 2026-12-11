@@ -43,14 +43,6 @@ builder.Services.AddDataProtection()
         Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys")))
     .SetApplicationName("BomaFiti");
 
-// Product image upload. Writes to the shared folder both applications serve,
-// with whitelist extension checks and content-signature validation - see the
-// service for why both are necessary.
-builder.Services.Configure<BomaFiti.Services.Shop.SharedUploadSettings>(
-    builder.Configuration.GetSection("SharedUploads"));
-builder.Services.AddScoped<BomaFiti.Services.Shop.IProductImageService,
-    BomaFiti.Services.Shop.ProductImageService>();
-
 // Kestrel caps request bodies at 30 MB by default, and enforces it BEFORE MVC
 // sees the request - so a [RequestSizeLimit] attribute on an action never gets
 // the chance to apply. Raising it here to a little over the 5 MB the image
@@ -69,21 +61,8 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(optio
     options.MultipartBodyLengthLimit = 10 * 1024 * 1024;
 });
 
-builder.Services.AddScoped<Trustline.Shop.IDocumentNumberService,
-    Trustline.Shop.DocumentNumberService>();
-
-// QuestPDF's licence mode must be declared before any document is generated,
-// or it throws at runtime. Community covers organisations under $1M USD
-// annual revenue - revisit if that ceases to be true.
+// QuestPDF's licence mode must be declared before any document is generated.
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
-
-builder.Services.Configure<Trustline.Shop.Documents.SellerSettings>(
-    builder.Configuration.GetSection("Seller"));
-builder.Services.AddScoped<Trustline.Shop.Documents.IShopDocumentGenerator,
-    Trustline.Shop.Documents.ShopDocumentGenerator>();
-builder.Services.AddScoped<BomaFiti.Services.Shop.IShopDocumentMailer,
-    BomaFiti.Services.Shop.ShopDocumentMailer>();
-builder.Services.AddScoped<Trustline.Shop.IStockService, Trustline.Shop.StockService>();
 
 // ---------- Databases ----------
 
@@ -91,24 +70,6 @@ builder.Services.AddScoped<Trustline.Shop.IStockService, Trustline.Shop.StockSer
 builder.Services.AddDbContext<BomaPlatformDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// The optional Shop library has its own schema and context inside Boma Fiti's
-// dedicated database. It is isolated from the Boma platform/Identity schema.
-builder.Services.AddDbContext<Trustline.Shop.ShopDbContext>(options =>
-    options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        npgsql =>
-        {
-            // Migrations live in BomaFiti rather than the library that
-            // defines the context - a class library referenced by two
-            // applications is the wrong place to own schema changes.
-            npgsql.MigrationsAssembly("BomaFiti");
-
-            // A SEPARATE history table per context. EF defaults to one table
-            // per database, which would mix migrations from two assemblies
-            // into a single list with no way to tell them apart - making
-            // rollbacks unsafe and 'migrations list' misleading for both.
-            npgsql.MigrationsHistoryTable("__EFMigrationsHistory_Shop");
-        }));
 builder.Services.AddDbContext<BomaDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection"),
@@ -271,30 +232,6 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseStaticFiles();
-
-// Serve product images from a folder OUTSIDE this application's wwwroot.
-//
-// WHY: Uploaded product images live outside this application's wwwroot so
-// they survive publish and deployment swaps.
-//
-// This is the simple answer for a single server. Moving to object storage
-// later changes where files are written and what goes into ProductImage.Path;
-// it does not change the schema, which is why deferring it is safe.
-var sharedUploadsPath = builder.Configuration["SharedUploads:PhysicalPath"];
-var sharedUploadsRequestPath = builder.Configuration["SharedUploads:RequestPath"] ?? "/uploads";
-
-if (!string.IsNullOrWhiteSpace(sharedUploadsPath))
-{
-    // Created rather than assumed - a missing folder would otherwise throw at
-    // startup on a fresh machine, which is a confusing first experience.
-    Directory.CreateDirectory(sharedUploadsPath);
-
-    app.UseStaticFiles(new StaticFileOptions
-    {
-        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(sharedUploadsPath),
-        RequestPath = sharedUploadsRequestPath
-    });
-}
 
 app.UseRouting();
 

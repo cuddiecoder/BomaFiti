@@ -19,18 +19,18 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="QuestPDF" Version="2026.7.3" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="Trustline.Shop\Trustline.Shop.csproj" />
     <ProjectReference Include="Trustline.Boma\Trustline.Boma.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Trustline.Audit\**\*.cs;Trustline.Boma\**\*.cs;Trustline.Shop\**\*.cs;Trustline.Boma.Tests\**\*.cs" />
-    <Content Remove="Trustline.Audit\**\*;Trustline.Boma\**\*;Trustline.Shop\**\*;Trustline.Boma.Tests\**\*" />
-    <None Remove="Trustline.Audit\**\*;Trustline.Boma\**\*;Trustline.Shop\**\*;Trustline.Boma.Tests\**\*" />
+    <Compile Remove="Trustline.Audit\**\*.cs;Trustline.Boma\**\*.cs;Trustline.Boma.Tests\**\*.cs" />
+    <Content Remove="Trustline.Audit\**\*;Trustline.Boma\**\*;Trustline.Boma.Tests\**\*" />
+    <None Remove="Trustline.Audit\**\*;Trustline.Boma\**\*;Trustline.Boma.Tests\**\*" />
   </ItemGroup>
 
 </Project>

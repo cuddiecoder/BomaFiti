@@ -2,6 +2,5 @@
   <Project Path="BomaFiti.csproj" />
   <Project Path="Trustline.Audit/Trustline.Audit.csproj" />
   <Project Path="Trustline.Boma/Trustline.Boma.csproj" />
-  <Project Path="Trustline.Shop/Trustline.Shop.csproj" />
   <Project Path="Trustline.Boma.Tests/Trustline.Boma.Tests.csproj" />
 </Solution>

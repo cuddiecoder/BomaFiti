@@ -51,7 +51,6 @@ dotnet restore BomaFiti.slnx
 dotnet build BomaFiti.csproj -c Preview
 dotnet ef database update --context BomaPlatformDbContext --project . --startup-project . --configuration Preview
 dotnet ef database update --context BomaDbContext --project . --startup-project . --configuration Preview
-dotnet ef database update --context ShopDbContext --project . --startup-project . --configuration Preview
 dotnet run --project BomaFiti.csproj --launch-profile http
 ```
 
