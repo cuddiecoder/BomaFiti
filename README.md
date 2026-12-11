@@ -32,7 +32,7 @@ dotnet user-secrets set "SuperAdminSeed:Password" "YOUR_PLATFORM_OWNER_PASSWORD"
 From `BomaFiti/`:
 
 ```powershell
-dotnet tool install --global dotnet-ef --version 10.0.13
+dotnet tool install --global dotnet-ef --version 10.0.16
 dotnet restore BomaFiti.slnx
 dotnet ef database update --context BomaPlatformDbContext --project . --startup-project .
 dotnet ef database update --context BomaDbContext --project . --startup-project .
