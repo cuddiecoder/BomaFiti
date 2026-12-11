@@ -33,6 +33,7 @@ namespace BomaFiti.Services.Sms
     {
         private readonly HttpClient _httpClient;
         private readonly AdvantaSettings _settings;
+        private readonly IPlatformSettingsService _platformSettings;
         private readonly ILogger<AdvantaSmsClient> _logger;
 
         private const int SuccessResponseCode = 200;
@@ -40,10 +41,12 @@ namespace BomaFiti.Services.Sms
         public AdvantaSmsClient(
             HttpClient httpClient,
             IOptions<AdvantaSettings> settings,
+            IPlatformSettingsService platformSettings,
             ILogger<AdvantaSmsClient> logger)
         {
             _httpClient = httpClient;
             _settings = settings.Value;
+            _platformSettings = platformSettings;
             _logger = logger;
         }
 
@@ -489,7 +492,19 @@ namespace BomaFiti.Services.Sms
         private async Task<(bool Success, string? Raw, string? Error)> PostAsync(
             string endpoint, Dictionary<string, object> payload, CancellationToken cancellationToken)
         {
-            var url = $"{_settings.BaseUrl.TrimEnd('/')}/api/services/{endpoint}";
+            var platformSettings = await _platformSettings.GetAsync(cancellationToken);
+            var configuredBaseUrl = string.IsNullOrWhiteSpace(platformSettings.AdvantaBaseUrl)
+                ? _settings.BaseUrl
+                : platformSettings.AdvantaBaseUrl;
+
+            if (!Uri.TryCreate(configuredBaseUrl, UriKind.Absolute, out var baseUri) ||
+                (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
+            {
+                return (false, null,
+                    "The Advanta base URL is missing or invalid. Set an absolute HTTP or HTTPS URL in Super Admin > Platform Settings.");
+            }
+
+            var url = new Uri(baseUri.ToString().TrimEnd('/') + $"/api/services/{endpoint}");
 
             try
             {

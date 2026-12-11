@@ -48,7 +48,7 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
 
             return View(new PlatformSettingsViewModel
             {
-                AdvantaBaseUrl = settings.AdvantaBaseUrl ?? "https://sms.trustlinecyber.co.ke",
+                AdvantaBaseUrl = settings.AdvantaBaseUrl ?? string.Empty,
                 AdvantaApiKey = settings.AdvantaApiKey ?? string.Empty,
                 AdvantaPartnerId = settings.AdvantaPartnerId ?? string.Empty,
                 AdvantaSenderId = settings.AdvantaSenderId,
@@ -74,7 +74,15 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
                 return View(model);
             }
 
-            settings.AdvantaBaseUrl = model.AdvantaBaseUrl.TrimEnd('/');
+            if (!Uri.TryCreate(model.AdvantaBaseUrl, UriKind.Absolute, out var baseUri) ||
+                (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
+            {
+                ModelState.AddModelError(nameof(model.AdvantaBaseUrl),
+                    "Enter a complete URL starting with http:// or https://.");
+                return View(model);
+            }
+
+            settings.AdvantaBaseUrl = baseUri.ToString().TrimEnd('/');
             settings.AdvantaApiKey = model.AdvantaApiKey.Trim();
             settings.AdvantaPartnerId = model.AdvantaPartnerId.Trim();
             settings.AdvantaSenderId = model.AdvantaSenderId?.Trim();
