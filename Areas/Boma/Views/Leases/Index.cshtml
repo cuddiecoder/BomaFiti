@@ -1,0 +1,117 @@
+@model List<Trustline.Boma.Models.Lease>
+@{
+    ViewData["Title"] = "Leases";
+}
+
+@functions {
+    static string Initials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 1
+            ? parts[0].Substring(0, 1).ToUpper()
+            : (parts[0].Substring(0, 1) + parts[parts.Length - 1].Substring(0, 1)).ToUpper();
+    }
+}
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti portfolio</span>
+        <h1>Leases</h1>
+        <p>Agreements between your tenants and units, with billing day and deposit.</p>
+    </div>
+    <div class="panel-head-actions">
+        <a asp-action="ExportCsv" asp-route-propertyId="@Context.Request.Query["propertyId"]" asp-route-unitTypeId="@Context.Request.Query["unitTypeId"]" asp-route-status="@Context.Request.Query["status"]" class="btn btn-outline"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a>
+        <a asp-controller="LeaseCharges" asp-action="Index" class="btn btn-light"><i class="bi bi-receipt"></i> Mid-month charges</a>
+        <a asp-action="Create" class="btn btn-light"><i class="bi bi-plus-lg"></i> New lease</a>
+    </div>
+</div>
+
+<form method="get" class="toolbar-row boma-filter-row">
+    <select name="propertyId"><option value="">All properties</option>@foreach (var p in (List<Trustline.Boma.Models.Property>)ViewBag.Properties) { <option value="@p.Id" selected="@(Context.Request.Query["propertyId"] == p.Id.ToString())">@p.Name</option> }</select>
+    <select name="unitTypeId"><option value="">All house types</option>@foreach (var t in (List<Trustline.Boma.Models.UnitType>)ViewBag.UnitTypes) { <option value="@t.Id" selected="@(Context.Request.Query["unitTypeId"] == t.Id.ToString())">@t.Name</option> }</select>
+    <select name="status"><option value="">All statuses</option>@foreach (var s in new[] { "active", "notice", "renewed", "ended" }) { <option value="@s" selected="@(Context.Request.Query["status"] == s)">@s</option> }</select>
+    <button class="btn btn-primary btn-sm">Filter</button><a asp-action="Index" data-clear-boma-filters class="btn btn-outline btn-sm">Clear</a>
+</form>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+
+@if (!Model.Any())
+{
+    <div class="empty-state">
+        <i class="bi bi-file-earmark-text"></i>
+        <h3>No leases yet</h3>
+        <p>Create a lease to assign a tenant to a vacant unit and start billing.</p>
+        <a asp-action="Create" class="btn btn-primary" style="margin-top:20px"><i class="bi bi-plus-lg"></i> New lease</a>
+    </div>
+}
+else
+{
+    <div class="kpi-mini-row">
+        <div class="kpi-card-mini">
+            <i class="bi bi-file-earmark-text"></i>
+            <div><b>@Model.Count</b><span>Total leases</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-check-circle"></i>
+            <div><b>@Model.Count(l => l.IsActive)</b><span>Active</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-archive"></i>
+            <div><b>@Model.Count(l => !l.IsActive)</b><span>Ended</span></div>
+        </div>
+    </div>
+
+    <div class="data-table-wrap data-table-wrap-accent">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Tenant</th>
+                    <th>Property / Unit</th>
+                    <th>Start</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var l in Model.OrderByDescending(l => l.IsActive).ThenByDescending(l => l.StartDate))
+                {
+                    <tr>
+                        <td>
+                            <div class="table-user-cell">
+                                <div class="table-avatar">@Initials(l.Tenant.Name)</div>
+                                <div><b>@l.Tenant.Name</b></div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="cell-strong">@l.Unit.Property.Name</span>
+                            <span class="cell-sub">Unit @l.Unit.UnitNumber</span>
+                        </td>
+                        <td><span class="cell-mono">@l.StartDate.ToString("dd MMM yyyy")</span></td>
+                        <td>
+                            @if (l.IsActive)
+                            {
+                                <span class="badge success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge neutral">Ended</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <a asp-action="Detail" asp-route-id="@l.Id" class="table-action-btn" title="View"><i class="bi bi-eye"></i></a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

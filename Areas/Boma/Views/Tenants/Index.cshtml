@@ -1,0 +1,144 @@
+@model List<Trustline.Boma.Models.Tenant>
+@{
+    ViewData["Title"] = "Tenants";
+}
+
+<form method="get" class="toolbar-row boma-filter-row" style="gap:8px;flex-wrap:wrap">
+    <input type="search" name="q" value="@Context.Request.Query["q"]" placeholder="Name, phone, ID, house" />
+    <select name="propertyId"><option value="">All properties</option>@foreach (var p in (List<Trustline.Boma.Models.Property>)ViewBag.Properties) { <option value="@p.Id" selected="@(Context.Request.Query["propertyId"] == p.Id.ToString())">@p.Name</option> }</select>
+    <select name="unitTypeId"><option value="">All house types</option>@foreach (var t in (List<Trustline.Boma.Models.UnitType>)ViewBag.UnitTypes) { <option value="@t.Id" selected="@(Context.Request.Query["unitTypeId"] == t.Id.ToString())">@t.Name</option> }</select>
+    <select name="status"><option value="">All statuses</option><option value="active">Active</option><option value="notice">Notice given</option><option value="ended">Ended / former</option></select>
+    <select name="allocated"><option value="">Any allocation</option><option value="yes">Allocated</option><option value="no">Not allocated</option></select>
+    <select name="arrears"><option value="">Any balance</option><option value="yes">Has arrears</option><option value="no">No arrears</option></select>
+    <label>Lease end from <input type="date" name="endFrom" value="@Context.Request.Query["endFrom"]" /></label><label>to <input type="date" name="endTo" value="@Context.Request.Query["endTo"]" /></label>
+    <button class="btn btn-primary btn-sm">Apply</button><a asp-action="Index" data-clear-boma-filters class="btn btn-outline btn-sm">Clear</a>
+    <select name="sort"><option value="">Name A–Z</option><option value="desc" selected="@(Context.Request.Query["sort"] == "desc")">Name Z–A</option></select>
+</form>
+
+@functions {
+    static string Initials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 1
+            ? parts[0].Substring(0, 1).ToUpper()
+            : (parts[0].Substring(0, 1) + parts[parts.Length - 1].Substring(0, 1)).ToUpper();
+    }
+}
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti portfolio</span>
+        <h1>Tenants</h1>
+        <p>People renting your units, with their contact and identification details.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-light"><i class="bi bi-plus-lg"></i> New tenant</a>
+    <a asp-action="Index" asp-route-status="ended" class="btn btn-outline">Former tenants</a>
+    <a asp-controller="Reminders" asp-action="Index" class="btn btn-outline">Arrears reminders</a>
+    <a asp-action="ExportCsv" asp-route-q="@Context.Request.Query["q"]" asp-route-propertyId="@Context.Request.Query["propertyId"]" asp-route-unitTypeId="@Context.Request.Query["unitTypeId"]" asp-route-status="@Context.Request.Query["status"]" asp-route-allocated="@Context.Request.Query["allocated"]" asp-route-arrears="@Context.Request.Query["arrears"]" asp-route-endFrom="@Context.Request.Query["endFrom"]" asp-route-endTo="@Context.Request.Query["endTo"]" asp-route-sort="@Context.Request.Query["sort"]" class="btn btn-outline"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a>
+</div>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+
+@if (!Model.Any())
+{
+    <div class="empty-state">
+        <i class="bi bi-people"></i>
+        <h3>No tenants yet</h3>
+        <p>Add your first tenant to start assigning them to units.</p>
+        <a asp-action="Create" class="btn btn-primary" style="margin-top:20px"><i class="bi bi-plus-lg"></i> New tenant</a>
+    </div>
+}
+else
+{
+    <div class="kpi-mini-row">
+        <div class="kpi-card-mini">
+            <i class="bi bi-people"></i>
+            <div><b>@Model.Count</b><span>Total tenants</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-envelope"></i>
+            <div><b>@Model.Count(t => !string.IsNullOrWhiteSpace(t.Email))</b><span>With an email on file</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-telephone-plus"></i>
+            <div><b>@Model.Count(t => !string.IsNullOrWhiteSpace(t.EmergencyContact))</b><span>With an emergency contact</span></div>
+        </div>
+    </div>
+
+    <div class="data-table-wrap data-table-wrap-accent">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Tenant</th>
+                    <th>Allocation</th>
+                    <th>Phone</th>
+                    <th>Email</th>
+                    <th>Actions</th>
+                    <th>Added by</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in Model.OrderBy(t => t.Name))
+                {
+                    <tr>
+                        <td>
+                            <div class="table-user-cell">
+                                <div class="table-avatar">@Initials(t.Name)</div>
+                                <div>
+                                    <b>@t.Name</b>
+                                    @if (!string.IsNullOrWhiteSpace(t.NationalId))
+                                    {
+                                        <span>ID @t.NationalId</span>
+                                    }
+                                </div>
+                            </div>
+                        </td>
+                        <td>@(((List<int>)ViewBag.AllocatedIds).Contains(t.Id) ? "Allocated" : "Not allocated")</td>
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(t.Phone))
+                            {
+                                <span class="cell-mono">@t.Phone</span>
+                            }
+                            else
+                            {
+                                <span class="cell-muted">—</span>
+                            }
+                        </td>
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(t.Email))
+                            {
+                                <span class="cell-muted">@t.Email</span>
+                            }
+                            else
+                            {
+                                <span class="cell-muted">—</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <a asp-action="Edit" asp-route-id="@t.Id" class="table-action-btn" title="Edit"><i class="bi bi-pencil"></i></a>
+                                @if (User.IsInRole(BomaFiti.Models.AppRoles.Owner) && !string.IsNullOrWhiteSpace(t.Email))
+                                {
+                                    <form asp-action="Invite" asp-route-id="@t.Id" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="table-action-btn" title="Send tenant portal invitation"><i class="bi bi-envelope-plus"></i></button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                        <td>@(t.CreatedByName ?? "Historical record")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if ((int)ViewBag.Page > 1) { <a class="btn btn-outline" href="?@Context.Request.QueryString.Value&amp;page=@((int)ViewBag.Page - 1)">Previous page</a> }
+        @if ((int)ViewBag.Page * 50 < (int)ViewBag.TotalCount) { <a class="btn btn-outline" href="?@Context.Request.QueryString.Value&amp;page=@((int)ViewBag.Page + 1)">Next page</a> }
+    </div>
+}

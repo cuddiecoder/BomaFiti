@@ -1,0 +1,75 @@
+@model Trustline.Boma.Models.Property
+@{
+    ViewData["Title"] = "New Property";
+}
+
+<div class="panel panel-accent panel-md">
+    <div class="panel-head">
+        <div>
+            <h3><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-buildings"></i></span> New property</h3>
+            <p>Add a building to your portfolio. You can set up its units afterwards.</p>
+        </div>
+    </div>
+
+    <form asp-action="Create" method="post">
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+
+        <div class="form-section-label">Property details</div>
+
+        <div class="form-group">
+            <label asp-for="Name" class="form-required">Name</label>
+            <input asp-for="Name" class="form-control" placeholder="e.g. Riverside Apartments" autocomplete="off" />
+            <span asp-validation-for="Name" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Address">Address</label>
+            <input asp-for="Address" class="form-control" placeholder="Street or plot number" autocomplete="off" />
+            <span asp-validation-for="Address" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-section-label">Invoice contact and payment</div>
+        <div class="form-group">
+            <label asp-for="HelpPhone">Invoice helpline</label>
+            <input asp-for="HelpPhone" class="form-control" />
+            <span asp-validation-for="HelpPhone" class="invalid-feedback"></span>
+        </div>
+        <div class="form-group">
+            <label asp-for="PaymentInstructions">Payment instructions</label>
+            <textarea asp-for="PaymentInstructions" class="form-control" rows="3"></textarea>
+            <span asp-validation-for="PaymentInstructions" class="invalid-feedback"></span>
+        </div>
+        <div class="form-group">
+            <label asp-for="MpesaPaybill">M-Pesa PayBill shortcode</label>
+            <input asp-for="MpesaPaybill" class="form-control" inputmode="numeric" maxlength="20" />
+            <span asp-validation-for="MpesaPaybill" class="invalid-feedback"></span>
+            <span class="field-hint">Required only for automatic rent reconciliation. Safaricom C2B confirmations must be registered to this app.</span>
+        </div>
+
+        <div class="form-section-label">Location</div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="County">County</label>
+                <select asp-for="County" class="form-control">
+                    <option value="">Select a county</option>
+                    @foreach (var c in Trustline.Boma.Models.KenyaCounties.All)
+                    {
+                        <option value="@c">@c</option>
+                    }
+                </select>
+                <span asp-validation-for="County" class="invalid-feedback"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Town">Town</label>
+                <input asp-for="Town" class="form-control" autocomplete="off" />
+                <span asp-validation-for="Town" class="invalid-feedback"></span>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save property</button>
+            <a asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>

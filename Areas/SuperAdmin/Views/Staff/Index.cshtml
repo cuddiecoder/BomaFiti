@@ -1,0 +1,113 @@
+@model List<BomaFiti.Models.ApplicationUser>
+@{
+    ViewData["Title"] = "Staff";
+    var locked = ViewBag.LockedOutIds as HashSet<string> ?? new HashSet<string>();
+    var summary = ViewBag.Summary as Dictionary<string, string> ?? new Dictionary<string, string>();
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(10,77,140,.06);border-color:rgba(10,77,140,.2);color:var(--primary-dark);">
+        <i class="bi bi-info-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>Platform staff</h3>
+        <p>People who work under the SuperAdmin. They can read everything by default; you choose what else.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">
+        <i class="bi bi-person-plus-fill"></i> Add platform admin
+    </a>
+</div>
+
+<div class="panel" style="padding:16px 20px;margin-bottom:18px;font-size:13px;line-height:1.7;color:var(--text-light);">
+    <b style="color:var(--dark);">Never available to staff, whatever is ticked:</b>
+    Platform Settings, Airtime (Own Account), M-Pesa Reconciliation, this Staff page,
+    deactivating or deleting companies, and Airtime or Top Up inside a company.
+</div>
+
+<div class="data-table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Access</th>
+                <th>Status</th>
+                <th style="text-align:right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var a in Model)
+        {
+            <tr>
+                <td>
+                    <b>@a.FullName</b><br />
+                    <span style="color:var(--text-light);font-size:12px;">@a.Email</span>
+                </td>
+                <td>
+                    <span style="font-size:12.5px;color:var(--text-light);">
+                        @(summary.TryGetValue(a.Id, out var s) ? s : "-")
+                    </span>
+                </td>
+                <td>
+                    @if (locked.Contains(a.Id))
+                    {
+                        <span class="badge danger">Deactivated</span>
+                    }
+                    else
+                    {
+                        <span class="badge success">Active</span>
+                    }
+                </td>
+                <td>
+                    <div class="table-actions">
+                        <a asp-action="Access" asp-route-id="@a.Id" class="btn btn-outline btn-sm">
+                            <i class="bi bi-sliders"></i> Access
+                        </a>
+
+                        <form asp-action="ResetPassword" asp-route-id="@a.Id" method="post"
+                              onsubmit="return confirm('Generate a new password for @a.FullName?');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline btn-sm">
+                                <i class="bi bi-key-fill"></i> Reset password
+                            </button>
+                        </form>
+
+                        @if (locked.Contains(a.Id))
+                        {
+                            <form asp-action="Reactivate" asp-route-id="@a.Id" method="post">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-outline btn-sm" style="color:#15803D;">
+                                    <i class="bi bi-play-circle"></i> Reactivate
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form asp-action="Deactivate" asp-route-id="@a.Id" method="post"
+                                  onsubmit="return confirm('Deactivate @a.FullName? They will not be able to sign in.');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-outline btn-sm" style="color:var(--accent-dark);">
+                                    <i class="bi bi-pause-circle"></i> Deactivate
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-person-badge"></i>
+            <h3>No platform admins yet</h3>
+            <p>Add one to give a colleague access to the operator console.</p>
+        </div>
+    }
+</div>

@@ -1,0 +1,148 @@
+@model List<BomaFiti.Models.MpesaTransaction>
+@{
+    ViewData["Title"] = "Top Up Units";
+    var canTopUp = ViewBag.CanTopUp as bool? ?? false;
+    var paybillRef = ViewBag.PaybillAccountRef as string;
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>@TempData["Error"]</span>
+    </div>
+}
+
+@if (TempData["Info"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(10,77,140,.06);border-color:rgba(10,77,140,.2);color:var(--primary-dark);">
+        <i class="bi bi-phone-fill"></i>
+        <span>@TempData["Info"]</span>
+    </div>
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>Top Up Units</h3>
+        <p>Pay by M-Pesa to add SMS units to your account.</p>
+    </div>
+</div>
+
+<div class="settings-layout">
+
+    <div>
+        @if (!canTopUp)
+        {
+            <div class="panel" style="padding:24px;">
+                <div style="display:flex;gap:14px;align-items:flex-start;">
+                    <i class="bi bi-exclamation-circle-fill" style="font-size:22px;color:var(--accent-dark);"></i>
+                    <div>
+                        <b style="display:block;margin-bottom:6px;">M-Pesa top-up is not set up yet</b>
+                        <p style="color:var(--text-light);font-size:14px;margin:0;">
+                            Your account needs a billing reference before you can top up by M-Pesa.
+                            Contact Trustline support and we'll set this up for you.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="panel" style="padding:24px;">
+                <h4 style="font-size:14px;margin-bottom:16px;">Pay by STK push</h4>
+
+                <form asp-action="Initiate" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="form-group">
+                        <label>M-Pesa phone number</label>
+                        <input type="tel" name="phoneNumber" class="form-control"
+                               placeholder="07XX XXX XXX" required autocomplete="tel" />
+                        <small class="field-hint">You'll receive a prompt on this phone to enter your PIN.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Amount (KES)</label>
+                        <input type="number" name="amount" class="form-control"
+                               min="10" step="1" placeholder="e.g. 1000" required />
+                        <small class="field-hint">Minimum KES 10. Converted to units at Advanta's current rate.</small>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width:100%;padding:13px;margin-top:6px;">
+                        <i class="bi bi-phone-fill"></i> Send Payment Prompt
+                    </button>
+                </form>
+            </div>
+
+            <div class="panel" style="padding:24px;margin-top:18px;">
+                <h4 style="font-size:14px;margin-bottom:12px;">Or pay directly from your phone</h4>
+                <p style="font-size:13.5px;color:var(--text-light);line-height:1.7;margin-bottom:14px;">
+                    Go to M-Pesa &rarr; Lipa na M-Pesa &rarr; Pay Bill on your phone, and enter these details.
+                    Units are credited automatically once payment is confirmed &mdash; no need to return here.
+                </p>
+
+                <div class="paybill-details">
+                    <div>
+                        <span>Business number</span>
+                        <b>@(ViewBag.PaybillNumber ?? "Ask Trustline for this")</b>
+                    </div>
+                    <div>
+                        <span>Account number</span>
+                        <b style="font-family:var(--font-mono);">@paybillRef</b>
+                    </div>
+                </div>
+
+                <p style="font-size:12px;color:var(--danger);margin-top:12px;margin-bottom:0;">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    The account number must match exactly, or the payment cannot be matched to your account automatically.
+                </p>
+            </div>
+        }
+    </div>
+
+    <div class="settings-sidebar">
+        <div class="panel" style="padding:18px;">
+            <h4 style="font-size:14px;margin-bottom:14px;">Recent top-ups</h4>
+
+            @if (!Model.Any())
+            {
+                <p style="font-size:13px;color:var(--text-light);">No top-up attempts yet.</p>
+            }
+            else
+            {
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                    @foreach (var t in Model)
+                    {
+                        <div class="topup-row">
+                            <div>
+                                <b>KSh @t.AmountKes.ToString("N2")</b>
+                                <span style="display:block;font-size:11px;color:var(--text-light);font-family:var(--font-mono);">
+                                    @t.CreatedAtUtc.ToString("dd MMM, HH:mm")
+                                </span>
+                            </div>
+                            @switch (t.Status)
+                            {
+                                case BomaFiti.Models.MpesaTransactionStatus.Completed:
+                                    <span class="badge success">Credited</span>
+                                    break;
+                                case BomaFiti.Models.MpesaTransactionStatus.Pending:
+                                    <span class="badge neutral">Awaiting PIN</span>
+                                    break;
+                                case BomaFiti.Models.MpesaTransactionStatus.PaymentReceivedCreditPending:
+                                    <span class="badge warning">Processing</span>
+                                    break;
+                                case BomaFiti.Models.MpesaTransactionStatus.Failed:
+                                    <span class="badge danger">Failed</span>
+                                    break;
+                                default:
+                                    <span class="badge neutral">@t.Status</span>
+                                    break;
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+</div>

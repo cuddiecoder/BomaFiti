@@ -1,0 +1,66 @@
+﻿@{
+    ViewData["Title"] = "Custom SMS";
+}
+
+<div class="settings-layout">
+
+    <div class="panel">
+        <div class="panel-head" style="margin-bottom:18px;">
+            <div>
+                <h3>Upload Your Data</h3>
+                <p>Send a different, personalised message to each recipient, built from a spreadsheet.</p>
+            </div>
+        </div>
+
+        <form asp-action="Upload" method="post" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="auth-error-banner">
+                    @Html.ValidationSummary(false)
+                </div>
+            }
+
+            <div class="form-group">
+                <label>CSV file</label>
+                <input type="file" name="file" class="form-control" accept=".csv,text/csv" />
+                <small class="field-hint">
+                    Any columns work. One of them must hold phone numbers - you choose which on the next step.
+                </small>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="margin-top:10px;">
+                <i class="bi bi-upload"></i> Upload File
+            </button>
+        </form>
+    </div>
+
+    <div class="settings-sidebar">
+        <div class="panel" style="padding:18px;">
+            <h4 style="font-size:13.5px;margin-bottom:10px;">
+                <i class="bi bi-file-earmark-arrow-down-fill" style="color:var(--primary);"></i> Sample file
+            </h4>
+            <p style="font-size:12.5px;color:var(--text-light);line-height:1.6;margin-bottom:12px;">
+                Shows the shape of a valid file. The column names are only examples - use whatever your own data has.
+            </p>
+            <a asp-action="Template" class="btn btn-outline btn-sm" style="width:100%;justify-content:center;">
+                <i class="bi bi-download"></i> Download Sample
+            </a>
+        </div>
+
+        <div class="panel" style="padding:18px;">
+            <h4 style="font-size:13.5px;margin-bottom:10px;">
+                <i class="bi bi-info-circle-fill" style="color:var(--primary);"></i> How it works
+            </h4>
+            <ul class="info-list">
+                <li>Upload a spreadsheet with any columns.</li>
+                <li>Each column becomes a placeholder you can drop into your message.</li>
+                <li>Every row gets its own message with its own values substituted in.</li>
+                <li><b>Using Excel?</b> Format the phone column as <b>Text</b> before saving, or Excel corrupts long numbers.</li>
+                <li>Cost varies per row, since each personalised message can be a different length.</li>
+            </ul>
+        </div>
+    </div>
+
+</div>

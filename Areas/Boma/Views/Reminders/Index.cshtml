@@ -1,0 +1,27 @@
+@using Trustline.Boma.Models
+@{
+    ViewData["Title"] = "Arrears Reminders";
+    var properties = (List<Property>)ViewBag.Properties;
+    var types = (List<UnitType>)ViewBag.UnitTypes;
+    var preview = (List<string>)ViewBag.Preview;
+    var logs = (List<BomaReminderLog>)ViewBag.Logs;
+    var propertyId = (int?)ViewBag.PropertyId;
+    var typeId = (int?)ViewBag.UnitTypeId;
+    var minimum = (decimal)ViewBag.MinimumArrears;
+    var template = (string)ViewBag.Template;
+}
+<div class="module-hero boma"><div class="module-hero-text"><span class="tag">Boma communications</span><h1>Arrears reminders</h1><p>Preview real balances and send a reminder only to tenants with outstanding invoices.</p></div></div>
+@if (TempData["StatusMessage"] is string ok) { <div class="auth-error-banner auth-error-banner-success">@ok</div> }
+@if (TempData["ErrorMessage"] is string error) { <div class="auth-error-banner">@error</div> }
+<form method="get" class="toolbar-row boma-filter-row" style="flex-wrap:wrap;gap:8px">
+    <select name="propertyId"><option value="">Choose property</option>@foreach (var p in properties) { <option value="@p.Id" selected="@(propertyId == p.Id)">@p.Name</option> }</select>
+    <select name="unitTypeId"><option value="">All house types</option>@foreach (var t in types) { <option value="@t.Id" selected="@(typeId == t.Id)">@t.Name</option> }</select>
+    <label>Minimum arrears <input name="minimumArrears" type="number" min="0" step="0.01" value="@minimum" /></label>
+    <button class="btn btn-outline">Preview recipients</button>
+</form>
+<div class="panel panel-accent"><h3>Message template</h3><p>Placeholders: {{name}}, {{hseno}}, {{rentamount}}, {{waterbill}}, {{totalbalance}}, {{property}}, {{month}}, {{helpline}}</p>
+<form asp-action="Send" method="post"><input type="hidden" name="propertyId" value="@propertyId"/><input type="hidden" name="unitTypeId" value="@typeId"/><input type="hidden" name="minimumArrears" value="@minimum"/>
+<textarea name="template" class="form-control" rows="4" maxlength="2000">@template</textarea><p><b>@ViewBag.Count</b> matching recipients</p>
+@if (preview.Any()) { <div class="notice-info"><b>Message preview</b>@foreach (var text in preview) { <p>@text</p> }</div> }
+<button class="btn btn-primary" disabled="@(propertyId == null || (int)ViewBag.Count == 0)" onclick="return confirm('Send this reminder to all matching tenants with arrears?')">Send reminders</button></form></div>
+<div class="panel panel-sm"><h3>Recent sent-message log</h3><div class="data-table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Recipient</th><th>Status</th><th>Message</th></tr></thead><tbody>@foreach (var log in logs) { <tr><td>@log.SentAtUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td><td>@log.RecipientPhone</td><td>@log.Status</td><td>@log.Message</td></tr> }</tbody></table></div></div>

@@ -1,0 +1,493 @@
+﻿@model Trustline.Shop.Models.Order
+@{
+    var reference = Model.InvoiceNumber ?? Model.QuotationNumber ?? $"Draft #{Model.Id}";
+    ViewData["Title"] = reference;
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    var failed = TempData["MailFailed"] as bool? ?? false;
+    <div class="auth-error-banner" style="@(failed ? "" : "background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;")">
+        <i class="bi @(failed ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill")"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+@if (Model.IsQuotationExpired)
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-clock-history"></i>
+        <span>
+            This quotation lapsed on <b>@Model.QuotationValidUntilUtc?.ToString("dd MMM yyyy")</b>.
+            Prices may have moved since. Extend it if you're still willing to honour it,
+            or edit the lines and reissue.
+        </span>
+    </div>
+}
+else if (Model.IsQuotationExpiringSoon)
+{
+    <div class="auth-error-banner" style="background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.28);color:var(--accent-dark);">
+        <i class="bi bi-clock"></i>
+        <span>
+            This quotation expires in <b>@Model.DaysUntilQuotationExpires day(s)</b>,
+            on @Model.QuotationValidUntilUtc?.ToString("dd MMM yyyy").
+        </span>
+    </div>
+}
+
+@if (Model.Status == Trustline.Shop.Models.OrderStatus.Cancelled)
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-x-octagon-fill"></i>
+        <span>
+            <b>Cancelled</b> on @Model.CancelledAtUtc?.ToString("dd MMM yyyy").
+            @if (!string.IsNullOrWhiteSpace(Model.CancellationReason))
+            {
+                <text>Reason: @Model.CancellationReason</text>
+            }
+            @if (Model.SupersededByOrderId != null)
+            {
+                <text>
+                    Replaced by
+                    <a asp-action="Detail" asp-route-id="@Model.SupersededByOrderId"
+                       style="color:inherit;text-decoration:underline;">order #@Model.SupersededByOrderId</a>.
+                </text>
+            }
+        </span>
+    </div>
+}
+else if (Model.SupersedesOrderId != null)
+{
+    <div class="auth-error-banner" style="background:rgba(10,77,140,.06);border-color:rgba(10,77,140,.2);color:var(--primary-dark);">
+        <i class="bi bi-arrow-repeat"></i>
+        <span>
+            This order replaces
+            <a asp-action="Detail" asp-route-id="@Model.SupersedesOrderId"
+               style="color:inherit;text-decoration:underline;">order #@Model.SupersedesOrderId</a>,
+            which was cancelled.
+        </span>
+    </div>
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>@reference</h3>
+        <p>@(Model.Customer.Organisation ?? Model.Customer.Name) &middot; created @Model.CreatedAtUtc.ToString("dd MMM yyyy")</p>
+    </div>
+    @if (Model.Status != Trustline.Shop.Models.OrderStatus.Cancelled)
+    {
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline">
+            <i class="bi bi-pencil-fill"></i>
+            @(Model.IsPricingLocked ? "Edit delivery details" : "Edit")
+        </a>
+    }
+</div>
+
+<div class="settings-layout">
+
+    <div>
+        <!-- Progress -->
+        <div class="panel" style="margin-bottom:18px;">
+            <div class="order-steps">
+                @{
+                    var steps = new[]
+                    {
+                        ("Quotation", Model.QuotationNumber, Model.QuotedAtUtc, "bi-file-earmark-text-fill"),
+                        ("Invoice", Model.InvoiceNumber, Model.InvoicedAtUtc, "bi-receipt-cutoff"),
+                        ("Delivery", Model.DeliveryNoteNumber, Model.DeliveredAtUtc, "bi-truck"),
+                        ("Receipt", Model.ReceiptNumber, Model.PaidAtUtc, "bi-cash-coin")
+                    };
+                }
+                @foreach (var (label, number, date, icon) in steps)
+                {
+                    var done = !string.IsNullOrWhiteSpace(number);
+                    <div class="order-step @(done ? "done" : "")">
+                        <div class="order-step-icon"><i class="bi @icon"></i></div>
+                        <div>
+                            <b>@label</b>
+                            @if (done)
+                            {
+                                <span>@number</span>
+                                <small>@date?.ToString("dd MMM yyyy")</small>
+                            }
+                            else
+                            {
+                                <span>Not issued</span>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Lines -->
+        <div class="panel">
+            <div class="panel-head" style="margin-bottom:14px;">
+                <div><h3>Items</h3></div>
+            </div>
+
+            <div class="data-table-wrap" style="border:none;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Description</th>
+                            <th>Qty</th>
+                            <th>Unit (excl.)</th>
+                            <th>VAT</th>
+                            <th style="text-align:right;">Total (excl.)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var line in Model.Lines.OrderBy(l => l.SortOrder))
+                    {
+                        <tr>
+                            <td>
+                                @line.Description
+                                @if (!string.IsNullOrWhiteSpace(line.Sku))
+                                {
+                                    <br />
+                                    <span style="font-size:11.5px;color:var(--text-light);font-family:var(--font-mono);">@line.Sku</span>
+                                }
+                            </td>
+                            <td>@line.Quantity</td>
+                            <td><span style="font-family:var(--font-mono);">@line.UnitPriceExVat.ToString("N2")</span></td>
+                            <td><span style="font-size:12px;color:var(--text-light);">@line.VatRate.ToString("N0")%</span></td>
+                            <td style="text-align:right;">
+                                <span style="font-family:var(--font-mono);font-weight:600;">@line.LineSubtotalExVat.ToString("N2")</span>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="order-totals">
+                <div><span>Subtotal (excl. VAT)</span><b>@Model.SubtotalExVat.ToString("N2")</b></div>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <div><span>Discount</span><b>-@Model.DiscountAmount.ToString("N2")</b></div>
+                }
+                @if (Model.DeliveryCharge > 0)
+                {
+                    <div><span>Delivery</span><b>@Model.DeliveryCharge.ToString("N2")</b></div>
+                }
+                <div><span>VAT</span><b>@Model.VatAmount.ToString("N2")</b></div>
+                <div class="order-totals-grand"><span>Total</span><b>KSh @Model.TotalIncVat.ToString("N2")</b></div>
+                @if (Model.AmountPaid > 0)
+                {
+                    <div style="color:#15803D;"><span>Paid</span><b>@Model.AmountPaid.ToString("N2")</b></div>
+                    <div style="color:@(Model.BalanceDue > 0 ? "var(--danger)" : "#15803D");">
+                        <span>Balance due</span><b>@Model.BalanceDue.ToString("N2")</b>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (Model.Payments.Any())
+        {
+            <div class="panel" style="margin-top:18px;">
+                <div class="panel-head" style="margin-bottom:14px;">
+                    <div><h3>Payments</h3></div>
+                </div>
+
+                <div class="data-table-wrap" style="border:none;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Receipt</th>
+                                <th>Amount</th>
+                                <th>Method</th>
+                                <th>Reference</th>
+                                <th>Received</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var p in Model.Payments.OrderByDescending(p => p.ReceivedAtUtc))
+                        {
+                            <tr>
+                                <td><span style="font-family:var(--font-mono);font-size:12.5px;">@p.ReceiptNumber</span></td>
+                                <td><span style="font-family:var(--font-mono);font-weight:600;">@p.Amount.ToString("N2")</span></td>
+                                <td>@p.Method</td>
+                                <td><span style="font-size:12.5px;color:var(--text-light);">@(p.Reference ?? "-")</span></td>
+                                <td><span style="font-family:var(--font-mono);font-size:12px;">@p.ReceivedAtUtc.ToString("dd MMM yyyy")</span></td>
+                                <td>
+                                    <div class="table-actions">
+                                        <a asp-action="Document" asp-route-id="@Model.Id"
+                                           asp-route-type="@((int)Trustline.Shop.Models.DocumentType.Receipt)"
+                                           asp-route-paymentId="@p.Id"
+                                           target="_blank" class="btn btn-outline btn-sm">
+                                            <i class="bi bi-file-pdf"></i>
+                                        </a>
+                                        <form asp-action="EmailDocument" asp-route-id="@Model.Id"
+                                              asp-route-type="@((int)Trustline.Shop.Models.DocumentType.Receipt)"
+                                              asp-route-paymentId="@p.Id" method="post"
+                                              onsubmit="return confirm('Email receipt @p.ReceiptNumber to @Model.Customer.Email?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-email btn-sm" title="Email receipt">
+                                                <i class="bi bi-envelope-fill"></i> Email
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="settings-sidebar">
+
+        <!-- Actions -->
+        <div class="panel" style="padding:18px;">
+            <h4 style="font-size:14px;margin-bottom:14px;">Actions</h4>
+
+            <div class="order-actions">
+
+                @* Dates that need watching, shown where the decisions are made
+                   rather than only in the list. *@
+                @if (Model.Status == Trustline.Shop.Models.OrderStatus.Quoted
+                     && Model.QuotationValidUntilUtc != null)
+                {
+                    <div class="order-date-note">
+                        <span>Quotation valid until</span>
+                        <b style="color:@(Model.IsQuotationExpired ? "var(--danger)" : "var(--dark)");">
+                            @Model.QuotationValidUntilUtc.Value.ToString("dd MMM yyyy")
+                        </b>
+                    </div>
+                }
+
+                @if (Model.Status == Trustline.Shop.Models.OrderStatus.Invoiced
+                     && Model.PaymentDueUtc != null)
+                {
+                    var overdue = Model.PaymentDueUtc < DateTime.UtcNow;
+                    <div class="order-date-note">
+                        <span>Payment due</span>
+                        <b style="color:@(overdue ? "var(--danger)" : "var(--dark)");">
+                            @Model.PaymentDueUtc.Value.ToString("dd MMM yyyy")@(overdue ? " — overdue" : "")
+                        </b>
+                    </div>
+                }
+
+                @if (string.IsNullOrWhiteSpace(Model.QuotationNumber))
+                {
+                    <form asp-action="IssueQuotation" asp-route-id="@Model.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="bi bi-file-earmark-text-fill"></i> Issue Quotation
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <div class="order-action-pair">
+                        <a asp-action="Document" asp-route-id="@Model.Id"
+                           asp-route-type="@((int)Trustline.Shop.Models.DocumentType.Quotation)"
+                           target="_blank" class="btn btn-outline btn-sm">
+                            <i class="bi bi-file-pdf"></i> Quotation
+                        </a>
+                        <form asp-action="EmailDocument" asp-route-id="@Model.Id"
+                              asp-route-type="@((int)Trustline.Shop.Models.DocumentType.Quotation)" method="post"
+                              onsubmit="return confirm('Email quotation @Model.QuotationNumber to @Model.Customer.Email?');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-email btn-sm">
+                                <i class="bi bi-envelope-fill"></i> Email quotation
+                            </button>
+                        </form>
+                    </div>
+                }
+
+                @if (Model.Status == Trustline.Shop.Models.OrderStatus.Quoted
+                     && !string.IsNullOrWhiteSpace(Model.QuotationNumber))
+                {
+                    <form asp-action="ExtendQuotation" asp-route-id="@Model.Id" asp-route-days="30" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline btn-sm">
+                            <i class="bi bi-calendar-plus"></i> Extend 30 days
+                        </button>
+                    </form>
+
+                    <form asp-action="MarkAccepted" asp-route-id="@Model.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline btn-sm">
+                            <i class="bi bi-check-lg"></i> Mark Accepted
+                        </button>
+                    </form>
+                }
+
+                @if (string.IsNullOrWhiteSpace(Model.InvoiceNumber))
+                {
+                    <form asp-action="IssueInvoice" asp-route-id="@Model.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="bi bi-receipt-cutoff"></i> Issue Invoice
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <div class="order-action-pair">
+                        <a asp-action="Document" asp-route-id="@Model.Id"
+                           asp-route-type="@((int)Trustline.Shop.Models.DocumentType.Invoice)"
+                           target="_blank" class="btn btn-outline btn-sm">
+                            <i class="bi bi-file-pdf"></i> Invoice
+                        </a>
+                        <form asp-action="EmailDocument" asp-route-id="@Model.Id"
+                              asp-route-type="@((int)Trustline.Shop.Models.DocumentType.Invoice)" method="post"
+                              onsubmit="return confirm('Email invoice @Model.InvoiceNumber to @Model.Customer.Email?');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-email btn-sm">
+                                <i class="bi bi-envelope-fill"></i> Email invoice
+                            </button>
+                        </form>
+                    </div>
+                }
+
+                                @if (Model.IsServicesOnly && string.IsNullOrWhiteSpace(Model.DeliveryNoteNumber))
+                {
+                    @* Nothing to deliver on a services-only order. *@
+                }
+                else if (string.IsNullOrWhiteSpace(Model.DeliveryNoteNumber))
+                {
+                    <form asp-action="IssueDeliveryNote" asp-route-id="@Model.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline btn-sm">
+                            <i class="bi bi-truck"></i> Issue Delivery Note
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <div class="order-action-pair">
+                        <a asp-action="Document" asp-route-id="@Model.Id"
+                           asp-route-type="@((int)Trustline.Shop.Models.DocumentType.DeliveryNote)"
+                           target="_blank" class="btn btn-outline btn-sm">
+                            <i class="bi bi-file-pdf"></i> Delivery Note
+                        </a>
+                        <form asp-action="EmailDocument" asp-route-id="@Model.Id"
+                              asp-route-type="@((int)Trustline.Shop.Models.DocumentType.DeliveryNote)" method="post"
+                              onsubmit="return confirm('Email delivery note to @Model.Customer.Email?');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-email btn-sm">
+                                <i class="bi bi-envelope-fill"></i> Email delivery note
+                            </button>
+                        </form>
+                    </div>
+                }
+
+                @if (Model.BalanceDue > 0)
+                {
+                    <a asp-action="RecordPayment" asp-route-id="@Model.Id" class="btn btn-primary btn-sm">
+                        <i class="bi bi-cash-coin"></i> Record Payment
+                    </a>
+                }
+
+            </div>
+
+            @if (string.IsNullOrWhiteSpace(Model.Customer.Email))
+            {
+                <p style="font-size:12px;color:var(--accent-dark);line-height:1.6;margin-top:12px;">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    This customer has no email address, so documents cannot be sent.
+                </p>
+            }
+        </div>
+
+        <!-- Customer -->
+        <div class="panel" style="padding:18px;">
+            <h4 style="font-size:14px;margin-bottom:10px;">Customer</h4>
+            <p style="font-size:13.5px;line-height:1.7;margin:0;">
+                <b>@(Model.Customer.Organisation ?? Model.Customer.Name)</b><br />
+                @if (Model.Customer.Organisation != null)
+                {
+                    <text>@Model.Customer.Name<br /></text>
+                }
+                <a href="mailto:@Model.Customer.Email">@Model.Customer.Email</a><br />
+                @if (!string.IsNullOrWhiteSpace(Model.Customer.Phone))
+                {
+                    <text>@Model.Customer.Phone<br /></text>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Customer.KraPin))
+                {
+                    <span style="font-family:var(--font-mono);font-size:12px;">PIN @Model.Customer.KraPin</span>
+                }
+            </p>
+        </div>
+
+                @if (Model.Status != Trustline.Shop.Models.OrderStatus.Cancelled
+             && Model.Status != Trustline.Shop.Models.OrderStatus.Paid)
+        {
+            <div class="panel danger-panel" style="padding:18px;">
+                <h4 style="font-size:13.5px;margin-bottom:8px;color:var(--danger);">
+                    <i class="bi bi-x-octagon-fill"></i> Cancel this order
+                </h4>
+
+                <p style="font-size:12.5px;color:var(--text-light);line-height:1.6;margin-bottom:12px;">
+                    @if (Model.IsPricingLocked)
+                    {
+                        <text>
+                            The only way to correct an issued invoice. The cancelled order stays on
+                            record with its number intact &mdash; a gap in a numbered sequence is worse
+                            than a cancelled entry an accountant can see.
+                        </text>
+                    }
+                    else
+                    {
+                        <text>Cancels this order. It stays on record rather than being deleted.</text>
+                    }
+                </p>
+
+                <form asp-action="CancelOrder" asp-route-id="@Model.Id" method="post"
+                      onsubmit="return confirm('Cancel this order? This cannot be undone.');">
+                    @Html.AntiForgeryToken()
+
+                    <div class="form-group" style="margin-bottom:10px;">
+                        <input name="reason" class="form-control" required
+                               placeholder="Reason (required)" />
+                    </div>
+
+                    @if (Model.IsPricingLocked)
+                    {
+                        <label class="form-check" style="cursor:pointer;margin-bottom:12px;font-size:12.5px;">
+                            <input type="checkbox" name="reissue" value="true" checked />
+                            <span>Create a replacement with the same items</span>
+                        </label>
+                    }
+                    else
+                    {
+                        <input type="hidden" name="reissue" value="false" />
+                    }
+
+                    <button type="submit" class="btn btn-danger btn-sm" style="width:100%;justify-content:center;">
+                        <i class="bi bi-x-lg"></i> Cancel Order
+                    </button>
+                </form>
+
+                @if (Model.Payments.Any())
+                {
+                    <p style="font-size:11.5px;color:var(--accent-dark);line-height:1.6;margin-top:10px;">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        This order has recorded payments, so it cannot be cancelled. Refund the
+                        payment first if the sale is not going ahead.
+                    </p>
+                }
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.InternalNotes))
+        {
+            <div class="panel" style="padding:18px;">
+                <h4 style="font-size:13.5px;margin-bottom:8px;">
+                    <i class="bi bi-lock-fill" style="color:var(--text-light);"></i> Internal notes
+                </h4>
+                <p style="font-size:12.5px;color:var(--text-light);line-height:1.6;margin:0;white-space:pre-wrap;">@Model.InternalNotes</p>
+            </div>
+        }
+
+    </div>
+
+</div>
+<p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Orders</a></p>

@@ -1,0 +1,284 @@
+@model BomaFiti.Models.SmsReportViewModel
+@{
+    ViewData["Title"] = "SMS Reports";
+}
+
+<div class="panel-head" style="margin-bottom:18px;">
+    <div>
+        <h3>SMS Reports</h3>
+        <p>Delivery and usage across your account. Filter by date range.</p>
+    </div>
+</div>
+
+<form asp-action="Index" method="get" class="report-filters">
+    <div class="report-filter-field">
+        <label>From</label>
+        <input type="date" name="from" value="@Model.FromUtc.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="report-filter-field">
+        <label>To</label>
+        <input type="date" name="to" value="@Model.ToUtc.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <button type="submit" class="btn btn-primary">
+        <i class="bi bi-search"></i> Apply
+    </button>
+</form>
+
+<div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px;">
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-send-fill"></i></div>
+        </div>
+        <div class="kpi-value">@Model.TotalSent.ToString("N0")</div>
+        <div class="kpi-label">Messages sent</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-check2-circle"></i></div>
+        </div>
+        <div class="kpi-value" style="color:#15803D;">@Model.DeliveryRate%</div>
+        <div class="kpi-label">Delivery rate</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-x-circle"></i></div>
+        </div>
+        <div class="kpi-value" style="color:@(Model.TotalFailed > 0 ? "var(--danger)" : "var(--dark)");">
+            @Model.TotalFailed.ToString("N0")
+        </div>
+        <div class="kpi-label">Failed</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-coin"></i></div>
+        </div>
+        <div class="kpi-value">@Model.TotalUnits.ToString("N0")</div>
+        <div class="kpi-label">Units used</div>
+    </div>
+</div>
+
+@if (Model.TotalAwaiting > 0)
+{
+    <div class="auth-error-banner" style="background:rgba(10,77,140,.06);border-color:rgba(10,77,140,.2);color:var(--primary-dark);">
+        <i class="bi bi-info-circle-fill"></i>
+        <span>
+            @Model.TotalAwaiting.ToString("N0") message(s) have no delivery report yet.
+            Safaricom can take <b>18&ndash;24 hours</b> to report an absent subscriber, so recent
+            days will look better than they finally turn out.
+        </span>
+    </div>
+}
+
+<div class="chart-grid" style="margin-bottom:20px;">
+    <div class="panel">
+        <div class="panel-head" style="margin-bottom:14px;">
+            <div>
+                <h3>Volume Over Time</h3>
+                <p>Messages per day across the selected range.</p>
+            </div>
+        </div>
+        <div style="height:260px;">
+            <canvas id="volumeChart"></canvas>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-head" style="margin-bottom:14px;">
+            <div>
+                <h3>Why Messages Failed</h3>
+                <p>Each reason implies a different fix.</p>
+            </div>
+        </div>
+
+        @if (!Model.Failures.Any())
+        {
+            <div class="empty-state" style="border:none;padding:30px 16px;">
+                <i class="bi bi-check2-circle"></i>
+                <h3>No failures</h3>
+                <p>Nothing failed in this period.</p>
+            </div>
+        }
+        else
+        {
+            <div class="failure-list">
+                @foreach (var f in Model.Failures)
+                {
+                    var pct = Model.TotalFailed > 0 ? f.Count * 100 / Model.TotalFailed : 0;
+                    <div class="failure-item">
+                        <div class="failure-item-head">
+                            <b>@f.Description</b>
+                            <span>@f.Count.ToString("N0")</span>
+                        </div>
+                        <div class="failure-bar">
+                            <div class="failure-bar-fill" style="width:@(pct)%;"></div>
+                        </div>
+                        <small>@f.Explanation</small>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">
+        <div>
+            <h3>Campaigns</h3>
+            <p>@Model.CampaignCount.ToString("N0") campaign(s) in this period.</p>
+        </div>
+    </div>
+
+    <div class="data-table-wrap" style="border:none;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Campaign</th>
+                    <th>Sent</th>
+                    <th>Recipients</th>
+                    <th>Delivered</th>
+                    <th>Failed</th>
+                    <th>Rate</th>
+                    <th>Units</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var c in Model.Campaigns)
+            {
+                var attempted = c.Delivered + c.Failed + c.AwaitingReport;
+                var rate = attempted > 0 ? c.Delivered * 100 / attempted : 0;
+
+                <tr>
+                    <td>
+                        <a asp-controller="Sms" asp-action="Campaign" asp-route-id="@c.Id" style="font-weight:600;">
+                            @c.Name
+                        </a>
+                    </td>
+                    <td>
+                        <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-light);">
+                            @(c.SentAtUtc?.ToString("dd MMM, HH:mm") ?? "-")
+                        </span>
+                    </td>
+                    <td>@c.Recipients.ToString("N0")</td>
+                    <td><span style="color:#15803D;font-weight:600;">@c.Delivered.ToString("N0")</span></td>
+                    <td>
+                        @if (c.Failed > 0)
+                        {
+                            <span style="color:var(--danger);font-weight:600;">@c.Failed.ToString("N0")</span>
+                        }
+                        else
+                        {
+                            <span style="color:var(--text-light);">0</span>
+                        }
+                    </td>
+                    <td>
+                        @if (c.AwaitingReport > 0)
+                        {
+                            <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-light);"
+                                  title="@c.AwaitingReport awaiting a report">@rate% so far</span>
+                        }
+                        else
+                        {
+                            <span style="font-family:var(--font-mono);font-size:12px;">@rate%</span>
+                        }
+                    </td>
+                    <td>@c.UnitsCharged.ToString("N0")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+
+        @if (!Model.Campaigns.Any())
+        {
+            <div class="empty-state">
+                <i class="bi bi-bar-chart"></i>
+                <h3>Nothing sent in this period</h3>
+                <p>Try a wider date range.</p>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    const ctx = document.getElementById('volumeChart');
+    if (!ctx) return;
+
+    const labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+        Model.Daily.Select(d => d.Date.ToString("dd MMM"))));
+    const sent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+        Model.Daily.Select(d => d.Sent)));
+    const delivered = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+        Model.Daily.Select(d => d.Delivered)));
+    const failed = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+        Model.Daily.Select(d => d.Failed)));
+
+    // Delivered and failed are stacked, with total sent as a line above them.
+    // The gap between the line and the stack is what has not been reported on
+    // yet - which is a meaningful quantity here, given Safaricom's 18-24 hour
+    // reporting delay, rather than something to hide.
+    new Chart(ctx, {
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    type: 'bar',
+                    label: 'Delivered',
+                    data: delivered,
+                    backgroundColor: '#15803D',
+                    stack: 'outcome',
+                    borderRadius: 3
+                },
+                {
+                    type: 'bar',
+                    label: 'Failed',
+                    data: failed,
+                    backgroundColor: '#DC2626',
+                    stack: 'outcome',
+                    borderRadius: 3
+                },
+                {
+                    type: 'line',
+                    label: 'Sent',
+                    data: sent,
+                    borderColor: '#0A4D8C',
+                    backgroundColor: 'rgba(10,77,140,.08)',
+                    borderWidth: 2,
+                    pointRadius: 2,
+                    tension: .3,
+                    fill: true
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+                x: {
+                    stacked: true,
+                    grid: { display: false },
+                    ticks: { maxRotation: 0, autoSkipPadding: 20, font: { size: 10 } }
+                },
+                y: {
+                    stacked: true,
+                    beginAtZero: true,
+                    ticks: { precision: 0, font: { size: 10 } },
+                    grid: { color: 'rgba(0,0,0,.05)' }
+                }
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { boxWidth: 12, font: { size: 11 }, usePointStyle: true }
+                }
+            }
+        }
+    });
+})();
+</script>
+}

@@ -1,0 +1,201 @@
+@model List<BomaFiti.Models.SmsCampaign>
+@{
+    ViewData["Title"] = "Communications";
+    var balance = (decimal)(ViewBag.UnitBalance ?? 0m);
+    var checkedAt = ViewBag.BalanceCheckedAtUtc as DateTime?;
+    var senderId = ViewBag.SenderId as string;
+    var isProvisioned = (bool)(ViewBag.IsProvisioned ?? false);
+    var sent30 = (int)(ViewBag.SentLast30Days ?? 0);
+    var campaigns30 = (int)(ViewBag.CampaignsLast30Days ?? 0);
+
+    // Low-balance threshold. Deliberately a warning rather than a block -
+    // the user decides when to top up, we just make sure they are not
+    // surprised by hitting zero mid-campaign.
+    var lowBalance = balance < 100;
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    var failed = TempData["RefreshFailed"] as bool? ?? false;
+    <div class="auth-error-banner" style="@(failed ? "" : "background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;")">
+        <i class="bi @(failed ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill")"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+@if (!isProvisioned)
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>
+            This account is not fully set up yet - the sender ID or gateway credentials
+            are missing. Contact Trustline to finish provisioning before sending.
+        </span>
+    </div>
+}
+
+<div class="comms-hero">
+    <div class="comms-balance-card">
+        <span class="comms-balance-label">Account Balance</span>
+        <div class="comms-balance-value">
+            @balance.ToString("N0")<span>units</span>
+        </div>
+
+        <div class="comms-balance-meta">
+            <span>@(checkedAt != null ? $"As of {checkedAt.Value:dd MMM, HH:mm}" : "Not yet checked")</span>
+            <form asp-action="RefreshBalance" method="post" style="margin:0;">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="comms-balance-refresh" title="Refresh from gateway">
+                    <i class="bi bi-arrow-repeat"></i>
+                </button>
+            </form>
+        </div>
+
+        @if (lowBalance)
+        {
+            <span class="comms-balance-warning">
+                <i class="bi bi-exclamation-triangle-fill"></i> Running low - top up soon
+            </span>
+        }
+
+        <div class="comms-topup">
+            <span class="comms-topup-title">Top up via M-Pesa</span>
+            <div class="comms-topup-row">
+                <span>Paybill</span>
+                <b>4168711</b>
+            </div>
+            <div class="comms-topup-row">
+                <span>Account</span>
+                <b>@(senderId ?? "-")</b>
+            </div>
+        </div>
+    </div>
+
+    <div class="comms-hero-right">
+        <div class="comms-stat-row">
+            <div class="comms-stat">
+                <div class="comms-stat-icon" style="background:linear-gradient(135deg,var(--primary),var(--primary-light));">
+                    <i class="bi bi-send-fill"></i>
+                </div>
+                <div>
+                    <b>@sent30.ToString("N0")</b>
+                    <span>Messages sent (30 days)</span>
+                </div>
+            </div>
+            <div class="comms-stat">
+                <div class="comms-stat-icon" style="background:linear-gradient(135deg,var(--secondary),var(--secondary-light));">
+                    <i class="bi bi-megaphone-fill"></i>
+                </div>
+                <div>
+                    <b>@campaigns30.ToString("N0")</b>
+                    <span>Campaigns (30 days)</span>
+                </div>
+            </div>
+            <div class="comms-stat">
+                <div class="comms-stat-icon" style="background:linear-gradient(135deg,var(--accent-dark),var(--accent));">
+                    <i class="bi bi-broadcast"></i>
+                </div>
+                <div>
+                    <b>@(senderId ?? "Not set")</b>
+                    <span>Sender ID</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="comms-actions">
+            <a asp-action="Send" class="comms-action-card primary">
+                <i class="bi bi-chat-dots-fill"></i>
+                <div>
+                    <b>Send SMS</b>
+                    <span>One recipient or thousands</span>
+                </div>
+                <i class="bi bi-arrow-right comms-action-arrow"></i>
+            </a>
+            <a asp-action="Outbox" class="comms-action-card">
+                <i class="bi bi-inbox-fill"></i>
+                <div>
+                    <b>Outbox</b>
+                    <span>Everything you have sent</span>
+                </div>
+                <i class="bi bi-arrow-right comms-action-arrow"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="panel" style="margin-top:24px;">
+    <div class="panel-head">
+        <div>
+            <h3>Recent Campaigns</h3>
+            <p>Your ten most recent sends.</p>
+        </div>
+        <a asp-action="Outbox" class="btn btn-outline btn-sm">View all</a>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state" style="border:none;padding:40px 20px;">
+            <i class="bi bi-chat-square-dots"></i>
+            <h3>Nothing sent yet</h3>
+            <p>Your campaigns will appear here once you send your first message.</p>
+        </div>
+    }
+    else
+    {
+        <div class="data-table-wrap" style="border:none;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Campaign</th>
+                        <th>Recipients</th>
+                        <th>Units</th>
+                        <th>Status</th>
+                        <th>Sent</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var c in Model)
+                {
+                    <tr>
+                        <td>
+                            <a asp-action="Campaign" asp-route-id="@c.Id" style="font-weight:600;">
+                                @(string.IsNullOrWhiteSpace(c.Name) ? $"Campaign #{c.Id}" : c.Name)
+                            </a><br />
+                            <span style="color:var(--text-light);font-size:12px;">
+                                @(c.Message.Length > 60 ? c.Message.Substring(0, 60) + "..." : c.Message)
+                            </span>
+                        </td>
+                        <td>@c.RecipientCount.ToString("N0")</td>
+                        <td>@c.UnitsCharged.ToString("N0")</td>
+                        <td>
+                            @switch (c.Status)
+                            {
+                                case BomaFiti.Models.SmsCampaignStatus.Sent:
+                                    <span class="badge success">Sent</span>
+                                    break;
+                                case BomaFiti.Models.SmsCampaignStatus.PartiallySent:
+                                    <span class="badge warning">Partial</span>
+                                    break;
+                                case BomaFiti.Models.SmsCampaignStatus.Failed:
+                                    <span class="badge danger">Failed</span>
+                                    break;
+                                case BomaFiti.Models.SmsCampaignStatus.Scheduled:
+                                    <span class="badge info">Scheduled</span>
+                                    break;
+                                default:
+                                    <span class="badge neutral">@c.Status</span>
+                                    break;
+                            }
+                        </td>
+                        <td>
+                            <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-light);">
+                                @(c.SentAtUtc?.ToString("dd MMM, HH:mm") ?? "-")
+                            </span>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

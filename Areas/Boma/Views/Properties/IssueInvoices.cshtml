@@ -1,0 +1,24 @@
+@using Trustline.Boma.Models
+@{
+    var property = (Property)ViewBag.Property;
+    var month = (DateTime)ViewBag.Month;
+    var leases = (List<Lease>)ViewBag.Leases;
+    ViewData["Title"] = "Issue Property Invoices";
+}
+<a asp-action="Index" class="back-link">Back to properties</a>
+<div class="module-hero boma"><div class="module-hero-text"><span class="tag">Property billing</span><h1>Issue invoices · @property.Name</h1><p>Water for the selected month is billed on the following month's rent invoice.</p></div></div>
+<form method="get" class="toolbar-row boma-filter-row"><input type="hidden" name="id" value="@property.Id"/><label>Invoice month <input type="month" name="month" value="@month.ToString("yyyy-MM")" /></label><button class="btn btn-outline">Preview</button></form>
+<div class="kpi-mini-row">
+    <div class="kpi-card-mini"><b>@ViewBag.Ready</b><span>Ready with readings</span></div>
+    <div class="kpi-card-mini"><b>@ViewBag.Estimated</b><span>Will use average water</span></div>
+    <div class="kpi-card-mini"><b>@ViewBag.Already</b><span>Already invoiced</span></div>
+    <div class="kpi-card-mini"><b>@ViewBag.Vacant</b><span>Vacant units skipped</span></div>
+    <div class="kpi-card-mini"><b>@ViewBag.Blocked</b><span>Blocked: no water history</span></div>
+</div>
+@if (TempData["StatusMessage"] is string message) { <div class="auth-error-banner auth-error-banner-success">@message</div> }
+<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Unit</th><th>Tenant</th><th>Water</th><th>Action</th></tr></thead><tbody>
+@foreach (var lease in leases) {
+    <tr><td>@lease.Unit.UnitNumber</td><td>@lease.Tenant.Name</td><td>@(((HashSet<int>)ViewBag.EstimatedUnitIds).Contains(lease.UnitId) ? "Estimated" : "Reading required or available")</td><td><form asp-action="IssueUnitInvoice" method="post"><input type="hidden" name="id" value="@property.Id"/><input type="hidden" name="leaseId" value="@lease.Id"/><input type="hidden" name="month" value="@month.ToString("yyyy-MM-dd")"/><button class="btn btn-outline btn-sm">Issue this unit</button></form></td></tr>
+}
+</tbody></table></div>
+<form asp-action="IssueAll" method="post"><input type="hidden" name="id" value="@property.Id"/><input type="hidden" name="month" value="@month.ToString("yyyy-MM-dd")"/><button class="btn btn-primary">Issue all eligible invoices</button></form>

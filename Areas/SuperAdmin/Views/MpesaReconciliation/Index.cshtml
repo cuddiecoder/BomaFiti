@@ -1,0 +1,166 @@
+@model List<BomaFiti.Models.MpesaTransaction>
+@{
+    ViewData["Title"] = "M-Pesa Reconciliation";
+    var companyNames = ViewBag.CompanyNames as Dictionary<int, string> ?? new();
+    var unreconciled = ViewBag.Unreconciled as List<BomaFiti.Models.MpesaTransaction> ?? new();
+    var companies = ViewBag.Companies as List<BomaFiti.Models.Company> ?? new();
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    var failed = TempData["MailFailed"] as bool? ?? false;
+    <div class="auth-error-banner" style="@(failed ? "" : "background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;")">
+        <i class="bi @(failed ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill")"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>M-Pesa Reconciliation</h3>
+        <p>Payments received where crediting still needs attention.</p>
+    </div>
+</div>
+
+@if (!Model.Any() && !unreconciled.Any())
+{
+    <div class="empty-state">
+        <i class="bi bi-check-circle"></i>
+        <h3>Nothing outstanding</h3>
+        <p>Every M-Pesa payment has been credited successfully.</p>
+    </div>
+}
+
+@if (Model.Any())
+{
+    <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-head" style="margin-bottom:14px;">
+            <div>
+                <h3><i class="bi bi-exclamation-triangle-fill" style="color:var(--accent-dark);"></i> Awaiting crediting</h3>
+                <p>Payment confirmed, but the Advanta credit call did not succeed yet.</p>
+            </div>
+        </div>
+
+        <div class="data-table-wrap" style="border:none;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Received</th>
+                        <th>Company</th>
+                        <th>Amount</th>
+                        <th>Reference</th>
+                        <th>Source</th>
+                        <th>Last error</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var t in Model)
+                {
+                    <tr>
+                        <td><span style="font-family:var(--font-mono);font-size:12px;">@t.CreatedAtUtc.ToString("dd MMM yyyy HH:mm")</span></td>
+                        <td>
+                            @if (t.CompanyId != null && companyNames.TryGetValue(t.CompanyId.Value, out var name))
+                            {
+                                <b>@name</b>
+                            }
+                            else
+                            {
+                                <span style="color:var(--text-light);">Unknown</span>
+                            }
+                        </td>
+                        <td><span style="font-family:var(--font-mono);font-weight:600;">KSh @t.AmountKes.ToString("N2")</span></td>
+                        <td><span style="font-family:var(--font-mono);font-size:12px;">@(t.MpesaReceiptNumber ?? t.TransId ?? "-")</span></td>
+                        <td>
+                            @if (t.Source == BomaFiti.Models.MpesaTransactionSource.StkPush)
+                            {
+                                <span class="badge info">STK Push</span>
+                            }
+                            else
+                            {
+                                <span class="badge warning">Pay Bill</span>
+                            }
+                        </td>
+                        <td><span style="font-size:12px;color:var(--text-light);">@(t.ResultDescription ?? "-")</span></td>
+                        <td>
+                            <form asp-action="RetryCredit" asp-route-id="@t.Id" method="post">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-arrow-repeat"></i> Retry
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (unreconciled.Any())
+{
+    <div class="panel">
+        <div class="panel-head" style="margin-bottom:14px;">
+            <div>
+                <h3><i class="bi bi-question-circle-fill" style="color:var(--danger);"></i> Unmatched Pay Bill payments</h3>
+                <p>The account reference the payer typed did not match any tenant.</p>
+            </div>
+        </div>
+
+        <div class="data-table-wrap" style="border:none;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Received</th>
+                        <th>Phone (as reported)</th>
+                        <th>Amount</th>
+                        <th>Reference typed</th>
+                        <th>Match to</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var t in unreconciled)
+                {
+                    <tr>
+                        <td><span style="font-family:var(--font-mono);font-size:12px;">@t.CreatedAtUtc.ToString("dd MMM yyyy HH:mm")</span></td>
+                        <td>
+                            <span style="font-family:var(--font-mono);">@t.PhoneNumber</span>
+                            @if (t.Source == BomaFiti.Models.MpesaTransactionSource.C2B)
+                            {
+                                <br />
+                                <span style="font-size:10.5px;color:var(--text-light);">
+                                    <i class="bi bi-eye-slash"></i> masked by Safaricom, not dialable
+                                </span>
+                            }
+                        </td>
+                        <td><span style="font-family:var(--font-mono);font-weight:600;">KSh @t.AmountKes.ToString("N2")</span></td>
+                        <td>
+                            <span style="font-family:var(--font-mono);color:var(--danger);font-weight:600;">
+                                @(t.AccountReference ?? "(blank)")
+                            </span>
+                        </td>
+                        <td>
+                            <form asp-action="MatchToCompany" method="post" style="display:flex;gap:6px;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@t.Id" />
+                                <select name="companyId" class="form-control" style="min-width:180px;" required>
+                                    <option value="">-- choose --</option>
+                                    @foreach (var c in companies)
+                                    {
+                                        <option value="@c.Id">@c.Name</option>
+                                    }
+                                </select>
+                                <button type="submit" class="btn btn-outline btn-sm">
+                                    <i class="bi bi-link-45deg"></i> Match
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

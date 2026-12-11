@@ -1,0 +1,66 @@
+@model BomaFiti.Models.Shop.RecordPaymentViewModel
+@{
+    ViewData["Title"] = "Record Payment";
+}
+
+<div class="panel" style="max-width:520px;">
+    <div class="panel-head" style="margin-bottom:18px;">
+        <div>
+            <h3>Record Payment</h3>
+            <p>@Model.OrderReference &middot; balance due <b>KSh @Model.BalanceDue.ToString("N2")</b></p>
+        </div>
+    </div>
+
+    <form asp-action="RecordPayment" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="OrderId" />
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="auth-error-banner">
+                @Html.ValidationSummary(false)
+            </div>
+        }
+
+        <div class="form-group">
+            <label asp-for="Amount"></label>
+            <input asp-for="Amount" class="form-control" type="number" step="0.01" min="0.01" />
+            <small class="field-hint">Part payments are fine — a receipt is issued for each.</small>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Method"></label>
+            <select asp-for="Method" class="form-control">
+                <option value="M-Pesa">M-Pesa</option>
+                <option value="Bank transfer">Bank transfer</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Cash">Cash</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Reference"></label>
+            <input asp-for="Reference" class="form-control" placeholder="M-Pesa code, cheque number, bank reference" />
+            <small class="field-hint">Recorded on the receipt, and what you'll match against a statement later.</small>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="ReceivedAt"></label>
+            <input asp-for="ReceivedAt" class="form-control" type="date" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Notes"></label>
+            <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">
+            <i class="bi bi-check-lg"></i> Record Payment &amp; Issue Receipt
+        </button>
+    </form>
+
+    <p style="margin-top:20px;">
+        <a asp-action="Detail" asp-route-id="@Model.OrderId">&larr; Back to order</a>
+        <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Order</a></p>
+    </p>
+</div>

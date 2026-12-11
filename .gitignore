@@ -1,0 +1,26 @@
+﻿# .NET output and local state
+**/bin/
+**/obj/
+**/*.user
+**/*.suo
+.vs/
+
+# Local credentials and environment configuration
+**/appsettings.json
+**/appsettings.*.json
+!**/appsettings.json.example
+.env
+.env.*
+!.env.example
+
+# Data protection keys and user content
+**/App_Data/
+**/shared-uploads/
+
+# Frontend and editor files
+**/node_modules/
+**/frontend/dist/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

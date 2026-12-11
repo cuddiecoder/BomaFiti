@@ -1,0 +1,141 @@
+@model BomaFiti.Areas.Dashboard.Controllers.CompanyOverviewViewModel
+@{
+    ViewData["Title"] = "Overview";
+}
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-top"><div class="kpi-icon"><i class="bi bi-grid-3x3-gap-fill"></i></div></div>
+        <div class="kpi-value">@Model.ModulesEnabledCount</div>
+        <div class="kpi-label">@(Model.IsAdmin ? "Modules Enabled" : "Modules You Can Access")</div>
+    </div>
+
+    @if (Model.IsAdmin)
+    {
+        <div class="kpi-card">
+            <div class="kpi-top"><div class="kpi-icon"><i class="bi bi-people-fill"></i></div></div>
+            <div class="kpi-value">@Model.TeamMemberCount</div>
+            <div class="kpi-label">Team Members</div>
+        </div>
+    }
+
+    <div class="kpi-card">
+        <div class="kpi-top"><div class="kpi-icon"><i class="bi bi-calendar-check-fill"></i></div></div>
+        <div class="kpi-value">@(Model.CompanyCreatedAtUtc?.ToString("MMM yyyy") ?? "-")</div>
+        <div class="kpi-label">On Platform Since</div>
+    </div>
+</div>
+
+<div class="panel" style="margin-top:24px;">
+    <div class="panel-head">
+        <div>
+            <h3>@Model.CompanyName overview</h3>
+            <p>Current activity across the modules available to this company.</p>
+        </div>
+    </div>
+</div>
+
+@if (Model.Modules.Count == 0)
+{
+    <div class="panel" style="margin-top:20px;">
+        <p>No modules are available for your account yet. Contact your company administrator if this looks wrong.</p>
+    </div>
+}
+else
+{
+    <div class="chart-grid" style="margin-top:20px;">
+        @foreach (var module in Model.Modules)
+        {
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h3>@module.Name</h3>
+                        @if (!string.IsNullOrWhiteSpace(module.Description))
+                        {
+                            <p>@module.Description</p>
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(module.Url))
+                    {
+                        <a class="btn btn-outline" href="@module.Url">Open module</a>
+                    }
+                </div>
+
+                @if (module.Boma is not null)
+                {
+                    <p class="text-muted">Boma Fiti activity · @Model.SummaryMonth</p>
+                    <div class="kpi-grid">
+                        @if (module.Boma.Properties.HasValue)
+                        {
+                            <div class="kpi-card">
+                                <div class="kpi-value">@module.Boma.Properties</div>
+                                <div class="kpi-label">Properties</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-value">@module.Boma.Units</div>
+                                <div class="kpi-label">Units</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-value">@module.Boma.OccupiedUnits</div>
+                                <div class="kpi-label">Occupied</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-value">@module.Boma.VacantUnits</div>
+                                <div class="kpi-label">Vacant</div>
+                            </div>
+                        }
+                        @if (module.Boma.ActiveLeases.HasValue)
+                        {
+                            <div class="kpi-card">
+                                <div class="kpi-value">@module.Boma.ActiveLeases</div>
+                                <div class="kpi-label">Active Leases</div>
+                            </div>
+                        }
+                        @if (module.Boma.OutstandingBalance.HasValue)
+                        {
+                            <div class="kpi-card">
+                                <div class="kpi-value">KES @module.Boma.OutstandingBalance.Value.ToString("N0")</div>
+                                <div class="kpi-label">Invoice Balance Due</div>
+                            </div>
+                        }
+                        @if (module.Boma.CollectionsThisMonth.HasValue)
+                        {
+                            <div class="kpi-card">
+                                <div class="kpi-value">KES @module.Boma.CollectionsThisMonth.Value.ToString("N0")</div>
+                                <div class="kpi-label">Collected This Month</div>
+                            </div>
+                        }
+                    </div>
+                }
+                else if (module.Communications is not null)
+                {
+                    <p class="text-muted">Communications activity · @Model.SummaryMonth</p>
+                    <div class="kpi-grid">
+                        @if (module.Communications.SmsUnits.HasValue)
+                        {
+                            <div class="kpi-card">
+                                <div class="kpi-value">@module.Communications.SmsUnits.Value.ToString("N0")</div>
+                                <div class="kpi-label">SMS Units Available</div>
+                            </div>
+                        }
+                        @if (module.Communications.MessagesThisMonth.HasValue)
+                        {
+                            <div class="kpi-card">
+                                <div class="kpi-value">@module.Communications.MessagesThisMonth</div>
+                                <div class="kpi-label">Messages This Month</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-value">@module.Communications.DeliveredThisMonth</div>
+                                <div class="kpi-label">Delivered This Month</div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p>Module enabled for this company. Open it from the navigation to view its workspace.</p>
+                }
+            </section>
+        }
+    </div>
+}

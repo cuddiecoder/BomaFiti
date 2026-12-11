@@ -1,0 +1,353 @@
+@model BomaFiti.Models.SendGroupSmsViewModel
+@{
+    ViewData["Title"] = "Send Group SMS";
+    var groups = Model.AvailableGroups ?? new List<BomaFiti.Services.Sms.RecipientGroupOption>();
+    var dynamicGroups = groups.Where(g => g.IsDynamic).ToList();
+    var staticGroups = groups.Where(g => !g.IsDynamic).ToList();
+}
+
+<div class="panel-head" style="margin-bottom:18px;">
+    <div>
+        <h3>Send to Groups</h3>
+        <p>Pick one or more groups. Anyone appearing in several is sent to once, and billed once.</p>
+    </div>
+</div>
+
+<form asp-action="SendGroup" method="post" id="sendForm">
+    @Html.AntiForgeryToken()
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="auth-error-banner">
+            @Html.ValidationSummary(false)
+        </div>
+    }
+
+    <div class="bulk-layout">
+
+        <div class="panel">
+            <h4 class="bulk-panel-title">Compose Message</h4>
+
+            <div class="form-group">
+                <label asp-for="CampaignName"></label>
+                <input asp-for="CampaignName" class="form-control" placeholder="e.g. Monthly newsletter" />
+            </div>
+
+            <div class="form-group">
+                <label>Use a template</label>
+                <div class="template-picker">
+                    <select class="form-control" id="templateSelect">
+                        <option value="">-- Start from a saved template --</option>
+                    </select>
+                    <button type="button" class="btn btn-outline" id="useTemplateBtn">
+                        <i class="bi bi-plus-lg"></i> Use
+                    </button>
+                </div>
+                <small class="field-hint">
+                    Optional. <a asp-controller="Templates" asp-action="Index">Manage templates</a>
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Message"></label>
+                <textarea asp-for="Message" class="form-control" rows="8" id="messageInput"
+                          placeholder="Type your message..."></textarea>
+                <div class="compose-meter">
+                    <span id="charCount">0 characters</span>
+                    <span id="segmentCount">1 SMS per recipient</span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Sending as</label>
+                <div class="sender-display">
+                    <i class="bi bi-broadcast"></i>
+                    <b>@(Model.SenderId ?? "No sender ID configured")</b>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="sendButton" style="width:100%;padding:13px;margin-top:6px;">
+                <i class="bi bi-send-fill"></i> Send to Selected Groups
+            </button>
+        </div>
+
+        <div class="bulk-right">
+
+            <div class="panel">
+                <h4 class="bulk-panel-title">Recipients</h4>
+
+                @if (dynamicGroups.Any())
+                {
+                    <div class="group-section-label">Staff &amp; system groups</div>
+                    <div class="group-picker">
+                        @foreach (var g in dynamicGroups)
+                        {
+                            <label class="group-option @(g.IsAvailable ? "" : "unavailable")">
+                                @if (g.IsAvailable)
+                                {
+                                    <input type="checkbox" name="SelectedGroupKeys" value="@g.Key" class="group-checkbox" />
+                                }
+                                else
+                                {
+                                    <input type="checkbox" disabled />
+                                }
+                                <div class="group-option-body">
+                                    <b>@g.Name</b>
+                                    <small>@g.Description</small>
+                                </div>
+                                <span class="group-count">@g.MemberCount</span>
+                            </label>
+                        }
+                    </div>
+                }
+
+                <div class="group-section-label" style="margin-top:16px;">Address book groups</div>
+
+                @if (staticGroups.Any())
+                {
+                    <div class="group-picker">
+                        @foreach (var g in staticGroups)
+                        {
+                            <label class="group-option @(g.IsAvailable ? "" : "unavailable")">
+                                @if (g.IsAvailable)
+                                {
+                                    <input type="checkbox" name="SelectedGroupKeys" value="@g.Key" class="group-checkbox" />
+                                }
+                                else
+                                {
+                                    <input type="checkbox" disabled />
+                                }
+                                <div class="group-option-body">
+                                    <b>@g.Name</b>
+                                    <small>@g.Description</small>
+                                </div>
+                                <span class="group-count">@g.MemberCount</span>
+                            </label>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p style="font-size:12.5px;color:var(--text-light);line-height:1.6;">
+                        No address book groups yet.
+                        <a asp-controller="Contacts" asp-action="Groups">Create one</a> or
+                        <a asp-controller="Contacts" asp-action="Import">import contacts</a>.
+                    </p>
+                }
+            </div>
+
+            <div class="cost-card">
+                <span class="cost-card-label">Estimated Cost</span>
+                <div class="cost-card-value" id="costUnits">0<span>units</span></div>
+
+                <div class="cost-breakdown">
+                    <div class="cost-row">
+                        <span>Recipients</span>
+                        <b id="costRecipients">0</b>
+                    </div>
+                    <div class="cost-row">
+                        <span>Segments each</span>
+                        <b id="costSegments">1</b>
+                    </div>
+                    <div class="cost-row">
+                        <span>Encoding</span>
+                        <b id="costEncoding">GSM-7</b>
+                    </div>
+                </div>
+
+                <div class="cost-balance">
+                    <span>Balance after send</span>
+                    <b id="costAfter">@Model.CurrentBalance.ToString("N0")</b>
+                </div>
+
+                <div class="cost-warning" id="costWarning" style="display:none;">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <span id="costWarningText"></span>
+                </div>
+            </div>
+
+            <div class="panel" id="skippedPanel" style="padding:18px;display:none;">
+                <h4 style="font-size:13.5px;margin-bottom:8px;">
+                    <i class="bi bi-person-dash-fill" style="color:var(--accent-dark);"></i>
+                    <span id="skippedTitle"></span>
+                </h4>
+                <p style="font-size:12.5px;color:var(--text-light);line-height:1.6;margin-bottom:8px;">
+                    These group members have no usable phone number on record, so they will not receive this message.
+                </p>
+                <ul class="info-list" id="skippedList"></ul>
+            </div>
+
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+
+    // ---- Template picker ----
+//
+// Templates are fetched once on load rather than embedded in the page,
+// so the list stays current if one is added in another tab. Choosing a
+// template REPLACES the message body, which is why it asks first when
+// there is already something written - silently discarding typed work
+// would be worse than an extra click.
+(function () {
+    const select = document.getElementById('templateSelect');
+    const useBtn = document.getElementById('useTemplateBtn');
+    const target = document.getElementById('messageInput');
+    const csrf = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+    if (!select || !useBtn || !target) return;
+
+    fetch('@Url.Action("List", "Templates", new { area = "Communications" })')
+        .then(r => r.ok ? r.json() : [])
+        .then(list => {
+            list.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.name;
+                select.appendChild(opt);
+            });
+        })
+        .catch(() => { /* a failed template load must not block composing */ });
+
+    useBtn.addEventListener('click', async () => {
+        if (!select.value) return;
+
+        if (target.value.trim().length > 0 &&
+            !confirm('Replace what you have written with this template?')) {
+            return;
+        }
+
+        const body = new FormData();
+        body.append('id', select.value);
+        body.append('__RequestVerificationToken', csrf);
+
+        try {
+            const res = await fetch('@Url.Action("Use", "Templates", new { area = "Communications" })', {
+                method: 'POST', body: body
+            });
+
+            if (!res.ok) return;
+
+            const d = await res.json();
+            target.value = d.body;
+
+            // Fires the existing listeners so the cost estimate and character
+            // count update immediately rather than waiting for a keystroke.
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+            target.focus();
+        } catch (e) { /* ignore - the user can paste manually */ }
+    });
+})();
+
+(function () {
+    // Recipient counting happens SERVER-SIDE because the browser cannot know
+    // group membership - dynamic groups are database queries, and overlapping
+    // groups must be de-duplicated before the count means anything.
+
+    const messageInput = document.getElementById('messageInput');
+    const checkboxes   = document.querySelectorAll('.group-checkbox');
+    const token        = document.querySelector('#sendForm input[name="__RequestVerificationToken"]').value;
+
+    const elUnits    = document.getElementById('costUnits');
+    const elRecips   = document.getElementById('costRecipients');
+    const elSegments = document.getElementById('costSegments');
+    const elEncoding = document.getElementById('costEncoding');
+    const elAfter    = document.getElementById('costAfter');
+    const elWarning  = document.getElementById('costWarning');
+    const elWarnText = document.getElementById('costWarningText');
+    const elChars    = document.getElementById('charCount');
+    const elSegLabel = document.getElementById('segmentCount');
+    const sendButton = document.getElementById('sendButton');
+
+    const skippedPanel = document.getElementById('skippedPanel');
+    const skippedTitle = document.getElementById('skippedTitle');
+    const skippedList  = document.getElementById('skippedList');
+
+    let debounceTimer = null;
+    let inFlight = null;
+
+    async function estimate() {
+        const body = new FormData();
+        body.append('message', messageInput.value);
+        body.append('__RequestVerificationToken', token);
+
+        checkboxes.forEach(cb => {
+            if (cb.checked) body.append('groupKeys', cb.value);
+        });
+
+        if (inFlight) inFlight.abort();
+        const controller = new AbortController();
+        inFlight = controller;
+
+        try {
+            const res = await fetch('@Url.Action("EstimateGroup", "Sms", new { area = "Communications" })', {
+                method: 'POST', body: body, signal: controller.signal
+            });
+
+            if (!res.ok) return;
+            const d = await res.json();
+
+            elUnits.innerHTML      = Number(d.totalUnits).toLocaleString() + '<span>units</span>';
+            elRecips.textContent   = Number(d.recipients).toLocaleString();
+            elSegments.textContent = d.segments;
+            elEncoding.textContent = d.encoding === 'Unicode' ? 'Unicode' : 'GSM-7';
+            elChars.textContent    = Number(d.characters).toLocaleString() + ' characters';
+            elSegLabel.textContent = d.segments + (d.segments === 1 ? ' SMS per recipient' : ' SMS parts per recipient');
+
+            const after = Number(d.balance) - Number(d.totalUnits);
+            elAfter.textContent = after.toLocaleString();
+            elAfter.style.color = after < 0 ? 'var(--danger)' : 'var(--dark)';
+
+            if (!d.sufficient && d.recipients > 0) {
+                elWarnText.textContent = 'Not enough units. You need ' +
+                    Number(d.totalUnits).toLocaleString() + ' but have ' +
+                    Number(d.balance).toLocaleString() + '.';
+                elWarning.style.display = 'flex';
+            } else {
+                elWarning.style.display = 'none';
+            }
+
+            // Skipped members are listed by name rather than counted, so the
+            // sender can go and add the missing numbers rather than wondering
+            // who was left out.
+            if (d.skipped > 0) {
+                skippedTitle.textContent = d.skipped + ' member(s) will be skipped';
+                skippedList.innerHTML = '';
+                (d.skippedNames || []).forEach(n => {
+                    const li = document.createElement('li');
+                    li.textContent = n;
+                    skippedList.appendChild(li);
+                });
+                if (d.skipped > (d.skippedNames || []).length) {
+                    const li = document.createElement('li');
+                    li.textContent = 'and ' + (d.skipped - d.skippedNames.length) + ' more...';
+                    skippedList.appendChild(li);
+                }
+                skippedPanel.style.display = 'block';
+            } else {
+                skippedPanel.style.display = 'none';
+            }
+
+            sendButton.disabled = !d.sufficient || d.recipients === 0;
+            sendButton.style.opacity = sendButton.disabled ? '.55' : '1';
+            sendButton.style.cursor = sendButton.disabled ? 'not-allowed' : 'pointer';
+
+        } catch (e) {
+            // AbortError is expected while typing or toggling boxes quickly.
+        }
+    }
+
+    function schedule() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(estimate, 300);
+    }
+
+    messageInput.addEventListener('input', schedule);
+    checkboxes.forEach(cb => cb.addEventListener('change', estimate));
+
+    estimate();
+})();
+</script>
+}

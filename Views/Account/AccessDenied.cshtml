@@ -1,0 +1,28 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Access denied";
+
+    var isPlatform = User.IsInRole(BomaFiti.Models.AppRoles.SuperAdmin)
+                  || User.IsInRole(BomaFiti.Models.AppRoles.PlatformAdmin);
+
+    var home = Url.Action("Index", "Overview", new { area = isPlatform ? "SuperAdmin" : "Dashboard" });
+}
+
+<div class="auth-screen" style="grid-template-columns:1fr;">
+    <div class="auth-form-side">
+        <div class="auth-form-card" style="text-align:center;">
+            <div style="font-size:42px;color:var(--accent-dark);margin-bottom:14px;">
+                <i class="bi bi-shield-lock-fill"></i>
+            </div>
+            <h2>You don't have access to this</h2>
+            <p class="auth-form-sub">
+                Your account isn't set up to use this part of the platform.
+                If you think it should be, ask your administrator to update your access.
+            </p>
+            <a href="@home" class="auth-submit" style="text-decoration:none;">
+                <span>Back to my dashboard</span>
+                <i class="bi bi-arrow-right"></i>
+            </a>
+        </div>
+    </div>
+</div>

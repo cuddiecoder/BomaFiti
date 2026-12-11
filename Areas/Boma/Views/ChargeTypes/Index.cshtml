@@ -1,0 +1,149 @@
+@model List<Trustline.Boma.Models.ChargeType>
+@{
+    ViewData["Title"] = "Charge Types";
+    var activeAssignmentCount = Model.Sum(t => t.Assignments.Count(a => a.IsActive));
+    var unassignedCount = Model.Count(t => !t.Assignments.Any(a => a.IsActive));
+}
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti portfolio</span>
+        <h1>Charge types</h1>
+        <p>Recurring charges such as Garbage Collection, Parking or Service Charge, and where each one applies.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-light"><i class="bi bi-plus-lg"></i> New charge type</a>
+</div>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+
+@if (!Model.Any())
+{
+    <div class="empty-state">
+        <i class="bi bi-receipt"></i>
+        <h3>No charge types yet</h3>
+        <p>Create ones like "Garbage Collection", "Parking" or "Service Charge", whatever your company actually bills for.</p>
+        <a asp-action="Create" class="btn btn-primary" style="margin-top:20px"><i class="bi bi-plus-lg"></i> New charge type</a>
+    </div>
+}
+else
+{
+    <div class="kpi-mini-row">
+        <div class="kpi-card-mini">
+            <i class="bi bi-receipt"></i>
+            <div><b>@Model.Count</b><span>Charge types</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-link-45deg"></i>
+            <div><b>@activeAssignmentCount</b><span>Active assignments</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-exclamation-circle"></i>
+            <div><b>@unassignedCount</b><span>Not assigned yet</span></div>
+        </div>
+    </div>
+
+    @foreach (var type in Model.OrderBy(t => t.Name))
+    {
+        var active = type.Assignments.Where(a => a.IsActive).ToList();
+
+        <div class="panel panel-accent">
+            <div class="panel-head">
+                <div>
+                    <h3>
+                        <span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-receipt"></i></span>
+                        @type.Name
+                        <span class="badge @(type.IsMandatory ? "warning" : "success")">@(type.IsMandatory ? "Mandatory" : "Optional")</span>
+                        @if (active.Any())
+                        {
+                            <span class="badge info">@active.Count active</span>
+                        }
+                        else
+                        {
+                            <span class="badge neutral">Unassigned</span>
+                        }
+                    </h3>
+                </div>
+                <div class="panel-head-actions">
+                    @if (type.IsMandatory)
+                    {
+                        <a asp-action="Assign" asp-route-chargeTypeId="@type.Id" class="btn btn-outline btn-sm"><i class="bi bi-plus-lg"></i> Assign recurring charge</a>
+                    }
+                    else
+                    {
+                        <span class="field-hint">Add this charge from Mid-month Charges</span>
+                    }
+                    <div class="table-actions">
+                        <a asp-action="Edit" asp-route-id="@type.Id" class="table-action-btn" title="Edit"><i class="bi bi-pencil"></i></a>
+                        <form asp-action="Delete" asp-route-id="@type.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="table-action-btn danger" title="Remove"
+                                    onclick="return confirm('Remove this charge type?')"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            @if (active.Any())
+            {
+                <div class="data-table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Amount</th>
+                                <th>Frequency</th>
+                                <th>Applies to</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var a in active)
+                            {
+                                <tr>
+                                    <td><span class="cell-mono cell-strong">KSh @a.Amount.ToString("N0")</span></td>
+                                    <td><span class="badge info">@a.Frequency</span></td>
+                                    <td>
+                                        @if (a.AppliesCompanyWide)
+                                        {
+                                            <span class="badge success"><i class="bi bi-buildings"></i> All active tenants</span>
+                                        }
+                                        else if (a.LeaseId != null && a.Lease != null)
+                                        {
+                                            <span class="badge success"><i class="bi bi-person"></i> @a.Lease.Tenant.Name (@a.Lease.Unit.UnitNumber)</span>
+                                        }
+                                        else if (a.PropertyId != null)
+                                        {
+                                            <span class="badge success"><i class="bi bi-building"></i> @a.Property?.Name (all units)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge neutral"><i class="bi bi-door-closed"></i> Unit @a.Unit?.UnitNumber</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="table-actions">
+                                            <form asp-action="RemoveAssignment" asp-route-id="@a.Id" method="post">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="table-action-btn danger" title="Remove assignment"
+                                                        onclick="return confirm('Remove this assignment?')"><i class="bi bi-x-lg"></i></button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <p class="panel-mini-body">No active recurring assignment yet.</p>
+            }
+        </div>
+    }
+}

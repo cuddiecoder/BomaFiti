@@ -1,0 +1,150 @@
+@model List<BomaFiti.Models.AirtimeDisbursement>
+@{
+    ViewData["Title"] = "Airtime";
+    var enabled = (bool)(ViewBag.AirtimeEnabled ?? false);
+    var configured = (bool)(ViewBag.CredentialsConfigured ?? false);
+    var disbursed30 = (decimal)(ViewBag.DisbursedLast30 ?? 0m);
+    var recipients30 = (int)(ViewBag.RecipientsLast30 ?? 0);
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+@if (!enabled || !configured)
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>
+            @if (!configured)
+            {
+                <text>Airtime credentials have not been configured for this account.</text>
+            }
+            else
+            {
+                <text>Airtime disbursement is not enabled for this account.</text>
+            }
+            Contact Trustline to set it up.
+        </span>
+    </div>
+}
+
+<div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px;">
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-cash-stack"></i></div>
+        </div>
+        <div class="kpi-value">@disbursed30.ToString("N0")</div>
+        <div class="kpi-label">KES disbursed (30 days)</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
+        </div>
+        <div class="kpi-value">@recipients30.ToString("N0")</div>
+        <div class="kpi-label">Recipients (30 days)</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-phone-fill"></i></div>
+        </div>
+        <div class="kpi-value">@Model.Count.ToString("N0")</div>
+        <div class="kpi-label">Disbursements</div>
+    </div>
+</div>
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>Airtime Disbursements</h3>
+        <p>Send airtime directly to phone numbers. KES 10 to 10,000 per recipient.</p>
+    </div>
+    @if (enabled && configured)
+    {
+        <a asp-action="Send" class="btn btn-primary">
+            <i class="bi bi-phone-fill"></i> Send Airtime
+        </a>
+    }
+</div>
+
+<div class="data-table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Reference</th>
+                <th>Recipients</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Sent</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var d in Model)
+        {
+            <tr>
+                <td>
+                    <a asp-action="Detail" asp-route-id="@d.Id" style="font-weight:600;">
+                        @(string.IsNullOrWhiteSpace(d.Name) ? $"Disbursement #{d.Id}" : d.Name)
+                    </a>
+                </td>
+                <td>
+                    @d.AcceptedCount.ToString("N0")
+                    @if (d.RejectedCount > 0)
+                    {
+                        <span style="color:var(--danger);font-size:12px;"> / @d.RejectedCount failed</span>
+                    }
+                </td>
+                <td>
+                    <span style="font-family:var(--font-mono);font-weight:600;">
+                        KES @d.AcceptedAmountKes.ToString("N2")
+                    </span>
+                    @if (d.AcceptedAmountKes != d.TotalAmountKes)
+                    {
+                        <br />
+                        <span style="font-size:11px;color:var(--text-light);">
+                            of @d.TotalAmountKes.ToString("N2") requested
+                        </span>
+                    }
+                </td>
+                <td>
+                    @switch (d.Status)
+                    {
+                        case BomaFiti.Models.AirtimeStatus.Queued:
+                            <span class="badge success">Queued</span>
+                            break;
+                        case BomaFiti.Models.AirtimeStatus.PartiallySent:
+                            <span class="badge warning">Partial</span>
+                            break;
+                        case BomaFiti.Models.AirtimeStatus.Failed:
+                            <span class="badge danger">Failed</span>
+                            break;
+                        case BomaFiti.Models.AirtimeStatus.Pending:
+                            <span class="badge neutral">Pending</span>
+                            break;
+                        default:
+                            <span class="badge neutral">@d.Status</span>
+                            break;
+                    }
+                </td>
+                <td>
+                    <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-light);">
+                        @(d.SentAtUtc?.ToString("dd MMM, HH:mm") ?? "-")
+                    </span>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-phone"></i>
+            <h3>No disbursements yet</h3>
+            <p>Airtime you send will be recorded here.</p>
+        </div>
+    }
+</div>

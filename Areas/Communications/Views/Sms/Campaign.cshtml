@@ -1,0 +1,216 @@
+@model BomaFiti.Models.SmsCampaign
+@{
+    ViewData["Title"] = string.IsNullOrWhiteSpace(Model.Name) ? $"Campaign #{Model.Id}" : Model.Name;
+
+    var delivered = Model.Messages.Count(m => m.Status == BomaFiti.Models.SmsDeliveryStatus.Delivered);
+    var sent = Model.Messages.Count(m => m.Status == BomaFiti.Models.SmsDeliveryStatus.Sent);
+    var failed = Model.Messages.Count(m => m.Status == BomaFiti.Models.SmsDeliveryStatus.Rejected
+                                        || m.Status == BomaFiti.Models.SmsDeliveryStatus.Failed);
+
+    // Delivery rate is calculated against messages the gateway ACCEPTED, not
+    // against everyone submitted - a number the gateway refused outright was
+    // never a delivery attempt, so counting it as a delivery failure would
+    // understate how well the campaign actually performed.
+    var attempted = delivered + sent;
+    var deliveryRate = attempted > 0 ? (int)Math.Round(delivered * 100.0 / attempted) : 0;
+
+    var awaitingReport = Model.Messages.Any(m => m.Status == BomaFiti.Models.SmsDeliveryStatus.Sent);
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="campaign-summary">
+    <div class="panel">
+        <div class="panel-head" style="margin-bottom:14px;">
+            <div>
+                <h3>Message</h3>
+                <p>
+                    Sent as <b>@Model.SenderId</b> &middot;
+                    @Model.SegmentsPerRecipient segment(s) per recipient
+                    @if (Model.Type == BomaFiti.Models.SmsCampaignType.Custom)
+                    {
+                        <text> &middot; personalised per recipient</text>
+                    }
+                </p>
+            </div>
+            @switch (Model.Status)
+            {
+                case BomaFiti.Models.SmsCampaignStatus.Sent:
+                    <span class="badge success">Sent</span>
+                    break;
+                case BomaFiti.Models.SmsCampaignStatus.PartiallySent:
+                    <span class="badge warning">Partially sent</span>
+                    break;
+                case BomaFiti.Models.SmsCampaignStatus.Failed:
+                    <span class="badge danger">Failed</span>
+                    break;
+                default:
+                    <span class="badge neutral">@Model.Status</span>
+                    break;
+            }
+        </div>
+
+        <div class="message-preview">@Model.Message</div>
+
+        @if (Model.Type == BomaFiti.Models.SmsCampaignType.Custom)
+        {
+            <p style="font-size:12px;color:var(--text-light);margin-top:8px;">
+                Shown above is the first recipient's message. Each recipient received their own.
+            </p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.FailureReason))
+        {
+            <div class="auth-error-banner" style="margin-top:14px;">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <span>@Model.FailureReason</span>
+            </div>
+        }
+    </div>
+
+    <div class="campaign-stats">
+        <div class="campaign-stat">
+            <b>@Model.RecipientCount.ToString("N0")</b>
+            <span>Recipients</span>
+        </div>
+        <div class="campaign-stat">
+            <b style="color:#15803D;">@delivered.ToString("N0")</b>
+            <span>Delivered</span>
+        </div>
+        <div class="campaign-stat">
+            <b style="color:@(failed > 0 ? "var(--danger)" : "var(--dark)");">@failed.ToString("N0")</b>
+            <span>Failed</span>
+        </div>
+        <div class="campaign-stat">
+            <b>@Model.UnitsCharged.ToString("N0")</b>
+            <span>Units charged</span>
+        </div>
+    </div>
+</div>
+
+@if (attempted > 0)
+{
+    <div class="panel" style="margin-top:20px;">
+        <div class="panel-head" style="margin-bottom:14px;">
+            <div>
+                <h3>Delivery</h3>
+                <p>
+                    @deliveryRate% confirmed delivered of @attempted.ToString("N0") accepted by the network.
+                </p>
+            </div>
+            @if (awaitingReport)
+            {
+                <form asp-action="CheckDelivery" asp-route-id="@Model.Id" method="post" style="margin:0;">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline btn-sm">
+                        <i class="bi bi-arrow-repeat"></i> Check Delivery Status
+                    </button>
+                </form>
+            }
+        </div>
+
+        <div class="delivery-bar">
+            @if (delivered > 0)
+            {
+                <div class="delivery-bar-segment" style="width:@(delivered * 100 / attempted)%;background:#15803D;"
+                     title="@delivered delivered"></div>
+            }
+            @if (sent > 0)
+            {
+                <div class="delivery-bar-segment" style="width:@(sent * 100 / attempted)%;background:var(--accent);"
+                     title="@sent awaiting a report"></div>
+            }
+        </div>
+
+        <div class="delivery-legend">
+            <span><i class="bi bi-circle-fill" style="color:#15803D;"></i> @delivered delivered</span>
+            <span><i class="bi bi-circle-fill" style="color:var(--accent);"></i> @sent awaiting report</span>
+            @if (failed > 0)
+            {
+                <span><i class="bi bi-circle-fill" style="color:var(--danger);"></i> @failed failed</span>
+            }
+        </div>
+
+        @if (awaitingReport)
+        {
+            <p style="font-size:12px;color:var(--text-light);line-height:1.6;margin-top:12px;">
+                <i class="bi bi-info-circle-fill"></i>
+                Delivery reports arrive automatically once configured. Safaricom can take
+                <b>18&ndash;24 hours</b> to report a number as absent, so a campaign may show
+                failures the following day.
+            </p>
+        }
+    </div>
+}
+
+<div class="panel" style="margin-top:20px;">
+    <div class="panel-head">
+        <div>
+            <h3>Recipients</h3>
+            <p>Per-recipient delivery status.</p>
+        </div>
+    </div>
+
+    <div class="data-table-wrap" style="border:none;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Number</th>
+                    <th>Status</th>
+                    <th>What happened</th>
+                    <th>Delivered</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var m in Model.Messages.OrderBy(x => x.Mobile))
+            {
+                <tr>
+                    <td>
+                        <span style="font-family:var(--font-mono);font-size:13px;">
+                            @BomaFiti.Services.Sms.PhoneNumberNormalizer.ToDisplayFormat(m.Mobile)
+                        </span>
+                    </td>
+                    <td>
+                        @switch (m.Status)
+                        {
+                            case BomaFiti.Models.SmsDeliveryStatus.Delivered:
+                                <span class="badge success">Delivered</span>
+                                break;
+                            case BomaFiti.Models.SmsDeliveryStatus.Sent:
+                                <span class="badge info">Awaiting report</span>
+                                break;
+                            case BomaFiti.Models.SmsDeliveryStatus.Rejected:
+                                <span class="badge danger">Rejected</span>
+                                break;
+                            case BomaFiti.Models.SmsDeliveryStatus.Failed:
+                                <span class="badge danger">Failed</span>
+                                break;
+                            default:
+                                <span class="badge neutral">Pending</span>
+                                break;
+                        }
+                    </td>
+                    <td>
+                        <span style="font-size:12.5px;color:var(--text-light);">
+                            @BomaFiti.Services.Sms.DeliveryStatusMapper.Explain(m.ResponseDescription)
+                        </span>
+                    </td>
+                    <td>
+                        <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-light);">
+                            @(m.DeliveredAtUtc?.ToString("dd MMM, HH:mm") ?? "-")
+                        </span>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<p style="margin-top:20px;"><a asp-action="Outbox">&larr; Back to Outbox</a></p>

@@ -1,0 +1,114 @@
+@using BomaModels = Trustline.Boma.Models
+@model BomaFiti.Areas.Boma.Controllers.PaymentReceiptViewModel
+@{
+    var payment = Model.Payment;
+    var lease = payment.Lease;
+    ViewData["Title"] = "Receipt " + payment.ReceiptNumber;
+    var balance = payment.BalanceAfterPayment;
+}
+
+<a asp-action="Index" class="back-link print-hidden" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to payments</a>
+<div class="invoice-page-actions print-hidden" style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    <button type="button" class="btn btn-outline" onclick="window.print()">Print receipt</button>
+    <a asp-action="DownloadReceiptPdf" asp-route-id="@payment.Id" class="btn btn-outline">Download PDF</a>
+    @if (lease != null && payment.Status == BomaModels.PaymentStatus.Posted)
+    {
+        <form asp-action="ResendReceipt" asp-route-id="@payment.Id" method="post" style="display:flex;gap:6px">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="sendSms" value="true" />
+            <input type="hidden" name="sendEmail" value="false" />
+            <button class="btn btn-outline">Resend SMS</button>
+        </form>
+        <form asp-action="ResendReceipt" asp-route-id="@payment.Id" method="post" style="display:flex;gap:6px">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="sendSms" value="false" />
+            <input type="hidden" name="sendEmail" value="true" />
+            <button class="btn btn-outline">Resend email</button>
+        </form>
+    }
+</div>
+
+@if (TempData["StatusMessage"] is string status)
+{
+    <div class="auth-error-banner auth-error-banner-success"><i class="bi bi-check-circle-fill"></i><div>@status</div></div>
+}
+@if (TempData["ReceiptDetails"] is string receiptDetails)
+{
+    <div class="notice-info">@receiptDetails</div>
+}
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="auth-error-banner"><i class="bi bi-x-octagon-fill"></i><div>@error</div></div>
+}
+
+<div class="invoice-print-area">
+    <div class="module-hero boma">
+        <div class="module-hero-text">
+            <span class="tag">Boma Fiti payment receipt</span>
+            <h1>@payment.ReceiptNumber</h1>
+            @if (lease != null)
+            {
+                <p>@BomaFiti.Services.Boma.BomaInvoicePresentation.TenantDisplayName(lease.Tenant.Name), @lease.Unit.Property.Name · Hse No. @lease.Unit.UnitNumber</p>
+            }
+            else
+            {
+                <p>Unmatched payment · @payment.AccountReference</p>
+            }
+        </div>
+        <span class="badge @(payment.Status == BomaModels.PaymentStatus.Posted ? "success" : "neutral")">@payment.Status</span>
+    </div>
+
+    <div class="panel panel-sm">
+        <h4>Payment received</h4>
+        <p>Amount: <strong>KSh @payment.Amount.ToString("N2")</strong></p>
+        <p>Date: <strong>@payment.ReceivedDate.ToString("dd MMM yyyy")</strong></p>
+        <p>Method: <strong>@payment.Method</strong></p>
+        <p>Transaction reference: <strong>@(payment.ExternalReference ?? "Not provided")</strong></p>
+        @if (lease != null)
+        {
+            <h4 style="margin-top:20px">Applied to invoices</h4>
+            @if (payment.Allocations.Count == 0)
+            {
+                <p>No invoice balance was outstanding. This payment is held as account credit.</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var allocation in payment.Allocations.OrderBy(a => a.Invoice.PeriodStart))
+                    {
+                        <li>@allocation.Invoice.InvoiceNumber — KSh @allocation.Amount.ToString("N2")</li>
+                    }
+                </ul>
+            }
+            <p>Unallocated credit from this payment: <strong>KSh @payment.UnallocatedAmount.ToString("N2")</strong></p>
+            <p>
+                @if (balance is null)
+                {
+                    <span>Balance at receipt was not recorded for this historical payment.</span>
+                }
+                else if (balance > 0)
+                {
+                    <span>Balance due after payment: <strong>KSh @balance.Value.ToString("N2")</strong></span>
+                }
+                else if (balance < 0)
+                {
+                    <span>Account credit after payment: <strong>KSh @Math.Abs(balance.Value).ToString("N2")</strong></span>
+                }
+                else
+                {
+                    <span>Balance due after payment: <strong>KSh 0.00</strong></span>
+                }
+            </p>
+        }
+        @if (Model.Notices.Count > 0)
+        {
+            <h4 style="margin-top:20px">Receipt delivery</h4>
+            <ul>
+                @foreach (var notice in Model.Notices)
+                {
+                    <li>@notice.Channel: @notice.Status@(notice.SentAtUtc.HasValue ? " · " + notice.SentAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm") : "")@(string.IsNullOrWhiteSpace(notice.Error) ? "" : " · " + notice.Error)</li>
+                }
+            </ul>
+        }
+    </div>
+</div>

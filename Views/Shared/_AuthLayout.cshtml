@@ -1,0 +1,24 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] | Boma Fiti</title>
+
+    <link rel="stylesheet" href="~/css/dashboard.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="icon" type="image/png" href="~/images/boma-fiti-logo.png" />
+</head>
+<body>
+    @RenderBody()
+
+    @* Renders whatever a view defines via @section Scripts { ... }.
+       required: false means pages that don't define a Scripts section
+       (most won't) render fine too â€” only pages that DO define one but
+       have nowhere to render it throw the "sections have been defined
+       but have not been rendered" error, which is what happens without
+       this line. *@
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+

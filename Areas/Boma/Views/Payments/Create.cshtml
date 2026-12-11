@@ -1,0 +1,152 @@
+@model BomaFiti.Areas.Boma.Controllers.RecordPaymentViewModel
+@{
+    ViewData["Title"] = "Record Payment";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<a asp-controller="Leases" asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to leases</a>
+
+<div class="panel panel-accent panel-md">
+    <div class="panel-head">
+        <div>
+            <h3>
+                <span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-credit-card-fill"></i></span>
+                Record a payment
+            </h3>
+            <p>The payment is applied to the tenant's oldest unpaid invoice first. Anything left over is kept as credit.</p>
+        </div>
+    </div>
+
+    <form asp-action="Create" method="post" id="paymentForm">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+
+        <div class="form-section-label">Payment details</div>
+
+        <div class="form-group">
+            <label asp-for="LeaseId" class="form-required">Lease</label>
+            <select asp-for="LeaseId" class="form-control">
+                <option value="0">Select a lease</option>
+                @foreach (var l in Model.Leases)
+                {
+                    <option value="@l.Id" data-balance="@l.Balance.ToString("0.00", inv)">@l.Label</option>
+                }
+            </select>
+            <span asp-validation-for="LeaseId" class="invalid-feedback"></span>
+            <span class="field-hint" id="leaseBalance"></span>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="Amount" class="form-required">Amount (KSh)</label>
+                <input asp-for="Amount" class="form-control" type="number" step="0.01" min="0.01" inputmode="decimal"
+                       value="@(Model.Amount > 0 ? Model.Amount.ToString("0.##", inv) : "")" />
+                <span asp-validation-for="Amount" class="invalid-feedback"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Method" class="form-required">Payment method</label>
+                <select asp-for="Method" class="form-control">
+                    <option value="Mpesa">M-Pesa</option>
+                    <option value="Bank">Bank transfer</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Cheque">Cheque</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="ReceivedDate" class="form-required">Date received</label>
+                <input asp-for="ReceivedDate" class="form-control" type="date"
+                       value="@Model.ReceivedDate.ToString("yyyy-MM-dd")"
+                       max="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                <span asp-validation-for="ReceivedDate" class="invalid-feedback"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="ExternalReference" id="refLabel">M-Pesa code or bank reference</label>
+                <input asp-for="ExternalReference" class="form-control" autocomplete="off"
+                       placeholder="e.g. SJK3H5N8QW" style="text-transform:uppercase" />
+                <span asp-validation-for="ExternalReference" class="invalid-feedback"></span>
+                <span class="field-hint">Required for M-Pesa and bank payments. The same code can never be recorded twice.</span>
+            </div>
+        </div>
+
+        <div class="form-section-label">Payer (optional)</div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="PayerName">Paid by</label>
+                <input asp-for="PayerName" class="form-control" autocomplete="off" placeholder="If not the tenant" />
+                <span asp-validation-for="PayerName" class="invalid-feedback"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="PayerPhone">Payer phone</label>
+                <input asp-for="PayerPhone" class="form-control" autocomplete="off" placeholder="e.g. 0712345678" />
+                <span asp-validation-for="PayerPhone" class="invalid-feedback"></span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Notes">Notes</label>
+            <input asp-for="Notes" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Notes" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="submitBtn"><i class="bi bi-check2-circle"></i> Record payment</button>
+            <a asp-controller="Leases" asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var lease = document.getElementById('LeaseId');
+    var balance = document.getElementById('leaseBalance');
+    var method = document.getElementById('Method');
+    var refLabel = document.getElementById('refLabel');
+    var form = document.getElementById('paymentForm');
+    var btn = document.getElementById('submitBtn');
+    var btnHtml = btn.innerHTML;
+
+    function money(n) {
+        return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showBalance() {
+        var opt = lease.options[lease.selectedIndex];
+        var b = opt ? parseFloat(opt.getAttribute('data-balance')) : NaN;
+        if (isNaN(b)) { balance.textContent = ''; return; }
+        balance.textContent = b > 0
+            ? 'Outstanding on unpaid invoices: KSh ' + money(b)
+            : 'No unpaid invoices. A payment now is held as credit.';
+    }
+
+    function showRequired() {
+        var needs = method.value === 'Mpesa' || method.value === 'Bank';
+        refLabel.classList.toggle('form-required', needs);
+    }
+
+    lease.addEventListener('change', showBalance);
+    method.addEventListener('change', showRequired);
+    showBalance();
+    showRequired();
+
+    // One click records one payment.
+    form.addEventListener('submit', function () {
+        btn.disabled = true;
+        btn.textContent = 'Recording...';
+    });
+
+    // Coming back with the Back button restores the page as it was: re-enable the button.
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) { btn.disabled = false; btn.innerHTML = btnHtml; }
+    });
+})();
+</script>
+}

@@ -1,0 +1,118 @@
+@model BomaFiti.Models.OnboardingViewModel
+@{
+    ViewData["Title"] = "Onboard a New Company";
+}
+
+<div class="panel-head" style="margin-bottom:24px;">
+    <div>
+        <h3>Onboard a New Company</h3>
+        <p>Create a tenant, its first administrator, and choose which modules they can access.</p>
+    </div>
+</div>
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        @Html.ValidationSummary(false)
+    </div>
+}
+
+<form asp-action="Create" method="post" class="onboard-form">
+    @Html.AntiForgeryToken()
+
+    <div class="panel onboard-panel">
+
+        <div class="form-section-label">Company details</div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="CompanyName"></label>
+                <input asp-for="CompanyName" class="form-control" placeholder="e.g. Acme Corporation" />
+                <span asp-validation-for="CompanyName" class="invalid-feedback"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Slug"></label>
+                <input asp-for="Slug" class="form-control" placeholder="e.g. acmecorp" />
+                <span class="field-hint">Used in their sign-in URL — lowercase, no spaces.</span>
+                <span asp-validation-for="Slug" class="invalid-feedback"></span>
+            </div>
+        </div>
+
+        <div class="form-section-label">Company administrator</div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="AdminFullName"></label>
+                <input asp-for="AdminFullName" class="form-control" placeholder="e.g. Jane Mwangi" />
+                <span asp-validation-for="AdminFullName" class="invalid-feedback"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="AdminEmail"></label>
+                <input asp-for="AdminEmail" class="form-control" placeholder="e.g. jane@acmecorp.com" type="email" />
+                <span class="field-hint">Login credentials are generated and sent to this address.</span>
+                <span asp-validation-for="AdminEmail" class="invalid-feedback"></span>
+            </div>
+        </div>
+
+        <div class="form-section-label">Module access</div>
+        <p class="onboard-modules-sub">Choose which parts of the platform this company can use. You can change this later from Edit Modules.</p>
+
+        <div class="module-picker">
+            @foreach (var module in Model.AvailableModules!)
+            {
+                var iconClass = ModuleIcon(module.Name);
+                var themeClass = ModuleTheme(module.Name);
+
+                <label class="module-option @themeClass">
+                    <input type="checkbox" name="SelectedModuleIds" value="@module.Id" />
+                    <span class="module-option-icon"><i class="bi @iconClass"></i></span>
+                    <span class="module-option-body">
+                        <span class="module-option-name">@module.Name</span>
+                        <span class="module-option-desc">@module.Description</span>
+                    </span>
+                    <span class="module-option-check"><i class="bi bi-check-lg"></i></span>
+                </label>
+            }
+        </div>
+
+        <div class="onboard-actions">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check2-circle"></i> Create Company &amp; Generate Login
+            </button>
+            <a asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+
+    </div>
+</form>
+
+<p style="margin-top:20px;">
+    <a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Companies</a>
+</p>
+
+@functions {
+    // Same lookup-with-fallback pattern used for the shop's category icons -
+    // presentation only, so a new module name never breaks the picker, it
+    // just falls back to a neutral icon/theme instead of throwing.
+    string ModuleIcon(string name)
+    {
+        var n = name.ToLowerInvariant();
+        if (n.Contains("comm")) return "bi-chat-dots-fill";
+        if (n.Contains("erp")) return "bi-diagram-3-fill";
+        if (n.Contains("academy") || n.Contains("training")) return "bi-mortarboard-fill";
+        if (n.Contains("ids") || n.Contains("intrusion") || n.Contains("security")) return "bi-shield-lock-fill";
+        return "bi-grid-fill";
+    }
+
+    string ModuleTheme(string name)
+    {
+        var n = name.ToLowerInvariant();
+        if (n.Contains("comm")) return "theme-comms";
+        if (n.Contains("erp")) return "theme-erp";
+        if (n.Contains("academy") || n.Contains("training")) return "theme-academy";
+        if (n.Contains("ids") || n.Contains("intrusion") || n.Contains("security")) return "theme-ids";
+        return "theme-comms";
+    }
+}

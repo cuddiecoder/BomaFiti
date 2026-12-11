@@ -1,0 +1,94 @@
+@model List<BomaFiti.Models.Shop.CustomerViewModel>
+@{
+    ViewData["Title"] = "Customers";
+    var search = ViewBag.Search as string;
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="panel-head" style="margin-bottom:18px;">
+    <div>
+        <h3>Customers</h3>
+        <p>Who you quote and invoice.</p>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <a asp-action="Index" class="btn btn-outline"><i class="bi bi-receipt"></i> Orders</a>
+        <a asp-action="CreateCustomer" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New Customer</a>
+    </div>
+</div>
+
+<form asp-action="Customers" method="get" class="contact-filters">
+    <div class="toolbar-search">
+        <i class="bi bi-search"></i>
+        <input type="text" name="search" value="@search" placeholder="Name, organisation or email" />
+    </div>
+    <button type="submit" class="btn btn-outline">Search</button>
+</form>
+
+<div class="data-table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Customer</th>
+                <th>Contact</th>
+                <th>KRA PIN</th>
+                <th>Orders</th>
+                <th style="text-align:right;"></th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var c in Model)
+        {
+            <tr>
+                <td>
+                    <b>@(c.Organisation ?? c.Name)</b>
+                    @if (c.Organisation != null)
+                    {
+                        <br /><span style="font-size:12px;color:var(--text-light);">@c.Name</span>
+                    }
+                </td>
+                <td>
+                    <a href="mailto:@c.Email" style="font-size:13px;">@c.Email</a>
+                    @if (!string.IsNullOrWhiteSpace(c.Phone))
+                    {
+                        <br /><span style="font-size:12.5px;color:var(--text-light);">@c.Phone</span>
+                    }
+                </td>
+                <td>
+                    @if (!string.IsNullOrWhiteSpace(c.KraPin))
+                    {
+                        <span style="font-family:var(--font-mono);font-size:12.5px;">@c.KraPin</span>
+                    }
+                    else
+                    {
+                        <span style="color:var(--accent-dark);font-size:12px;">Not set</span>
+                    }
+                </td>
+                <td>@c.OrderCount</td>
+                <td>
+                    <div class="table-actions">
+                        <a asp-action="EditCustomer" asp-route-id="@c.Id" class="btn btn-outline btn-sm">
+                            <i class="bi bi-pencil-fill"></i> Edit
+                        </a>
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-people"></i>
+            <h3>No customers yet</h3>
+            <p>Add one before raising a quotation.</p>
+        </div>
+    }
+</div>

@@ -1,0 +1,83 @@
+@model Trustline.Boma.Models.Property
+@{
+    ViewData["Title"] = "Edit Property";
+}
+
+<div class="panel panel-accent panel-md">
+    <div class="panel-head">
+        <div>
+            <h3><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-pencil-square"></i></span> Edit property</h3>
+            <p>Update the details for <b>@Model.Name</b>.</p>
+        </div>
+        <a asp-controller="Units" asp-action="Index" asp-route-propertyId="@Model.Id"
+           class="btn btn-outline btn-sm"><i class="bi bi-grid-3x3-gap"></i> Manage units</a>
+    </div>
+
+    <form asp-action="Edit" method="post">
+        <input type="hidden" asp-for="Id" />
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+
+        <div class="form-section-label">Property details</div>
+
+        <div class="form-group">
+            <label asp-for="Name" class="form-required">Name</label>
+            <input asp-for="Name" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Name" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Address">Address</label>
+            <input asp-for="Address" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Address" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-section-label">Invoice contact and payment</div>
+        <div class="form-group">
+            <label asp-for="HelpPhone">Invoice helpline</label>
+            <input asp-for="HelpPhone" class="form-control" />
+            <span asp-validation-for="HelpPhone" class="invalid-feedback"></span>
+        </div>
+        <div class="form-group">
+            <label asp-for="PaymentInstructions">Payment instructions</label>
+            <textarea asp-for="PaymentInstructions" class="form-control" rows="3"></textarea>
+            <span asp-validation-for="PaymentInstructions" class="invalid-feedback"></span>
+        </div>
+        <div class="form-group">
+            <label asp-for="MpesaPaybill">M-Pesa PayBill shortcode</label>
+            <input asp-for="MpesaPaybill" class="form-control" inputmode="numeric" maxlength="20" />
+            <span asp-validation-for="MpesaPaybill" class="invalid-feedback"></span>
+            <span class="field-hint">Required only for automatic rent reconciliation. Safaricom C2B confirmations must be registered to this app; the tenant pays using the unit’s house number as the account reference.</span>
+        </div>
+        <p><a asp-area="Boma" asp-controller="WaterRate" asp-action="Index" asp-route-propertyId="@Model.Id">Manage this property's water rates</a></p>
+
+        <div class="form-section-label">Location</div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="County">County</label>
+                <select asp-for="County" class="form-control">
+                    <option value="">Select a county</option>
+                    @if (!string.IsNullOrWhiteSpace(Model.County) && Trustline.Boma.Models.KenyaCounties.Canonical(Model.County) == null)
+                    {
+                        <option value="@Model.County" selected>@Model.County (please choose a county)</option>
+                    }
+                    @foreach (var c in Trustline.Boma.Models.KenyaCounties.All)
+                    {
+                        <option value="@c">@c</option>
+                    }
+                </select>
+                <span asp-validation-for="County" class="invalid-feedback"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Town">Town</label>
+                <input asp-for="Town" class="form-control" autocomplete="off" />
+                <span asp-validation-for="Town" class="invalid-feedback"></span>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save changes</button>
+            <a asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>

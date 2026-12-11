@@ -1,0 +1,16 @@
+﻿@{
+    ViewData["Title"] = "Company Created";
+}
+
+<h1>@TempData.Peek("NewCompanyName") is set up</h1>
+
+<p>Email sending isn't wired up yet, so pass these along manually for now:</p>
+
+<div style="background:#f5f5f5;border-radius:8px;padding:20px;max-width:420px;">
+    <p><strong>Email:</strong> @TempData["NewAdminEmail"]</p>
+    <p><strong>Temporary password:</strong> <code>@TempData["NewAdminPassword"]</code></p>
+</div>
+
+<p style="margin-top:16px;">They should sign in at <code>/account/login</code> and change this password immediately.</p>
+
+<p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Companies</a></p>

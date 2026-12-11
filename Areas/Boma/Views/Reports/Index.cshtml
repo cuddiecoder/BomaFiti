@@ -1,0 +1,55 @@
+﻿@{
+    ViewData["Title"] = "Reports";
+}
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti billing</span>
+        <h1>Reports</h1>
+        <p>See what is owed, who has paid and how your properties are performing.</p>
+    </div>
+</div>
+
+<div class="feature-tile-grid">
+    <div class="feature-tile">
+        <div class="feature-tile-icon"><i class="bi bi-hourglass-split"></i></div>
+        <h4>Arrears and aging</h4>
+        <p>Who owes what, split by how many days past due. Export to Excel.</p>
+        <a asp-action="Arrears" class="btn btn-primary">Open report</a>
+    </div>
+
+    <div class="feature-tile">
+        <div class="feature-tile-icon"><i class="bi bi-cash-stack"></i></div>
+        <h4>Collections</h4>
+        <p>Payments received by day, method and property.</p>
+        <a asp-action="Collections" class="btn btn-primary">Open report</a>
+    </div>
+
+    <div class="feature-tile">
+        <div class="feature-tile-icon"><i class="bi bi-list-columns-reverse"></i></div>
+        <h4>Rent roll</h4>
+        <p>Every unit, its tenant, its rent and its balance.</p>
+        <a asp-action="RentRoll" class="btn btn-primary">Open report</a>
+    </div>
+
+    <div class="feature-tile">
+        <div class="feature-tile-icon"><i class="bi bi-building"></i></div>
+        <h4>Occupancy</h4>
+        <p>Vacant and occupied units by property.</p>
+        <a asp-action="Occupancy" class="btn btn-primary">Open report</a>
+    </div>
+
+    <div class="feature-tile">
+        <div class="feature-tile-icon"><i class="bi bi-droplet-half"></i></div>
+        <h4>Water usage</h4>
+        <p>Consumption by unit and by month.</p>
+        <a asp-action="WaterUsage" class="btn btn-primary">Open report</a>
+    </div>
+
+    <div class="feature-tile">
+        <div class="feature-tile-icon"><i class="bi bi-file-earmark-text"></i></div>
+        <h4>Tenant statement</h4>
+        <p>A printable ledger of invoices and payments for one tenant.</p>
+        <a asp-action="TenantStatement" class="btn btn-primary">Open report</a>
+    </div>
+</div>

@@ -1,0 +1,715 @@
+﻿@{
+    ViewData["Title"] = "Boma Fiti Property Management";
+    ViewData["Description"] = "Boma Fiti is a property management portal for Kenyan landlords and managing agents: properties and units, tenants and leases, monthly water meter readings with the bill worked out as you type, and deposit refunds with every deduction shown. Built by Trustline Cyber & Cloud Group.";
+}
+
+<link rel="stylesheet" href="~/css/boma-fiti.min.css" asp-append-version="true" />
+
+<script type="application/ld+json">
+{
+  "@@context": "https://schema.org",
+  "@@type": "SoftwareApplication",
+  "name": "Boma Fiti",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Web",
+  "description": "Property management portal for Kenyan landlords and managing agents, covering properties, units, tenants, leases, water meter billing, recurring charges and deposit refunds.",
+  "areaServed": { "@@type": "Country", "name": "Kenya" },
+  "provider": { "@@type": "Organization", "name": "Trustline Cyber & Cloud Group", "url": "https://trustlinecyber.co.ke" }
+}
+</script>
+
+<!--==========================================================
+PHOTO SLOTS. Every picture on this page is an illustration by
+default. To use a real photograph, save a file at one of these
+paths and it appears over the illustration automatically (no code
+change). If the file is missing, the illustration stays.
+
+  /wwwroot/images/boma-fiti/hero.jpg          (about 1280 x 920)
+  /wwwroot/images/boma-fiti/bedsitters.jpg    (about 960 x 600)
+  /wwwroot/images/boma-fiti/apartments.jpg
+  /wwwroot/images/boma-fiti/maisonettes.jpg
+  /wwwroot/images/boma-fiti/gated-estates.jpg
+
+Use photos you own or have a licence for, and compress them to
+roughly 150 to 250 KB each.
+===========================================================-->
+
+<!--==========================================================
+HERO: copy on the left; on the right an animated Kenyan estate at
+sunrise. Windows light up, a "TO LET" board sways, the estate boom
+lifts, a matatu drives past and rent payments float up.
+===========================================================-->
+<section class="bf-hero">
+  <span class="bf-hero-glow g1"></span>
+  <span class="bf-hero-glow g2"></span>
+
+  <div class="container bf-hero-grid">
+
+    <div class="bf-hero-copy">
+      <span class="eyebrow bf-rise" style="--d:0s">Property Management &middot; Kenya</span>
+      <div class="bf-flagline bf-rise" style="--d:.05s" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h1 class="bf-rise" style="--d:.1s">Every unit, tenant and water bill, <span>in good order.</span></h1>
+      <p class="bf-lead bf-rise" style="--d:.2s">
+        Boma Fiti is a property management portal for landlords, caretakers and
+        managing agents across Kenya. Set up your properties once, put tenants
+        on leases, record the month's water readings with the bill worked out
+        as you type, and close out deposits with every deduction on record.
+      </p>
+      <div class="bf-hero-actions bf-rise" style="--d:.3s">
+        <a href="/account/login" class="btn btn-accent">Sign In</a>
+        <a href="#how" class="btn btn-outline-light">See How It Works</a>
+      </div>
+      <ul class="bf-facts bf-rise" style="--d:.4s">
+        <li><i class="bi bi-cash-coin"></i> Rent in KSh</li>
+        <li><i class="bi bi-droplet-half"></i> Water by meter</li>
+        <li><i class="bi bi-people-fill"></i> Tenants on record</li>
+      </ul>
+    </div>
+
+    <div class="bf-scene-wrap bf-rise" style="--d:.25s">
+
+      <div class="bf-float f1"><i class="bi bi-droplet-half"></i> Reading recorded</div>
+      <div class="bf-float f2"><i class="bi bi-flag-fill"></i> Held for review</div>
+
+      <div class="bf-art bf-scene" id="bf-scene">
+        <svg viewBox="0 0 640 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="bfSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#0A2A66"/>
+              <stop offset=".55" stop-color="#0F766E"/>
+              <stop offset="1" stop-color="#F59E0B"/>
+            </linearGradient>
+            <radialGradient id="bfGlow">
+              <stop offset="0" stop-color="#FDE68A" stop-opacity=".9"/>
+              <stop offset="1" stop-color="#FDE68A" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+
+          <rect width="640" height="460" fill="url(#bfSky)"/>
+
+          <g class="bf-stars" fill="#fff">
+            <circle cx="60" cy="34" r="1.6"/><circle cx="150" cy="58" r="1.2"/><circle cx="238" cy="26" r="1.5"/>
+            <circle cx="330" cy="46" r="1.2"/><circle cx="420" cy="22" r="1.6"/><circle cx="590" cy="48" r="1.3"/>
+          </g>
+
+          <g class="bf-sunwrap">
+            <circle class="bf-sun-glow" cx="505" cy="215" r="135" fill="url(#bfGlow)"/>
+            <circle class="bf-sun" cx="505" cy="215" r="38" fill="#FDE68A"/>
+          </g>
+
+          <g class="bf-cloud c1" fill="#fff" fill-opacity=".8">
+            <ellipse cx="120" cy="86" rx="48" ry="15"/><ellipse cx="152" cy="76" rx="34" ry="14"/><ellipse cx="94" cy="78" rx="28" ry="11"/>
+          </g>
+          <g class="bf-cloud c2" fill="#fff" fill-opacity=".6">
+            <ellipse cx="380" cy="56" rx="40" ry="12"/><ellipse cx="406" cy="48" rx="28" ry="11"/>
+          </g>
+
+          <g class="bf-birds" fill="none" stroke="#0B2A66" stroke-width="1.8" stroke-linecap="round">
+            <path class="b1" d="M0 0 q5 -6 10 0 q5 -6 10 0"/>
+            <path class="b2" d="M0 0 q4 -5 8 0 q4 -5 8 0"/>
+            <path class="b3" d="M0 0 q4 -5 8 0 q4 -5 8 0"/>
+          </g>
+
+          <!-- far city skyline, with a round tower in the Nairobi style -->
+          <g fill="#0B2A66" fill-opacity=".5">
+            <rect x="0" y="266" width="34" height="70"/><rect x="38" y="246" width="26" height="90"/><rect x="68" y="272" width="30" height="64"/>
+            <rect x="104" y="252" width="22" height="84"/><rect x="132" y="276" width="34" height="60"/>
+            <rect x="296" y="196" width="20" height="140"/><polygon points="294,196 306,168 318,196"/><rect x="304" y="150" width="4" height="20"/>
+            <rect x="326" y="236" width="30" height="100"/><rect x="362" y="262" width="26" height="74"/><rect x="394" y="244" width="22" height="92"/>
+            <rect x="420" y="272" width="34" height="64"/><rect x="570" y="256" width="30" height="80"/><rect x="606" y="276" width="34" height="60"/>
+          </g>
+          <path d="M0 330 Q90 286 190 316 T380 308 T580 302 T640 314 V420 H0Z" fill="#064E3B" fill-opacity=".55"/>
+
+          <!-- Block A: rental rows with a corrugated iron roof -->
+          <rect x="50" y="196" width="150" height="184" fill="#E2E8F0"/>
+          <polygon points="42,196 208,196 196,176 54,176" fill="#B91C1C"/>
+          <g stroke="#7F1D1D" stroke-opacity=".5" stroke-width="1.2"><line x1="70" y1="176" x2="66" y2="196"/><line x1="90" y1="176" x2="87" y2="196"/><line x1="110" y1="176" x2="108" y2="196"/><line x1="130" y1="176" x2="129" y2="196"/><line x1="150" y1="176" x2="150" y2="196"/><line x1="170" y1="176" x2="171" y2="196"/><line x1="190" y1="176" x2="192" y2="196"/></g>
+          <g class="bf-tank"><rect x="72" y="150" width="30" height="26" rx="5" fill="#111827"/><rect x="112" y="150" width="30" height="26" rx="5" fill="#1F2937"/></g>
+          <g class="bf-windows" data-x="64" data-y="212" data-cols="4" data-rows="4" data-w="20" data-h="22" data-gx="10" data-gy="11"></g>
+          <rect x="112" y="342" width="26" height="38" rx="2" fill="#B91C1C"/>
+
+          <!-- Block B: apartment tower with roof tanks and a drip -->
+          <rect x="230" y="110" width="180" height="270" fill="#FFFFFF"/>
+          <rect x="230" y="110" width="180" height="10" fill="#14B8A6"/>
+          <rect x="224" y="103" width="192" height="9" fill="#0B2A66"/>
+          <g class="bf-tank"><rect x="250" y="72" width="40" height="31" rx="6" fill="#111827"/><rect x="300" y="78" width="40" height="25" rx="5" fill="#1F2937"/><rect x="352" y="72" width="40" height="31" rx="6" fill="#111827"/></g>
+          <circle class="bf-drip" cx="320" cy="104" r="2.4" fill="#7DD3FC"/>
+          <g class="bf-windows" data-x="248" data-y="136" data-cols="5" data-rows="6" data-w="20" data-h="22" data-gx="11" data-gy="11"></g>
+          <rect x="311" y="338" width="28" height="42" rx="2" fill="#0F766E"/>
+
+          <!-- Block C: maisonettes, with a hanging TO LET board -->
+          <rect x="440" y="215" width="140" height="165" fill="#FEF3C7"/>
+          <rect x="434" y="208" width="152" height="9" fill="#0B2A66"/>
+          <g class="bf-tank"><rect x="462" y="184" width="32" height="24" rx="5" fill="#111827"/></g>
+          <g class="bf-windows" data-x="459" data-y="235" data-cols="4" data-rows="3" data-w="18" data-h="20" data-gx="10" data-gy="11"></g>
+          <rect x="498" y="335" width="24" height="45" rx="2" fill="#F59E0B"/>
+          <line x1="440" y1="324" x2="474" y2="324" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
+          <g class="bf-tolet">
+            <line x1="448" y1="324" x2="448" y2="332" stroke="#475569" stroke-width="1.2"/><line x1="470" y1="324" x2="470" y2="332" stroke="#475569" stroke-width="1.2"/>
+            <rect x="442" y="332" width="34" height="17" rx="2" fill="#fff" stroke="#B91C1C" stroke-width="1.5"/>
+            <text x="459" y="344" text-anchor="middle" font-family="Inter, sans-serif" font-size="8.5" font-weight="800" fill="#B91C1C" letter-spacing=".6">TO LET</text>
+          </g>
+
+          <!-- ground, estate wall and road -->
+          <rect y="380" width="640" height="80" fill="#14532D"/>
+          <rect y="380" width="640" height="8" fill="#166534"/>
+          <rect y="424" width="640" height="24" fill="#1F2937"/>
+          <line class="bf-road" x1="0" y1="436" x2="640" y2="436" stroke="#FDE68A" stroke-width="2" stroke-dasharray="18 14"/>
+
+          <!-- estate entrance: sign, guard booth and boom barrier -->
+          <rect x="22" y="394" width="7" height="26" fill="#78350F"/>
+          <rect x="108" y="394" width="7" height="26" fill="#78350F"/>
+          <rect x="16" y="386" width="106" height="26" rx="5" fill="#fff"/>
+          <text x="69" y="403.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#0B3D91" letter-spacing="1.6">WELCOME</text>
+          <rect x="140" y="384" width="36" height="36" fill="#E2E8F0"/>
+          <polygon points="136,384 180,384 172,372 144,372" fill="#B91C1C"/>
+          <rect class="bf-booth-light" x="148" y="392" width="20" height="14" rx="2"/>
+          <rect x="192" y="396" width="6" height="24" fill="#475569"/>
+          <g class="bf-boom"><rect x="194" y="396" width="64" height="4" rx="2" fill="#fff"/><rect x="206" y="396" width="8" height="4" fill="#B91C1C"/><rect x="226" y="396" width="8" height="4" fill="#B91C1C"/><rect x="246" y="396" width="8" height="4" fill="#B91C1C"/></g>
+
+          <!-- matatu -->
+          <g class="bf-matatu">
+            <rect x="0" y="403" width="66" height="23" rx="6" fill="#fff"/>
+            <rect x="0" y="416" width="66" height="5" fill="#B91C1C"/>
+            <rect x="0" y="421" width="66" height="2" fill="#15803D"/>
+            <rect x="6" y="407" width="11" height="8" rx="1.5" fill="#7DD3FC"/><rect x="20" y="407" width="11" height="8" rx="1.5" fill="#7DD3FC"/>
+            <rect x="34" y="407" width="11" height="8" rx="1.5" fill="#7DD3FC"/><rect x="48" y="407" width="12" height="8" rx="1.5" fill="#7DD3FC"/>
+            <circle cx="14" cy="427" r="5.5" fill="#111827"/><circle cx="52" cy="427" r="5.5" fill="#111827"/>
+          </g>
+
+          <!-- acacia -->
+          <g class="bf-tree">
+            <path d="M600 404 C598 374 590 356 576 340 M590 366 C600 352 612 344 628 336" stroke="#1C1917" stroke-width="7" fill="none" stroke-linecap="round"/>
+            <ellipse cx="576" cy="330" rx="58" ry="13" fill="#14532D"/>
+            <ellipse cx="630" cy="334" rx="40" ry="10" fill="#166534"/>
+          </g>
+        </svg>
+        <img class="bf-photo" src="/images/boma-fiti/hero.jpg" alt="Apartment estate in Kenya" onerror="this.remove()" />
+      </div>
+
+      <ul class="bf-feed" id="bf-feed"></ul>
+      <p class="bf-sim-note">Live activity is an illustrative simulation, not real client data.</p>
+    </div>
+
+  </div>
+
+  <div class="bf-band" aria-hidden="true"></div>
+</section>
+
+<!-- Places ribbon -->
+<div class="bf-areas" aria-hidden="true">
+  <div class="bf-areas-track">
+    @for (var pass = 0; pass < 2; pass++)
+    {
+      <span class="bf-chip lead"><i class="bi bi-house-door-fill"></i> Built for rentals across Kenya</span>
+      <span class="bf-chip"><i class="bi bi-geo-alt-fill"></i> Kilimani</span>
+      <span class="bf-chip"><i class="bi bi-geo-alt-fill"></i> Westlands</span>
+      <span class="bf-chip"><i class="bi bi-geo-alt-fill"></i> Kasarani</span>
+      <span class="bf-chip"><i class="bi bi-geo-alt-fill"></i> Ruaka</span>
+      <span class="bf-chip"><i class="bi bi-geo-alt-fill"></i> Rongai</span>
+      <span class="bf-chip"><i class="bi bi-geo-alt-fill"></i> Thika Road</span>
+      <span class="bf-chip"><i class="bi bi-geo-alt-fill"></i> Nyali</span>
+      <span class="bf-chip"><i class="bi bi-geo-alt-fill"></i> Kisumu</span>
+      <span class="bf-chip"><i class="bi bi-geo-alt-fill"></i> Nakuru</span>
+      <span class="bf-chip"><i class="bi bi-geo-alt-fill"></i> Eldoret</span>
+    }
+  </div>
+</div>
+
+<!--==========================================================
+PROPERTY TYPES: four illustrated cards with photo slots on top.
+===========================================================-->
+<section class="bf-section" id="types">
+  <div class="container">
+
+    <div class="bf-head" data-aos="fade-up">
+      <span class="bf-pill"><i class="bi bi-buildings-fill"></i> Every Kind of Rental</span>
+      <h2>From bedsitters to <span>gated estates</span></h2>
+      <p>Whatever you let out, you set it up once and Boma Fiti keeps the record straight.</p>
+    </div>
+
+    <div class="bf-types">
+
+      <article class="bf-type" data-aos="fade-up" data-aos-delay="0" style="--tc:#B91C1C">
+        <div class="bf-art bf-type-art">
+          <svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="240" height="150" fill="#DBEAFE"/>
+            <circle cx="206" cy="30" r="14" fill="#FDE68A"/>
+            <rect y="116" width="240" height="34" fill="#86EFAC"/>
+            <polygon points="14,58 226,58 236,74 4,74" fill="#B91C1C"/>
+            <g stroke="#7F1D1D" stroke-opacity=".55" stroke-width="1.4">
+              <line x1="30" y1="58" x2="28" y2="74"/><line x1="52" y1="58" x2="51" y2="74"/><line x1="74" y1="58" x2="73" y2="74"/>
+              <line x1="96" y1="58" x2="96" y2="74"/><line x1="118" y1="58" x2="118" y2="74"/><line x1="140" y1="58" x2="141" y2="74"/>
+              <line x1="162" y1="58" x2="164" y2="74"/><line x1="184" y1="58" x2="187" y2="74"/><line x1="206" y1="58" x2="210" y2="74"/>
+            </g>
+            <rect x="16" y="74" width="208" height="46" fill="#FEF3C7"/>
+            <g stroke="#D6C79A" stroke-width="1.5"><line x1="68" y1="74" x2="68" y2="120"/><line x1="120" y1="74" x2="120" y2="120"/><line x1="172" y1="74" x2="172" y2="120"/></g>
+            <rect x="24" y="90" width="20" height="30" rx="2" fill="#2563EB"/><rect class="bf-lit" x="48" y="90" width="14" height="14" rx="2"/>
+            <rect x="76" y="90" width="20" height="30" rx="2" fill="#15803D"/><rect class="bf-lit" x="100" y="90" width="14" height="14" rx="2"/>
+            <rect x="128" y="90" width="20" height="30" rx="2" fill="#F59E0B"/><rect class="bf-lit" x="152" y="90" width="14" height="14" rx="2"/>
+            <rect x="180" y="90" width="20" height="30" rx="2" fill="#B91C1C"/><rect class="bf-lit" x="204" y="90" width="14" height="14" rx="2"/>
+            <line x1="26" y1="132" x2="214" y2="132" stroke="#64748B" stroke-width="1.5"/>
+            <g class="bf-clothes">
+              <rect x="56" y="133" width="10" height="13" fill="#F59E0B"/><rect x="84" y="133" width="12" height="11" fill="#2563EB"/>
+              <rect x="116" y="133" width="10" height="14" fill="#fff"/><rect x="148" y="133" width="12" height="11" fill="#B91C1C"/>
+              <rect x="180" y="133" width="10" height="13" fill="#15803D"/>
+            </g>
+            <g class="bf-tolet-card">
+              <line x1="8" y1="64" x2="8" y2="72" stroke="#475569" stroke-width="1"/>
+              <rect x="2" y="72" width="30" height="15" rx="2" fill="#fff" stroke="#B91C1C" stroke-width="1.3"/>
+              <text x="17" y="82.6" text-anchor="middle" font-family="Inter, sans-serif" font-size="7.4" font-weight="800" fill="#B91C1C" letter-spacing=".5">TO LET</text>
+            </g>
+          </svg>
+          <img class="bf-photo" src="/images/boma-fiti/bedsitters.jpg" alt="Bedsitter rental units" loading="lazy" onerror="this.remove()" />
+        </div>
+        <div class="bf-type-body">
+          <h3>Bedsitters &amp; single rooms</h3>
+          <p>Rows of units, each with its own meter and its own default rent from the unit type.</p>
+          <div class="bf-tags"><span class="bf-tag"><i class="bi bi-grid-3x3-gap-fill"></i> Unit types with default rents</span><span class="bf-tag"><i class="bi bi-droplet-half"></i> One meter per unit</span></div>
+        </div>
+      </article>
+
+      <article class="bf-type" data-aos="fade-up" data-aos-delay="80" style="--tc:#0369A1">
+        <div class="bf-art bf-type-art">
+          <svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="240" height="150" fill="#E0F2FE"/>
+            <circle cx="30" cy="30" r="13" fill="#FDE68A"/>
+            <rect y="120" width="240" height="30" fill="#86EFAC"/>
+            <rect x="18" y="66" width="48" height="54" fill="#E2E8F0"/>
+            <rect x="176" y="52" width="52" height="68" fill="#FEF3C7"/>
+            <rect x="76" y="22" width="92" height="98" fill="#fff" stroke="#CBD5E1"/>
+            <rect x="70" y="18" width="104" height="6" fill="#0B2A66"/>
+            <rect x="92" y="4" width="22" height="14" rx="3" fill="#111827"/><rect x="124" y="4" width="22" height="14" rx="3" fill="#1F2937"/>
+            <g class="bf-lit-group">
+              <rect class="bf-lit" x="86" y="30" width="18" height="12" rx="1.5"/><rect class="bf-lit" x="112" y="30" width="18" height="12" rx="1.5"/><rect class="bf-lit" x="138" y="30" width="18" height="12" rx="1.5"/>
+              <rect class="bf-lit" x="86" y="50" width="18" height="12" rx="1.5"/><rect class="bf-lit" x="112" y="50" width="18" height="12" rx="1.5"/><rect class="bf-lit" x="138" y="50" width="18" height="12" rx="1.5"/>
+              <rect class="bf-lit" x="86" y="70" width="18" height="12" rx="1.5"/><rect class="bf-lit" x="112" y="70" width="18" height="12" rx="1.5"/><rect class="bf-lit" x="138" y="70" width="18" height="12" rx="1.5"/>
+              <rect class="bf-lit" x="86" y="90" width="18" height="12" rx="1.5"/><rect class="bf-lit" x="112" y="90" width="18" height="12" rx="1.5"/><rect class="bf-lit" x="138" y="90" width="18" height="12" rx="1.5"/>
+            </g>
+            <g fill="#94A3B8"><rect x="82" y="44" width="80" height="2"/><rect x="82" y="64" width="80" height="2"/><rect x="82" y="84" width="80" height="2"/></g>
+            <rect x="110" y="106" width="20" height="14" fill="#0F766E"/>
+            <circle class="bf-drip" cx="103" cy="19" r="2" fill="#38BDF8"/>
+          </svg>
+          <img class="bf-photo" src="/images/boma-fiti/apartments.jpg" alt="Apartment block" loading="lazy" onerror="this.remove()" />
+        </div>
+        <div class="bf-type-body">
+          <h3>Apartment blocks</h3>
+          <p>Many units across several floors, with the month's readings entered in one grid for the whole property.</p>
+          <div class="bf-tags"><span class="bf-tag"><i class="bi bi-buildings-fill"></i> Many units, one property</span><span class="bf-tag"><i class="bi bi-droplet-half"></i> One readings grid</span></div>
+        </div>
+      </article>
+
+      <article class="bf-type" data-aos="fade-up" data-aos-delay="160" style="--tc:#B45309">
+        <div class="bf-art bf-type-art">
+          <svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="240" height="150" fill="#FEF9C3"/>
+            <circle cx="208" cy="28" r="13" fill="#FDBA74"/>
+            <rect y="118" width="240" height="32" fill="#86EFAC"/>
+            <rect x="68" y="62" width="104" height="40" fill="#FDE68A"/>
+            <polygon points="58,64 120,22 182,64" fill="#B91C1C"/>
+            <rect x="112" y="76" width="16" height="26" fill="#0F766E"/>
+            <rect class="bf-lit" x="80" y="74" width="18" height="14" rx="2"/><rect class="bf-lit" x="142" y="74" width="18" height="14" rx="2"/>
+            <g class="bf-tree-s"><rect x="32" y="70" width="5" height="28" fill="#78350F"/><circle cx="35" cy="62" r="18" fill="#15803D"/></g>
+            <rect x="14" y="96" width="212" height="24" fill="#E2E8F0"/>
+            <rect x="104" y="96" width="32" height="24" fill="#475569"/>
+            <rect class="bf-gate-l" x="104" y="96" width="16" height="24" fill="#334155"/><rect class="bf-gate-r" x="120" y="96" width="16" height="24" fill="#334155"/>
+          </svg>
+          <img class="bf-photo" src="/images/boma-fiti/maisonettes.jpg" alt="Maisonette" loading="lazy" onerror="this.remove()" />
+        </div>
+        <div class="bf-type-body">
+          <h3>Maisonettes &amp; houses</h3>
+          <p>Set the rent on a single unit when it differs from its unit type, and keep that tenant's charges separate.</p>
+          <div class="bf-tags"><span class="bf-tag"><i class="bi bi-door-open-fill"></i> Rent override per unit</span><span class="bf-tag"><i class="bi bi-receipt"></i> Own recurring charges</span></div>
+        </div>
+      </article>
+
+      <article class="bf-type" data-aos="fade-up" data-aos-delay="240" style="--tc:#15803D">
+        <div class="bf-art bf-type-art">
+          <svg viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="240" height="150" fill="#DCFCE7"/>
+            <circle cx="30" cy="28" r="13" fill="#FDE68A"/>
+            <rect y="118" width="240" height="32" fill="#86EFAC"/>
+            <rect x="150" y="82" width="44" height="36" fill="#FEF3C7"/>
+            <polygon points="144,84 172,60 200,84" fill="#B91C1C"/>
+            <rect class="bf-lit" x="162" y="94" width="14" height="12" rx="2"/>
+            <rect x="26" y="88" width="40" height="30" fill="#E2E8F0"/>
+            <polygon points="20,90 46,68 72,90" fill="#0F766E"/>
+            <rect class="bf-lit" x="38" y="98" width="14" height="12" rx="2"/>
+            <rect x="88" y="58" width="12" height="62" fill="#475569"/><rect x="140" y="58" width="12" height="62" fill="#475569"/>
+            <rect x="88" y="52" width="64" height="10" fill="#1F2937"/>
+            <rect x="100" y="34" width="40" height="14" rx="3" fill="#fff"/>
+            <text x="120" y="44.2" text-anchor="middle" font-family="Inter, sans-serif" font-size="7.6" font-weight="800" fill="#0B3D91" letter-spacing=".8">WELCOME</text>
+            <g class="bf-boom-s"><rect x="100" y="104" width="50" height="3.5" rx="1.7" fill="#fff"/><rect x="108" y="104" width="7" height="3.5" fill="#B91C1C"/><rect x="122" y="104" width="7" height="3.5" fill="#B91C1C"/><rect x="136" y="104" width="7" height="3.5" fill="#B91C1C"/></g>
+            <rect x="94" y="104" width="6" height="16" fill="#475569"/>
+            <path d="M214 120 C212 100 214 86 218 74" stroke="#78350F" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <ellipse cx="218" cy="72" rx="16" ry="5" fill="#15803D" transform="rotate(-20 218 72)"/>
+            <ellipse cx="218" cy="72" rx="16" ry="5" fill="#166534" transform="rotate(20 218 72)"/>
+            <ellipse cx="218" cy="70" rx="14" ry="5" fill="#15803D"/>
+          </svg>
+          <img class="bf-photo" src="/images/boma-fiti/gated-estates.jpg" alt="Gated estate" loading="lazy" onerror="this.remove()" />
+        </div>
+        <div class="bf-type-body">
+          <h3>Gated estates</h3>
+          <p>Garbage, security and other estate charges added to one lease or bulk-added to many in a single step.</p>
+          <div class="bf-tags"><span class="bf-tag"><i class="bi bi-lightning-charge-fill"></i> Bulk-add charges</span><span class="bf-tag"><i class="bi bi-file-earmark-text-fill"></i> Per-lease amounts kept</span></div>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<!--==========================================================
+LIVE UNIT BOARD: tiles change status by themselves and the
+occupancy figure is worked out from what is on the board.
+===========================================================-->
+<section class="bf-section alt" id="board">
+  <div class="container bf-board-grid">
+
+    <div data-aos="fade-right">
+      <span class="bf-pill"><i class="bi bi-door-open-fill"></i> Know Your Units</span>
+      <h2>See every unit <span>at a glance</span></h2>
+      <p class="bf-board-lead">Occupied, vacant or under maintenance, kept against each unit. The building on the right moves the way a real portfolio does: a tenant leaves, a repair starts, a unit fills again.</p>
+
+      <ul class="bf-legend">
+        <li><i class="s-occ"></i> Occupied <b id="bf-c-occ">0</b></li>
+        <li><i class="s-vac"></i> Vacant <b id="bf-c-vac">0</b></li>
+        <li><i class="s-mnt"></i> Under maintenance <b id="bf-c-mnt">0</b></li>
+      </ul>
+
+      <div class="bf-occ">
+        <span class="bf-occ-num"><span id="bf-occ-pct">0</span><small>%</small></span>
+        <span class="bf-occ-label">Occupancy<small>Worked out from the building, illustrative</small></span>
+      </div>
+    </div>
+
+    <div class="bf-building" data-aos="fade-left" aria-hidden="true">
+      <div class="bf-roof"><span class="bf-roof-tank t1"></span><span class="bf-roof-tank t2"></span></div>
+      <div class="bf-floors" id="bf-board"></div>
+      <div class="bf-entrance"><span class="bf-door"></span><span class="bf-door"></span></div>
+    </div>
+
+  </div>
+</section>
+
+<!--==========================================================
+WHAT BOMA FITI DOES: tabbed showcase, auto-advances, pauses on hover.
+===========================================================-->
+<section class="bf-section" id="features">
+  <div class="container">
+
+    <div class="bf-head" data-aos="fade-up">
+      <span class="bf-pill"><i class="bi bi-stars"></i> What Boma Fiti Does</span>
+      <h2>The whole tenancy, <span>from first unit to final refund</span></h2>
+      <p>Four connected areas, one record. Pick one to see it working.</p>
+    </div>
+
+    <div class="bf-tabs-layout" id="bf-tabs" data-aos="fade-up" data-aos-delay="100">
+
+      <div class="bf-tablist" role="tablist">
+        <button class="bf-tab active" role="tab" aria-selected="true" type="button">
+          <span class="bf-tab-icon"><i class="bi bi-buildings-fill"></i></span>
+          <span><b>Properties &amp; units</b><span class="bf-tab-desc">Set up properties, unit types with default rents, and every unit once.</span></span>
+        </button>
+        <button class="bf-tab" role="tab" aria-selected="false" type="button">
+          <span class="bf-tab-icon"><i class="bi bi-droplet-half"></i></span>
+          <span><b>Water billing</b><span class="bf-tab-desc">Readings in one grid, charges calculated as you type, odd readings flagged.</span></span>
+        </button>
+        <button class="bf-tab" role="tab" aria-selected="false" type="button">
+          <span class="bf-tab-icon"><i class="bi bi-file-earmark-text-fill"></i></span>
+          <span><b>Leases &amp; charges</b><span class="bf-tab-desc">Recurring charges per lease, bulk-add, and one-off mid-month charges.</span></span>
+        </button>
+        <button class="bf-tab" role="tab" aria-selected="false" type="button">
+          <span class="bf-tab-icon"><i class="bi bi-safe-fill"></i></span>
+          <span><b>Deposits &amp; refunds</b><span class="bf-tab-desc">Deductions on record, refundable balance live, confirmation before finalizing.</span></span>
+        </button>
+      </div>
+
+      <div class="bf-panel" aria-live="polite">
+
+        <div class="bf-pane active">
+          <div class="bf-pane-title">Properties <span class="bf-badge info">3 properties</span></div>
+          <div class="bf-prop">
+            <div class="bf-prop-top"><b>Riverside Apartments</b><span>24 units</span></div>
+            <div class="bf-meter"><i style="--w:88%"></i></div>
+          </div>
+          <div class="bf-rows">
+            <div class="bf-row"><b>A1</b><span>Bedsitter<small>KSh 8,500</small></span><span class="bf-badge ok">Occupied</span></div>
+            <div class="bf-row"><b>A2</b><span>1 Bedroom<small>KSh 14,000 (custom rent)</small></span><span class="bf-badge warn">Vacant</span></div>
+            <div class="bf-row"><b>B4</b><span>2 Bedroom<small>KSh 22,000</small></span><span class="bf-badge danger">Under maintenance</span></div>
+          </div>
+        </div>
+
+        <div class="bf-pane">
+          <div class="bf-pane-title">Meter readings <span class="bf-badge info">Rate KSh 120 / unit</span></div>
+          <div class="bf-rows">
+            <div class="bf-row reading"><span><b>A1</b><small>Previous 1,240.00</small></span><span class="bf-num">1,262.00<small>22.00 units</small></span><span class="bf-num good">KSh 2,640.00</span></div>
+            <div class="bf-row reading"><span><b>A3</b><small>Previous 310.00</small></span><span class="bf-num">341.50<small>31.50 units</small></span><span class="bf-num good">KSh 3,780.00</span></div>
+            <div class="bf-row reading flag"><span><b>B2</b><small>Previous 880.00</small></span><span class="bf-num">964.00<small>84.00 units</small></span><span><span class="bf-badge warn"><i class="bi bi-flag-fill"></i> Unusually high</span></span></div>
+          </div>
+          <div class="bf-tags"><span class="bf-tag"><i class="bi bi-arrow-repeat"></i> Meter replaced option</span><span class="bf-tag"><i class="bi bi-calendar2-check"></i> Dated water rates</span></div>
+        </div>
+
+        <div class="bf-pane">
+          <div class="bf-pane-title">Lease <span class="bf-badge ok">Active</span></div>
+          <div class="bf-prop">
+            <div class="bf-prop-top"><b>Unit A1, Riverside Apartments</b><span>Rent KSh 8,500</span></div>
+          </div>
+          <div class="bf-tags">
+            <span class="bf-tag on"><i class="bi bi-check2"></i> Garbage collection</span>
+            <span class="bf-tag on"><i class="bi bi-check2"></i> Security</span>
+            <span class="bf-tag"><i class="bi bi-plus"></i> Parking</span>
+          </div>
+          <div class="bf-rows">
+            <div class="bf-row"><b>Bulk add</b><span>Add "Security" to 12 leases<small>One step, per-lease amounts kept</small></span><span class="bf-badge info">Bulk</span></div>
+            <div class="bf-row"><b>Mid-month</b><span>Repair callout, one-off<small>Billed with the next cycle</small></span><span class="bf-badge warn">One-off</span></div>
+          </div>
+        </div>
+
+        <div class="bf-pane">
+          <div class="bf-pane-title">Deposit refund <span class="bf-badge ok">Ready to finalize</span></div>
+          <div class="bf-slip">
+            <div class="bf-slip-row" style="--i:0"><span>Broken window <small>Fixed amount</small></span><b>KSh 5,000.00</b></div>
+            <div class="bf-slip-row" style="--i:1"><span>Cleaning <small>10% of deposit</small></span><b>KSh 4,000.00</b></div>
+            <div class="bf-slip-row sum" style="--i:2"><span>Deposit paid</span><b>KSh 40,000.00</b></div>
+            <div class="bf-slip-row sum" style="--i:3"><span>Total deductions</span><b>KSh 9,000.00</b></div>
+            <div class="bf-slip-row total" style="--i:4"><span>Refundable</span><b>KSh 31,000.00</b></div>
+          </div>
+          <div class="bf-tags"><span class="bf-tag"><i class="bi bi-keyboard"></i> Type the amount to confirm</span><span class="bf-tag"><i class="bi bi-cash-coin"></i> M-Pesa, bank or cash</span></div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!--==========================================================
+LIVE BILL CALCULATOR: same arithmetic as the meter grid, with a dial.
+===========================================================-->
+<section class="bf-section alt" id="calculator">
+  <div class="container">
+
+    <div class="bf-head" data-aos="fade-up">
+      <span class="bf-pill"><i class="bi bi-droplet-half"></i> Try It</span>
+      <h2>Work out a water bill <span>the way Boma Fiti does</span></h2>
+      <p>Type two meter readings and a rate. Tick "Meter replaced" to see how a swapped meter is handled.</p>
+    </div>
+
+    <div class="bf-calc" data-aos="fade-up" data-aos-delay="100">
+
+      <div class="bf-calc-form">
+        <div class="bf-field">
+          <label for="bc-prev">Previous reading</label>
+          <input id="bc-prev" type="number" step="0.01" min="0" value="1240" />
+        </div>
+        <div class="bf-field">
+          <label for="bc-cur">Current reading</label>
+          <input id="bc-cur" type="number" step="0.01" min="0" value="1262" />
+        </div>
+        <div class="bf-field">
+          <label for="bc-rate">Water rate (KSh per unit)</label>
+          <input id="bc-rate" type="number" step="0.01" min="0" value="120" />
+        </div>
+        <label class="bf-check"><input id="bc-reset" type="checkbox" /> Meter replaced this month</label>
+      </div>
+
+      <div class="bf-calc-out" id="bc-out">
+        <svg class="bf-dial" viewBox="0 0 200 118" aria-hidden="true">
+          <defs>
+            <linearGradient id="bfDialGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#5EEAD4"/><stop offset=".6" stop-color="#FDE68A"/><stop offset="1" stop-color="#FCA5A5"/>
+            </linearGradient>
+          </defs>
+          <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="14" stroke-linecap="round"/>
+          <path id="bc-arc" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#bfDialGrad)" stroke-width="14" stroke-linecap="round" stroke-dasharray="251.33" stroke-dashoffset="251.33"/>
+          <g id="bc-needle"><line x1="100" y1="100" x2="100" y2="36" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+          <circle cx="100" cy="100" r="8" fill="#fff"/>
+          <text x="20" y="116" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.75)" font-family="IBM Plex Mono, monospace">0</text>
+          <text x="180" y="116" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.75)" font-family="IBM Plex Mono, monospace">80+</text>
+        </svg>
+        <span class="bf-calc-label">Water charge</span>
+        <div class="bf-calc-total"><small>KSh</small><span id="bc-total">0.00</span></div>
+        <div class="bf-calc-line"><span>Units used</span><b id="bc-units">0.00</b></div>
+        <div class="bf-calc-line"><span>Rate per unit</span><b id="bc-ratetxt">0.00</b></div>
+        <div class="bf-calc-note"><i class="bi bi-info-circle-fill"></i><span id="bc-note">Enter both readings to see the charge.</span></div>
+      </div>
+
+    </div>
+
+    <p class="bf-calc-caption">Illustrative demo. In Boma Fiti the rate comes from your dated water-rate history.</p>
+
+  </div>
+</section>
+
+<!--==========================================================
+HOW IT WORKS: a little house walks down the path as you scroll.
+===========================================================-->
+<section class="bf-section" id="how">
+  <div class="container">
+
+    <div class="bf-head" data-aos="fade-up">
+      <span class="bf-pill"><i class="bi bi-signpost-split-fill"></i> How It Works</span>
+      <h2>From move-in <span>to move-out</span></h2>
+      <p>The same five steps, every tenancy.</p>
+    </div>
+
+    <div class="bf-timeline" id="bf-timeline">
+      <span class="bf-timeline-line"></span>
+      <span class="bf-timeline-fill" id="bf-timeline-fill"></span>
+      <span class="bf-house" id="bf-house"><i class="bi bi-house-door-fill"></i></span>
+
+      <div class="bf-step" data-aos="fade-up">
+        <span class="bf-step-dot"><i class="bi bi-buildings-fill"></i></span>
+        <h3>Set up the portfolio</h3>
+        <p>Add your properties, define unit types with default rents, and list every unit. Override the rent on a single unit when it differs.</p>
+      </div>
+
+      <div class="bf-step" data-aos="fade-up">
+        <span class="bf-step-dot"><i class="bi bi-person-plus-fill"></i></span>
+        <h3>Move a tenant in</h3>
+        <p>Create the tenant and the lease, attach recurring charges, and record the deposit. An opening meter reading starts the unit's water history.</p>
+      </div>
+
+      <div class="bf-step" data-aos="fade-up">
+        <span class="bf-step-dot"><i class="bi bi-droplet-half"></i></span>
+        <h3>Record the month's readings</h3>
+        <p>One grid per property. Boma Fiti shows units used and the KSh charge as you type, and holds any unusually high reading for review before billing.</p>
+      </div>
+
+      <div class="bf-step" data-aos="fade-up">
+        <span class="bf-step-dot"><i class="bi bi-lightning-charge-fill"></i></span>
+        <h3>Adjust as the month moves</h3>
+        <p>Add mid-month charges, bulk-add a charge to many leases, or set a new water rate from a chosen date. Bills already issued keep their rate.</p>
+      </div>
+
+      <div class="bf-step" data-aos="fade-up">
+        <span class="bf-step-dot"><i class="bi bi-box-arrow-right"></i></span>
+        <h3>Move the tenant out</h3>
+        <p>Record the final reading, add deductions to the deposit as fixed amounts or percentages, and finalize the refund once the amount is confirmed.</p>
+      </div>
+
+    </div>
+
+  </div>
+</section>
+
+<!--==========================================================
+WHY BOMA FITI
+===========================================================-->
+<section class="bf-section alt" id="why">
+  <div class="container">
+
+    <div class="bf-head" data-aos="fade-up">
+      <span class="bf-pill"><i class="bi bi-shield-check"></i> Built For Real Properties</span>
+      <h2>The details that <span>stop the disputes</span></h2>
+      <p>Most billing arguments come from a rate that changed, a meter that was swapped, or a deduction nobody wrote down.</p>
+    </div>
+
+    <div class="bf-cards">
+
+      <div class="bf-card" data-aos="fade-up" data-aos-delay="0" style="--tc:#0369A1">
+        <div class="bf-card-icon"><i class="bi bi-calendar2-check-fill"></i></div>
+        <h3>Dated water rates</h3>
+        <p>Set a new rate from any date. The old one closes out and earlier bills keep the rate they were issued at.</p>
+      </div>
+
+      <div class="bf-card" data-aos="fade-up" data-aos-delay="80" style="--tc:#15803D">
+        <div class="bf-card-icon"><i class="bi bi-arrow-repeat"></i></div>
+        <h3>Replaced meters handled</h3>
+        <p>Tick one box when a meter is swapped and the new reading starts fresh, instead of producing a negative bill.</p>
+      </div>
+
+      <div class="bf-card" data-aos="fade-up" data-aos-delay="160" style="--tc:#B45309">
+        <div class="bf-card-icon"><i class="bi bi-flag-fill"></i></div>
+        <h3>Odd readings held for review</h3>
+        <p>A reading far above normal is flagged before billing, so a typo never turns into a tenant dispute.</p>
+      </div>
+
+      <div class="bf-card" data-aos="fade-up" data-aos-delay="240" style="--tc:#B91C1C">
+        <div class="bf-card-icon"><i class="bi bi-receipt-cutoff"></i></div>
+        <h3>Refunds you can defend</h3>
+        <p>Every deduction is listed, the refundable balance updates live, and nothing is final until the amount is typed to confirm.</p>
+      </div>
+
+    </div>
+
+    <div class="bf-soon" data-aos="fade-up">
+      <span>On the roadmap</span>
+      <div class="bf-soon-item"><i class="bi bi-file-earmark-text"></i> Invoices <em>Soon</em></div>
+      <div class="bf-soon-item"><i class="bi bi-credit-card-2-front"></i> Payments <em>Soon</em></div>
+      <div class="bf-soon-item"><i class="bi bi-bar-chart-line"></i> Reports <em>Soon</em></div>
+    </div>
+
+  </div>
+</section>
+
+<!--==========================================================
+FAQ
+===========================================================-->
+<section class="bf-section" id="faq">
+  <div class="container">
+
+    <div class="bf-head" data-aos="fade-up">
+      <span class="bf-pill"><i class="bi bi-chat-dots-fill"></i> Frequently Asked</span>
+      <h2>Questions <span>before a demo</span></h2>
+    </div>
+
+    <div class="bf-faq">
+
+      <div class="bf-faq-item" data-aos="fade-up">
+        <button class="bf-faq-q" type="button">Who is Boma Fiti for? <i class="bi bi-plus-lg"></i></button>
+        <div class="bf-faq-body"><div><p>Landlords, caretakers, property managers and managing agents who bill rent, water and other charges across many units and want one record instead of spreadsheets.</p></div></div>
+      </div>
+
+      <div class="bf-faq-item" data-aos="fade-up">
+        <button class="bf-faq-q" type="button">How does the water billing work? <i class="bi bi-plus-lg"></i></button>
+        <div class="bf-faq-body"><div><p>Each unit has a meter. You enter the month's readings in one grid per property, and Boma Fiti works out the units used, applies the current water rate and shows the charge as you type. The first reading for a unit is its opening reading and is not charged.</p></div></div>
+      </div>
+
+      <div class="bf-faq-item" data-aos="fade-up">
+        <button class="bf-faq-q" type="button">Can charges differ between tenants? <i class="bi bi-plus-lg"></i></button>
+        <div class="bf-faq-body"><div><p>Yes. Charge types such as garbage or security are assigned to individual leases or added to many leases at once, and one-off mid-month charges can be added at any time.</p></div></div>
+      </div>
+
+      <div class="bf-faq-item" data-aos="fade-up">
+        <button class="bf-faq-q" type="button">How does a deposit refund work? <i class="bi bi-plus-lg"></i></button>
+        <div class="bf-faq-body"><div><p>Deductions are recorded against the deposit as fixed amounts or percentages. Boma Fiti shows the refundable balance, and if deductions exceed the deposit it shows how much the tenant owes. The refund is finalized only after the amount is typed to confirm.</p></div></div>
+      </div>
+
+      <div class="bf-faq-item" data-aos="fade-up">
+        <button class="bf-faq-q" type="button">Is Boma Fiti the same as the Digital Water Billing System? <i class="bi bi-plus-lg"></i></button>
+        <div class="bf-faq-body"><div><p>No. Boma Fiti manages properties, tenants and leases, with water billing inside them. The Digital Water Billing System is a standalone post-paid billing system with its own site. <a href="https://water.trustlinecyber.co.ke" target="_blank" rel="noopener noreferrer">Visit it here</a>.</p></div></div>
+      </div>
+
+    </div>
+
+  </div>
+</section>
+
+<!--==========================================================
+CLOSING CTA
+===========================================================-->
+<div class="bf-cta-wrap">
+  <div class="container">
+    <div class="bf-cta" data-aos="zoom-in">
+      <div class="bf-band bf-band-top" aria-hidden="true"></div>
+      <div>
+        <h2>See Boma Fiti on your own properties.</h2>
+      <p>Access to Boma Fiti is invite only. Contact our team to arrange an introduction and account.</p>
+      <a class="btn btn-accent" href="mailto:support@trustlinecyber.co.ke?subject=Boma%20Fiti%20access%20request">Request an invitation</a>
+      </div>
+      <div class="bf-cta-actions">
+        <a href="/account/login" class="btn btn-outline-light">Sign in</a>
+        <a href="mailto:support@trustlinecyber.co.ke?subject=Boma%20Fiti%20access%20request" class="btn btn-accent">Request an Invitation</a>
+        <a href="https://water.trustlinecyber.co.ke" class="btn btn-outline-light">Digital Water Billing System <i class="bi bi-box-arrow-up-right"></i></a>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+  
+}
+
+

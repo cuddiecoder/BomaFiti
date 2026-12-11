@@ -1,0 +1,283 @@
+@model BomaFiti.Areas.Boma.ViewModels.MeterReadingGridViewModel
+@{
+    ViewData["Title"] = "Meter Readings";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti billing</span>
+        <h1>Water meter readings</h1>
+        <p>Record this month's readings and see each unit's water charge before you save.</p>
+    </div>
+    <a asp-action="Readings" class="btn btn-light"><i class="bi bi-clock-history"></i> All readings</a>
+</div>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+@if (TempData["FlaggedMessage"] != null)
+{
+    <div class="notice-warning notice-warning-block">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <div>@TempData["FlaggedMessage"]</div>
+    </div>
+}
+@if (Model.FlaggedCount > 0)
+{
+    <div class="notice-warning notice-warning-block">
+        <i class="bi bi-flag-fill"></i>
+        <div>
+            @Model.FlaggedCount reading(s) look unusually high and need review before billing.
+            <a asp-action="Readings" asp-route-flaggedOnly="true" class="auth-link">Review them</a>
+        </div>
+    </div>
+}
+@if (Model.Errors.Any())
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-x-octagon-fill"></i>
+        <div>
+            <strong>Nothing was saved.</strong>
+            <ul>
+                @foreach (var e in Model.Errors) { <li>@e</li> }
+            </ul>
+        </div>
+    </div>
+}
+
+<div class="panel panel-accent panel-sm" style="max-width:420px">
+    <form method="get" asp-action="Index">
+        <div class="form-group" style="margin-bottom:0">
+            <label for="propertyPicker">Property</label>
+            <select id="propertyPicker" name="propertyId" class="form-control" onchange="this.form.submit()">
+                <option value="">Select a property</option>
+                @foreach (var p in Model.Properties)
+                {
+                    <option value="@p.Id" selected="@(Model.Property?.Id == p.Id)">@p.Name</option>
+                }
+            </select>
+            <label for="readingMonth" style="margin-top:10px">Reading month</label>
+            <input id="readingMonth" type="month" name="month" class="form-control" value="@Model.ReadingDate.ToString("yyyy-MM")" onchange="this.form.submit()" />
+        </div>
+    </form>
+</div>
+
+@if (Model.Property != null)
+{
+    <div class="kpi-mini-row">
+        <div class="kpi-card-mini">
+            <i class="bi bi-droplet-half"></i>
+            <div>
+                <b>@(Model.RatePerUnit != null ? "KSh " + Model.RatePerUnit.Value.ToString("N2") : "Not set")</b>
+                <span>Water rate per unit</span>
+            </div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-door-open"></i>
+            <div><b>@Model.Rows.Count</b><span>Units to read</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-calendar-event"></i>
+            <div><b>@Model.ReadingDate.ToString("dd MMM yyyy")</b><span>Reading date</span></div>
+        </div>
+    </div>
+
+    @if (Model.RatePerUnit == null)
+    {
+        <div class="notice-warning notice-warning-block">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div>
+                No water rate is set. You can still record readings, but invoices cannot charge for water until one is set.
+                <a asp-controller="WaterRate" asp-action="Create" class="auth-link">Set a rate</a>
+            </div>
+        </div>
+    }
+
+    @if (!Model.Rows.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-door-closed"></i>
+            <h3>No units to read</h3>
+            <p>@Model.Property.Name has no active leases, so there are no units to read.</p>
+        </div>
+    }
+    else
+    {
+        <div class="notice-info">
+            <i class="bi bi-info-circle-fill"></i>
+            <div>
+                Leave a unit blank to skip it. The first reading for a unit is normally an opening reading and is not charged. If the
+                meter already has a previous reading, enter it and the consumption is billed. First readings over 100 units are held for review.
+            </div>
+        </div>
+
+        <div class="toolbar-row">
+    <div class="toolbar-search">
+        <i class="bi bi-search"></i>
+        <input type="search" id="readingSearch" placeholder="Search unit, tenant name or phone" autocomplete="off" />
+    </div>
+    <span class="cell-muted" id="readingCount"></span>
+        </div>
+
+        <form asp-action="Save" method="post">
+            <input type="hidden" name="propertyId" value="@Model.Property.Id" />
+
+            <div class="form-group" style="max-width:220px">
+                <label for="readingDate">Reading date</label>
+                <input id="readingDate" type="date" name="readingDate" class="form-control" value="@Model.ReadingDate.ToString("yyyy-MM-dd")" />
+            </div>
+
+            <div class="data-table-wrap data-table-wrap-accent">
+                <table class="data-table readings-table">
+                    <thead>
+                        <tr>
+                            <th>Unit</th>
+                            <th>Tenant</th>
+                            <th>Month status</th>
+                            <th class="num">Previous</th>
+                            <th class="num">Current reading</th>
+                            <th>Meter replaced</th>
+                            <th>This reading</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Rows.Count; i++)
+                        {
+                            var row = Model.Rows[i];
+                            <tr data-reading-row
+                                    data-prev="@(row.PreviousReading?.ToString("0.##", inv))"
+                                    data-search="@((row.UnitNumber + " " + row.TenantName + " " + row.TenantPhone).ToLowerInvariant())"
+                                    data-phone="@(new string((row.TenantPhone ?? "").Where(char.IsDigit).ToArray()))">
+                                <td>
+                                    <span class="cell-mono cell-strong">@row.UnitNumber</span>
+                                    <span class="cell-sub">@row.UnitTypeName</span>
+                                    <input type="hidden" name="rows[@i].UnitId" value="@row.UnitId" />
+                                </td>
+                                <td>@row.TenantName</td>
+                                <td>@(row.IsReadThisMonth ? "Read · " + row.SavedCurrentReading?.ToString("N2") : "Not yet read")</td>
+                                <td class="num">
+                                    @if (row.PreviousReading != null)
+                                    {
+                                        <span class="cell-mono">@row.PreviousReading.Value.ToString("N2")</span>
+                                        <span class="cell-sub">@row.LastReadingDate?.ToString("dd MMM yyyy")</span>
+                                    }
+                                    else
+                                    {
+                                        <input type="number" step="0.01" min="0" class="form-control prev-input"
+                                               name="rows[@i].PreviousReading"
+                                               value="@(row.EnteredPrevious?.ToString("0.##", inv))"
+                                               placeholder="Opening"
+                                               title="First reading for this unit. Enter the meter's previous reading to bill this period, or leave blank to record an opening reading." />
+                                    }
+                                </td>
+                                <td class="num">
+                                    <input type="number" step="0.01" min="0" class="form-control reading-input"
+                                           name="rows[@i].CurrentReading"
+                                           value="@(row.CurrentReading?.ToString("0.##", inv))" />
+                                </td>
+                                <td>
+                                    <input type="checkbox" class="reset-box" name="rows[@i].MeterReset" value="true"
+                                           @(row.MeterReset ? "checked" : "") title="Tick if the meter was replaced and restarted" />
+                                </td>
+                                <td class="preview"></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle"></i> Save readings</button>
+            </div>
+        </form>
+    }
+}
+
+@section Scripts {
+<script>
+(function () {
+    var rate = @(Model.RatePerUnit == null ? "null" : Model.RatePerUnit.Value.ToString(inv));
+
+    function fmt(n) {
+        return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    var rows = Array.prototype.slice.call(document.querySelectorAll('tr[data-reading-row]'));
+
+    rows.forEach(function (tr) {
+        var input = tr.querySelector('.reading-input');
+        var reset = tr.querySelector('.reset-box');
+        var prevInput = tr.querySelector('.prev-input');
+        var out = tr.querySelector('.preview');
+        var prevAttr = tr.getAttribute('data-prev');
+        var prev = (prevAttr === null || prevAttr === '') ? NaN : parseFloat(prevAttr);
+
+        function update() {
+            var cur = parseFloat(input.value);
+            if (isNaN(cur)) { out.textContent = ''; return; }
+
+            var p = prev;
+            var firstReading = isNaN(prev);
+            if (firstReading && prevInput && prevInput.value !== '') p = parseFloat(prevInput.value);
+
+            if (isNaN(p)) {
+                out.style.color = 'var(--text-light)';
+                out.textContent = 'Opening reading (not charged)';
+                return;
+            }
+
+            var used = (!firstReading && reset && reset.checked) ? cur : cur - p;
+            if (used < 0) {
+                out.style.color = 'var(--danger)';
+                out.textContent = 'Lower than previous reading';
+                return;
+            }
+
+            out.style.color = '#15803D';
+            out.textContent = fmt(used) + ' units' + (rate === null ? '' : ' = KSh ' + fmt(used * rate));
+            if (firstReading && used > 100) {
+                out.style.color = '#b45309';
+                out.textContent += ' (held for review)';
+            }
+        }
+
+        input.addEventListener('input', update);
+        if (reset) reset.addEventListener('change', update);
+        if (prevInput) prevInput.addEventListener('input', update);
+        update();
+    });
+
+    // Search filters rows already on the page, so nothing typed is lost.
+    var search = document.getElementById('readingSearch');
+    var count = document.getElementById('readingCount');
+
+    function applyFilter() {
+        var q = search ? search.value.trim().toLowerCase() : '';
+        var qd = q.replace(/\D/g, '');
+        var tail = qd.length > 9 ? qd.slice(-9) : qd;
+        var shown = 0;
+
+        rows.forEach(function (tr) {
+            var hay = tr.getAttribute('data-search') || '';
+            var phone = tr.getAttribute('data-phone') || '';
+            var match = q === '' || hay.indexOf(q) !== -1 || (qd.length >= 3 && phone.indexOf(tail) !== -1);
+            tr.style.display = match ? '' : 'none';
+            if (match) shown++;
+        });
+
+        if (count) count.textContent = rows.length ? 'Showing ' + shown + ' of ' + rows.length + ' units' : '';
+    }
+
+    if (search) {
+        search.addEventListener('input', applyFilter);
+        search.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    }
+    applyFilter();
+})();
+</script>
+}

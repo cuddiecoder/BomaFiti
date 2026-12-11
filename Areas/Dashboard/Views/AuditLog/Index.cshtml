@@ -1,0 +1,82 @@
+@model List<Trustline.Audit.CompanyAuditLog>
+@{
+    ViewData["Title"] = "Audit log";
+    var currentPage = (int)ViewBag.Page;
+    var pageSize = (int)ViewBag.PageSize;
+    var total = (int)ViewBag.Total;
+    var pages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+    var changeSummaries = (Dictionary<long, string>)ViewBag.ChangeSummaries;
+}
+
+<div class="panel-head" style="margin-bottom:18px;">
+    <div>
+        <h3>Company audit log</h3>
+        <p>Changes made to your company’s records, including who made them and when.</p>
+    </div>
+    <a asp-action="ExportCsv" asp-route-entityType="@ViewBag.EntityType" asp-route-eventAction="@ViewBag.Action"
+       asp-route-from="@ViewBag.From" asp-route-to="@ViewBag.To" class="btn btn-outline">
+        <i class="bi bi-file-earmark-spreadsheet"></i> Export Excel
+    </a>
+</div>
+
+<form method="get" class="toolbar-row" style="gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+    <select name="entityType" class="form-control" style="max-width:220px">
+        <option value="">All record types</option>
+        @foreach (var type in (List<string>)ViewBag.EntityTypes)
+        {
+            <option value="@type" selected="@(ViewBag.EntityType == type)">@type</option>
+        }
+    </select>
+    <select name="eventAction" class="form-control" style="max-width:180px">
+        <option value="">All actions</option>
+        @foreach (var item in new[] { "Added", "Updated", "Deleted" })
+        {
+            <option value="@item" selected="@(ViewBag.Action == item)">@item</option>
+        }
+    </select>
+    <label>From <input type="date" name="from" value="@ViewBag.From" /></label>
+    <label>To <input type="date" name="to" value="@ViewBag.To" /></label>
+    <button class="btn btn-primary btn-sm">Filter</button>
+    <a asp-action="Index" class="btn btn-outline btn-sm">Clear</a>
+</form>
+
+<div class="kpi-mini-row">
+    <div class="kpi-card-mini"><i class="bi bi-clock-history"></i><div><b>@total</b><span>Matching events</span></div></div>
+    <div class="kpi-card-mini"><i class="bi bi-person-check"></i><div><b>@Model.Select(row => row.ActorUserId).Where(id => id != null).Distinct().Count()</b><span>Users on this page</span></div></div>
+</div>
+
+<div class="data-table-wrap data-table-wrap-accent">
+    <table class="data-table">
+        <thead>
+            <tr><th>Date (UTC)</th><th>Added by</th><th>Action</th><th>Record</th><th>Record ID</th><th>Changes</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var row in Model)
+        {
+            <tr>
+                <td><span class="cell-mono">@row.OccurredAtUtc.ToString("dd MMM yyyy, HH:mm:ss")</span></td>
+                <td>@row.ActorName</td>
+                <td><span class="badge @(row.Action == "Added" ? "success" : row.Action == "Deleted" ? "danger" : "info")">@row.Action</span></td>
+                <td><b>@row.EntityType</b>@if (!string.IsNullOrWhiteSpace(row.RecordLabel)) { <span class="cell-sub">@row.RecordLabel</span> }</td>
+                <td><span class="cell-mono">@row.RecordId</span></td>
+                <td><span class="cell-sub">@changeSummaries.GetValueOrDefault(row.Id, "No field details")</span></td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="6"><div class="empty-state"><h3>No audit events found</h3><p>New changes to company records will appear here.</p></div></td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+@if (pages > 1)
+{
+    <div class="form-actions" style="justify-content:space-between;">
+        <span class="cell-muted">Page @currentPage of @pages · @total events</span>
+        <div class="table-actions">
+            @if (currentPage > 1) { <a class="btn btn-outline btn-sm" asp-action="Index" asp-route-entityType="@ViewBag.EntityType" asp-route-eventAction="@ViewBag.Action" asp-route-from="@ViewBag.From" asp-route-to="@ViewBag.To" asp-route-page="@(currentPage - 1)">Previous</a> }
+            @if (currentPage < pages) { <a class="btn btn-outline btn-sm" asp-action="Index" asp-route-entityType="@ViewBag.EntityType" asp-route-eventAction="@ViewBag.Action" asp-route-from="@ViewBag.From" asp-route-to="@ViewBag.To" asp-route-page="@(currentPage + 1)">Next</a> }
+        </div>
+    </div>
+}

@@ -1,0 +1,187 @@
+@model Trustline.Boma.Models.Deposit
+@{
+    ViewData["Title"] = "Process Deposit Refund";
+    var totalDeductions = Model.Deductions.Sum(d => d.ComputedAmount);
+    var refundable = Math.Max(0, Model.AmountPaid - totalDeductions);
+    var excessOwed = Math.Max(0, totalDeductions - Model.AmountPaid);
+}
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Deposit refund</span>
+        <h1>Process deposit refund</h1>
+        <p>@Model.Lease.Tenant.Name, @Model.Lease.Unit.Property.Name, unit @Model.Lease.Unit.UnitNumber</p>
+    </div>
+</div>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+
+<div class="bulk-layout">
+
+    @* ---------- Left: deductions ---------- *@
+    <div class="panel panel-accent">
+        <div class="panel-head">
+            <div>
+                <h3><span class="panel-mini-icon panel-mini-icon-warning"><i class="bi bi-receipt"></i></span> Deductions</h3>
+                <p>Charges taken from the deposit, such as damages or unpaid bills.</p>
+            </div>
+            <span class="badge neutral">@Model.Deductions.Count() @(Model.Deductions.Count() == 1 ? "item" : "items")</span>
+        </div>
+
+        @if (!Model.Deductions.Any())
+        {
+            <div class="empty-state" style="padding:36px 20px">
+                <i class="bi bi-check2-circle" style="font-size:32px"></i>
+                <h3>No deductions</h3>
+                <p>The full deposit is refundable. Add a deduction below if anything needs to be withheld.</p>
+            </div>
+        }
+        else
+        {
+            <div class="data-table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Reason</th>
+                            <th>Type</th>
+                            <th class="num">Amount</th>
+                            <th style="text-align:right">Remove</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in Model.Deductions)
+                        {
+                            <tr>
+                                <td><span class="cell-strong">@d.Reason</span></td>
+                                <td>
+                                    @if (d.Type == Trustline.Boma.Models.DeductionType.Percentage)
+                                    {
+                                        <span class="badge info">@d.Value%</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge neutral">Fixed</span>
+                                    }
+                                </td>
+                                <td class="num"><span class="cell-mono">KSh @d.ComputedAmount.ToString("N2")</span></td>
+                                <td>
+                                    <div class="table-actions">
+                                        <form asp-action="RemoveDeduction" asp-route-id="@d.Id" asp-route-leaseId="@Model.LeaseId" method="post">
+                                            <button type="submit" class="table-action-btn danger" title="Remove deduction"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="form-section-label" style="margin-top:28px">Add a deduction</div>
+
+        <form asp-action="AddDeduction" method="post">
+            <input type="hidden" name="depositId" value="@Model.Id" />
+
+            <div class="form-group">
+                <label for="deductionReason" class="form-required">Reason</label>
+                <input id="deductionReason" name="reason" class="form-control" required
+                       placeholder="e.g. Broken window, living room" autocomplete="off" />
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="deductionType">Type</label>
+                    <select id="deductionType" name="type" class="form-control">
+                        <option value="FixedAmount">Fixed amount (KSh)</option>
+                        <option value="Percentage">Percentage of deposit</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="deductionValue" class="form-required" id="deductionValueLabel">Value (KSh)</label>
+                    <input id="deductionValue" name="value" class="form-control" type="number" step="0.01" min="0" required />
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-outline"><i class="bi bi-plus-lg"></i> Add deduction</button>
+        </form>
+    </div>
+
+    @* ---------- Right: summary + finalize ---------- *@
+    <div class="bulk-right">
+
+        <div class="cost-card cost-card-grad">
+            <div class="cost-card-label">Refundable amount</div>
+            <div class="cost-card-value"><span>KSh</span>@refundable.ToString("N2")</div>
+
+            <div class="cost-breakdown">
+                <div class="cost-row"><span>Deposit paid</span><b>KSh @Model.AmountPaid.ToString("N2")</b></div>
+                <div class="cost-row"><span>Total deductions</span><b>KSh @totalDeductions.ToString("N2")</b></div>
+            </div>
+
+            @if (excessOwed > 0)
+            {
+                <div class="cost-warning">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <div>Tenant owes beyond the deposit: <b>KSh @excessOwed.ToString("N2")</b></div>
+                </div>
+            }
+        </div>
+
+        <div class="panel panel-accent panel-sm">
+            <h4 class="panel-mini-title"><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-cash-coin"></i></span> Finalize refund</h4>
+
+            <form asp-action="Finalize" method="post">
+                <input type="hidden" name="depositId" value="@Model.Id" />
+
+                <div class="form-group">
+                    <label for="refundMethod">Refund method</label>
+                    <select id="refundMethod" name="method" class="form-control">
+                        <option value="Mpesa">M-Pesa</option>
+                        <option value="Bank">Bank transfer</option>
+                        <option value="Cash">Cash</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="transactionReference">Transaction reference (optional)</label>
+                    <input id="transactionReference" name="transactionReference" class="form-control" autocomplete="off" />
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmedAmount" class="form-required">Confirm refund amount (KSh)</label>
+                    <input id="confirmedAmount" name="confirmedAmount" class="form-control" type="number" step="0.01" min="0" required />
+                    <span class="field-hint">Type <b>@refundable.ToString("N2")</b> to confirm.</span>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block"
+                        onclick="return confirm('Finalize this refund? This cannot be undone.')">
+                    <i class="bi bi-check2-circle"></i> Finalize refund
+                </button>
+
+                <div class="notice-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <div>Finalizing is permanent and cannot be undone.</div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var type = document.getElementById('deductionType');
+        var label = document.getElementById('deductionValueLabel');
+        function update() {
+            label.textContent = type.value === 'Percentage' ? 'Value (% of deposit)' : 'Value (KSh)';
+        }
+        type.addEventListener('change', update);
+        update();
+    })();
+</script>

@@ -1,0 +1,218 @@
+@model BomaFiti.Models.ProvisionSmsAccountViewModel
+@{
+    ViewData["Title"] = "SMS Account Setup";
+    var testSucceeded = TempData["TestSucceeded"] as bool?;
+    var hasCredentials = !string.IsNullOrWhiteSpace(Model.AdvantaApiKey)
+                      && !string.IsNullOrWhiteSpace(Model.AdvantaPartnerId);
+    var hasSenderId = !string.IsNullOrWhiteSpace(Model.SenderId);
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    var isError = testSucceeded == false;
+    <div class="auth-error-banner @(isError ? "" : "auth-error-banner-success")">
+        <i class="bi @(isError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill")"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="settings-layout">
+
+    <div class="panel panel-accent">
+        <div class="panel-head" style="margin-bottom:18px;">
+            <div>
+                <h3>
+                    @Model.CompanyName
+                    @if (!Model.IsActive)
+                    {
+                        <span class="badge danger">Suspended</span>
+                    }
+                    else if (!hasCredentials)
+                    {
+                        <span class="badge warning">No credentials</span>
+                    }
+                    else if (!hasSenderId)
+                    {
+                        <span class="badge warning">No sender ID</span>
+                    }
+                    else
+                    {
+                        <span class="badge success">Active</span>
+                    }
+                </h3>
+                <p>SMS and airtime account configuration.</p>
+            </div>
+        </div>
+
+        <form asp-action="Provision" method="post" autocomplete="off">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="CompanyId" />
+            <input type="text" style="display:none" autocomplete="username" />
+            <input type="password" style="display:none" autocomplete="new-password" />
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="auth-error-banner">
+                    @Html.ValidationSummary(false)
+                </div>
+            }
+
+            <div class="form-section-label">Sending identity</div>
+
+            <div class="form-group">
+                <label asp-for="SenderId"></label>
+                <input asp-for="SenderId" class="form-control form-control-upper" autocomplete="off" placeholder="e.g. KANZOKEAWC" />
+                <small class="field-hint">
+                    The approved shortcode recipients see as the sender. Must already be
+                    registered on Advanta's platform.
+                </small>
+            </div>
+
+            <div class="form-section-label">Advanta credentials</div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label asp-for="AdvantaPartnerId"></label>
+                    <input asp-for="AdvantaPartnerId" class="form-control" autocomplete="off" placeholder="e.g. 14248" />
+                    <small class="field-hint">The numeric Partner ID from Advanta's partner list.</small>
+                </div>
+
+                <div class="form-group">
+                    <label asp-for="AdvantaChildId"></label>
+                    <input asp-for="AdvantaChildId" class="form-control form-control-upper" autocomplete="off" placeholder="e.g. KANZOKEA" />
+                    <small class="field-hint">Their <b>username</b> on Advanta, not the numeric ID.</small>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="AdvantaApiKey"></label>
+                <input asp-for="AdvantaApiKey" class="form-control" type="password" autocomplete="new-password" />
+                <small class="field-hint">
+                    This tenant's own API key, generated on their Advanta account. Sends are
+                    made with this key, not Boma Fiti's reseller key.
+                </small>
+            </div>
+
+            <div class="form-section-label">Airtime (optional)</div>
+
+            <label class="switch-row">
+                <span class="switch">
+                    <input asp-for="AirtimeEnabled" type="checkbox" />
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                </span>
+                <span class="switch-label">
+                    <b>Airtime disbursement enabled</b>
+                    <small>Separate from SMS deliberately &mdash; airtime moves real money, so it is switched on independently.</small>
+                </span>
+            </label>
+
+            <div class="form-group" style="margin-top:16px;">
+                <label asp-for="AirtimeAppKey"></label>
+                <input asp-for="AirtimeAppKey" class="form-control" autocomplete="off" />
+                <small class="field-hint">
+                    From Advanta: <b>Utility Apps &rarr; (app) &rarr; Settings</b>.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="AirtimeAppToken"></label>
+                <input asp-for="AirtimeAppToken" class="form-control" type="password" autocomplete="new-password" />
+                <small class="field-hint">
+                    Advanta displays this <b>once</b> when generated. Generating a new one
+                    invalidates every existing token immediately, so only regenerate if the
+                    current one is lost. Leave blank here to keep the stored token unchanged.
+                </small>
+            </div>
+
+            <div class="form-section-label">Commercial terms</div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label asp-for="SellRatePerUnit"></label>
+                    <input asp-for="SellRatePerUnit" class="form-control" type="number" step="0.01" min="0.01" autocomplete="off" />
+                    <small class="field-hint">What this company pays per unit.</small>
+                </div>
+
+                <div class="form-group">
+                    <label asp-for="PaybillAccountRef"></label>
+                    <input asp-for="PaybillAccountRef" class="form-control form-control-upper" autocomplete="off" placeholder="e.g. KANZOKEAWC" />
+                    <small class="field-hint">M-Pesa account reference. Must be unique.</small>
+                </div>
+            </div>
+
+            <label class="switch-row">
+                <span class="switch">
+                    <input asp-for="IsActive" type="checkbox" />
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                </span>
+                <span class="switch-label">
+                    <b>SMS sending enabled</b>
+                </span>
+            </label>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg"></i> Save Account
+                </button>
+                <a asp-action="Index" class="btn btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="settings-sidebar">
+        <div class="cost-card cost-card-grad">
+            <span class="cost-card-label">Advanta Balance</span>
+            <div class="cost-card-value">
+                @(Model.AdvantaReportedBalance?.ToString("N0") ?? "-")<span>units</span>
+            </div>
+
+            <div class="cost-row cost-row-plain">
+                <span>Last checked</span>
+                <b>@(Model.AdvantaBalanceCheckedAtUtc?.ToString("dd MMM, HH:mm") ?? "never")</b>
+            </div>
+
+            @if (hasCredentials)
+            {
+                <form asp-action="TestConnection" asp-route-companyId="@Model.CompanyId" method="post" style="margin-top:16px;">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-solid-light">
+                        <i class="bi bi-arrow-repeat"></i> Test Connection
+                    </button>
+                </form>
+            }
+            else
+            {
+                <p class="cost-card-note">
+                    Save this tenant's Partner ID and API key first, then test the connection.
+                </p>
+            }
+        </div>
+
+        <div class="panel panel-sm">
+            <h4 class="panel-mini-title">
+                <span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-info-circle-fill"></i></span>
+                Two balances
+            </h4>
+            <ul class="info-list">
+                <li><b>Advanta balance</b> &mdash; what is genuinely spendable. Sends fail if this runs out.</li>
+                <li><b>Ledger balance</b> (@Model.CurrentBalance.ToString("N0") units) &mdash; what our records say they bought from Trustline.</li>
+                <li>These are reconciled rather than equated. A large gap means something needs investigating.</li>
+            </ul>
+        </div>
+
+        <div class="panel panel-sm">
+            <h4 class="panel-mini-title">
+                <span class="panel-mini-icon panel-mini-icon-warning"><i class="bi bi-exclamation-triangle-fill"></i></span>
+                Airtime has no balance
+            </h4>
+            <p class="panel-mini-body">
+                Advanta exposes no balance endpoint for airtime, so there is no way to check
+                funds beforehand or reconcile afterward. A disbursement that fails for
+                insufficient funds is only discoverable from the response.
+            </p>
+        </div>
+    </div>
+
+</div>
+
+<p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to SMS Accounts</a></p>

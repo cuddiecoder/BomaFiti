@@ -1,0 +1,102 @@
+@model Trustline.Boma.Models.Unit
+@{
+    var property = (Trustline.Boma.Models.Property)ViewBag.Property;
+    var unitTypes = (List<Trustline.Boma.Models.UnitType>)ViewBag.UnitTypes;
+    ViewData["Title"] = "New Unit";
+}
+
+<a asp-action="Index" asp-route-propertyId="@property.Id" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to units</a>
+
+@if (!unitTypes.Any())
+{
+    <div class="empty-state">
+        <i class="bi bi-grid-3x3-gap"></i>
+        <h3>Create a unit type first</h3>
+        <p>Every unit belongs to a type (for example Bedsitter or 2 Bedroom) that sets its default rent.</p>
+        <a asp-controller="UnitTypes" asp-action="Create" class="btn btn-primary" style="margin-top:20px"><i class="bi bi-plus-lg"></i> New unit type</a>
+    </div>
+}
+else
+{
+    <div class="panel panel-accent panel-md">
+        <div class="panel-head">
+            <div>
+                <h3><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-door-open"></i></span> New unit</h3>
+                <p>Adding a unit to <b>@property.Name</b>.</p>
+            </div>
+        </div>
+
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+            <input type="hidden" asp-for="PropertyId" value="@property.Id" />
+
+            <div class="form-section-label">Unit details</div>
+
+            <div class="form-group">
+                <label asp-for="UnitNumber" class="form-required">Unit number</label>
+                <span class="field-hint">Tenants type this as the account number when they pay by M-Pesa or bank, so it must be unique in your company.</span>
+                <input asp-for="UnitNumber" class="form-control" placeholder="e.g. A1, Ground Floor 3" autocomplete="off" />
+                <span asp-validation-for="UnitNumber" class="invalid-feedback"></span>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label asp-for="UnitTypeId" class="form-required">Unit type</label>
+                    <select asp-for="UnitTypeId" class="form-control" id="unitTypeSelect">
+                        <option value="">Select a type</option>
+                        @foreach (var t in unitTypes)
+                        {
+                            <option value="@t.Id" data-rent="@t.DefaultRent.ToString("N0")">@t.Name (KSh @t.DefaultRent.ToString("N0"))</option>
+                        }
+                    </select>
+                    <span asp-validation-for="UnitTypeId" class="invalid-feedback"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="Status">Status</label>
+                    <select asp-for="Status" class="form-control">
+                        <option value="Vacant">Vacant</option>
+                        <option value="Occupied">Occupied</option>
+                        <option value="UnderMaintenance">Under Maintenance</option>
+                    </select>
+                    <span asp-validation-for="Status" class="invalid-feedback"></span>
+                </div>
+            </div>
+
+            <div class="form-section-label">Rent</div>
+
+            <div class="form-group">
+                <label asp-for="MonthlyRentOverride">Rent override (KSh, optional)</label>
+                <input asp-for="MonthlyRentOverride" class="form-control" type="number" step="0.01" min="0"
+                       id="rentOverride" placeholder="Leave blank to use the type's default rent" />
+                <span class="field-hint" id="rentHint">Leave blank to charge the unit type's default rent.</span>
+                <span asp-validation-for="MonthlyRentOverride" class="invalid-feedback"></span>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save unit</button>
+                <a asp-action="Index" asp-route-propertyId="@property.Id" class="btn btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        (function () {
+            var select = document.getElementById('unitTypeSelect');
+            var input = document.getElementById('rentOverride');
+            var hint = document.getElementById('rentHint');
+            function update() {
+                var opt = select.options[select.selectedIndex];
+                var rent = opt && opt.getAttribute('data-rent');
+                if (rent) {
+                    input.placeholder = 'Default: KSh ' + rent;
+                    hint.textContent = 'Leave blank to charge the type\'s default of KSh ' + rent + ' per month.';
+                } else {
+                    input.placeholder = 'Leave blank to use the type\'s default rent';
+                    hint.textContent = 'Leave blank to charge the unit type\'s default rent.';
+                }
+            }
+            select.addEventListener('change', update);
+            update();
+        })();
+    </script>
+}

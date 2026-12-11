@@ -1,0 +1,100 @@
+﻿@model List<Trustline.Shop.Models.StockMovement>
+@{
+    var product = ViewBag.Product as Trustline.Shop.Models.Product;
+    ViewData["Title"] = $"Stock history — {product?.Name}";
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>Stock history</h3>
+        <p>@product?.Name &middot; currently showing <b>@product?.StockQuantity</b></p>
+    </div>
+    <a asp-action="EditProduct" asp-route-id="@product?.Id" class="btn btn-outline">
+        <i class="bi bi-pencil-fill"></i> Edit product
+    </a>
+</div>
+
+<div class="data-table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>When</th>
+                <th>Change</th>
+                <th>After</th>
+                <th>Reason</th>
+                <th>Reference</th>
+                <th>Notes</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var m in Model)
+        {
+            <tr>
+                <td>
+                    <span style="font-family:var(--font-mono);font-size:12.5px;">
+                        @m.CreatedAtUtc.ToString("dd MMM yyyy HH:mm")
+                    </span>
+                </td>
+                <td>
+                    @* Signed and colour-coded, so a column of movements reads
+                       as in and out at a glance rather than needing the reason
+                       column to interpret each row. *@
+                    <span style="font-family:var(--font-mono);font-weight:700;
+                                 color:@(m.Change < 0 ? "var(--danger)" : "#15803D");">
+                        @(m.Change > 0 ? "+" : "")@m.Change
+                    </span>
+                </td>
+                <td>
+                    <span style="font-family:var(--font-mono);">@m.QuantityAfter</span>
+                </td>
+                <td>
+                    @switch (m.Reason)
+                    {
+                        case Trustline.Shop.Models.StockMovementReason.Delivery:
+                            <span class="badge info">Delivered</span>
+                            break;
+                        case Trustline.Shop.Models.StockMovementReason.Purchase:
+                            <span class="badge success">Received in</span>
+                            break;
+                        case Trustline.Shop.Models.StockMovementReason.Return:
+                            <span class="badge warning">Returned</span>
+                            break;
+                        default:
+                            <span class="badge neutral">Adjustment</span>
+                            break;
+                    }
+                </td>
+                <td>
+                    @if (m.OrderId != null)
+                    {
+                        <a asp-controller="Orders" asp-action="Detail" asp-route-id="@m.OrderId"
+                           style="font-family:var(--font-mono);font-size:12px;">
+                            @(m.Reference ?? $"Order #{m.OrderId}")
+                        </a>
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-light);font-size:12.5px;">-</span>
+                    }
+                </td>
+                <td>
+                    <span style="font-size:12.5px;color:var(--text-light);">
+                        @(m.Notes ?? "-")
+                    </span>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-clock-history"></i>
+            <h3>No movements yet</h3>
+            <p>Stock changes will appear here once goods are delivered or adjusted.</p>
+        </div>
+    }
+</div>
+
+<p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Products</a></p>

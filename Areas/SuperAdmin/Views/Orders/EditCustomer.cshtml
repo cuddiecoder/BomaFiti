@@ -1,0 +1,91 @@
+@model BomaFiti.Models.Shop.CustomerViewModel
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "New Customer" : "Edit Customer";
+}
+
+<div class="panel" style="max-width:560px;">
+    <div class="panel-head" style="margin-bottom:18px;">
+        <div><h3>@(isNew ? "New Customer" : Model.Name)</h3></div>
+    </div>
+
+    <form asp-action="EditCustomer" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="auth-error-banner">
+                @Html.ValidationSummary(false)
+            </div>
+        }
+
+        <div class="form-section-label">Contact</div>
+
+        <div class="form-group">
+            <label asp-for="Name"></label>
+            <input asp-for="Name" class="form-control" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Organisation"></label>
+            <input asp-for="Organisation" class="form-control" />
+            <small class="field-hint">Invoices are addressed to this when set.</small>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="Email"></label>
+                <input asp-for="Email" class="form-control" />
+            </div>
+            <div class="form-group">
+                <label asp-for="Phone"></label>
+                <input asp-for="Phone" class="form-control" />
+            </div>
+        </div>
+
+        <div class="form-section-label">Tax</div>
+
+        <div class="form-group">
+            <label asp-for="KraPin"></label>
+            <input asp-for="KraPin" class="form-control" style="text-transform:uppercase;" />
+            <small class="field-hint">
+                Printed on tax invoices. Without it a registered customer cannot claim the VAT,
+                which makes the invoice considerably less useful to them.
+            </small>
+        </div>
+
+        <div class="form-section-label">Address</div>
+
+        <div class="form-group">
+            <label asp-for="AddressLine1"></label>
+            <input asp-for="AddressLine1" class="form-control" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="AddressLine2"></label>
+            <input asp-for="AddressLine2" class="form-control" />
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="City"></label>
+                <input asp-for="City" class="form-control" />
+            </div>
+            <div class="form-group">
+                <label asp-for="Country"></label>
+                <input asp-for="Country" class="form-control" />
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Notes"></label>
+            <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">
+            <i class="bi bi-check-lg"></i> Save Customer
+        </button>
+    </form>
+    <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Customers</a></p>
+</div>

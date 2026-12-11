@@ -1,0 +1,161 @@
+@model BomaFiti.Models.AirtimeDisbursement
+@{
+    ViewData["Title"] = string.IsNullOrWhiteSpace(Model.Name) ? $"Disbursement #{Model.Id}" : Model.Name;
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+@if (Model.Status == BomaFiti.Models.AirtimeStatus.Pending)
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>
+            This disbursement was recorded but never completed - the process may have been
+            interrupted. Check with Advanta whether any of it went through before resending.
+        </span>
+    </div>
+}
+
+<div class="campaign-summary">
+    <div class="panel">
+        <div class="panel-head" style="margin-bottom:14px;">
+            <div>
+                <h3>@(string.IsNullOrWhiteSpace(Model.Name) ? $"Disbursement #{Model.Id}" : Model.Name)</h3>
+                <p>
+                    Created @Model.CreatedAtUtc.ToString("dd MMM yyyy, HH:mm")
+                    @if (Model.SentAtUtc != null)
+                    {
+                        <text> &middot; sent @Model.SentAtUtc.Value.ToString("HH:mm")</text>
+                    }
+                </p>
+            </div>
+            @switch (Model.Status)
+            {
+                case BomaFiti.Models.AirtimeStatus.Queued:
+                    <span class="badge success">Queued</span>
+                    break;
+                case BomaFiti.Models.AirtimeStatus.PartiallySent:
+                    <span class="badge warning">Partially sent</span>
+                    break;
+                case BomaFiti.Models.AirtimeStatus.Failed:
+                    <span class="badge danger">Failed</span>
+                    break;
+                default:
+                    <span class="badge neutral">@Model.Status</span>
+                    break;
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.FailureReason))
+        {
+            <div class="auth-error-banner" style="margin-top:0;">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <span>@Model.FailureReason</span>
+            </div>
+        }
+
+        <p style="font-size:12.5px;color:var(--text-light);line-height:1.6;">
+            <i class="bi bi-info-circle-fill"></i>
+            "Queued" means Advanta accepted the request, not that the recipient has received
+            the airtime. There is no delivery report for airtime, so a recipient query would
+            need to go to Advanta directly using the request ID below.
+        </p>
+    </div>
+
+    <div class="campaign-stats">
+        <div class="campaign-stat">
+            <b>@Model.RecipientCount.ToString("N0")</b>
+            <span>Recipients</span>
+        </div>
+        <div class="campaign-stat">
+            <b style="color:#15803D;">@Model.AcceptedCount.ToString("N0")</b>
+            <span>Accepted</span>
+        </div>
+        <div class="campaign-stat">
+            <b style="color:@(Model.RejectedCount > 0 ? "var(--danger)" : "var(--dark)");">
+                @Model.RejectedCount.ToString("N0")
+            </b>
+            <span>Rejected</span>
+        </div>
+        <div class="campaign-stat">
+            <b style="font-size:17px;">@Model.AcceptedAmountKes.ToString("N2")</b>
+            <span>KES disbursed</span>
+        </div>
+    </div>
+</div>
+
+<div class="panel" style="margin-top:20px;">
+    <div class="panel-head">
+        <div>
+            <h3>Recipients</h3>
+            <p>
+                @if (Model.TotalDiscount > 0)
+                {
+                    <text>Total discount applied: KES @Model.TotalDiscount.ToString("N2")</text>
+                }
+                else
+                {
+                    <text>Per-recipient outcome.</text>
+                }
+            </p>
+        </div>
+    </div>
+
+    <div class="data-table-wrap" style="border:none;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Number</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Gateway response</th>
+                    <th>Request ID</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var r in Model.Recipients.OrderBy(x => x.Mobile))
+            {
+                <tr>
+                    <td>
+                        <span style="font-family:var(--font-mono);font-size:13px;">
+                            @BomaFiti.Services.Sms.PhoneNumberNormalizer.ToDisplayFormat(r.Mobile)
+                        </span>
+                    </td>
+                    <td>
+                        <span style="font-family:var(--font-mono);font-weight:600;">
+                            @r.AmountKes.ToString("N2")
+                        </span>
+                    </td>
+                    <td>
+                        @if (r.Accepted)
+                        {
+                            <span class="badge success">Queued</span>
+                        }
+                        else
+                        {
+                            <span class="badge danger">Rejected</span>
+                        }
+                    </td>
+                    <td>
+                        <span style="font-size:12.5px;color:var(--text-light);">
+                            @(r.ResponseMessage ?? "-")
+                        </span>
+                    </td>
+                    <td>
+                        <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-light);">
+                            @(r.RequestId ?? "-")
+                        </span>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+<p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Airtime</a></p>

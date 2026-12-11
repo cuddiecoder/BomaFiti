@@ -1,0 +1,151 @@
+@inject IConfiguration Configuration
+@model BomaFiti.Models.LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Sign In";
+
+    // ---------- Multi-tenancy notes ----------
+    // Written so a tenant's own logo and name can be swapped in without
+    // touching markup â€” pass them via ViewData and they fall back to
+    // Boma Fiti branding is the default; tenant branding can be supplied later.
+    var tenantName = ViewData["TenantName"] as string ?? "Boma Fiti";
+    var tenantLogo = ViewData["TenantLogo"] as string ?? "~/images/boma-fiti/logo.png";
+    var tenantShortName = ViewData["TenantShortName"] as string ?? "Boma Fiti";
+
+    // The public website is a separate application on its own host, so links
+    // to it must be absolute and come from configuration.
+    var siteBaseUrl = (Configuration["SiteBaseUrl"] ?? "http://localhost:5188").TrimEnd('/');
+}
+
+<div class="auth-screen">
+
+    <!-- ==========================================================
+         FORM SIDE â€” left, on white. The form is what someone came
+         here to use, so it gets the reading position rather than
+         the marketing panel.
+    =========================================================== -->
+       <div class="auth-form-side">
+        @* The card is raised off the background rather than flat on it, so
+           the form reads as an object you interact with rather than page
+           furniture. *@
+        <div class="auth-form-card">
+
+            <h2>Welcome back</h2>
+            <p class="auth-form-sub">Sign in to your @tenantShortName Portal.</p>
+
+            <form asp-controller="Account" asp-action="Login" method="post">
+                @Html.AntiForgeryToken()
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="auth-notice auth-notice-error">
+                        @Html.ValidationSummary(true, "", new { @class = "" })
+                    </div>
+                }
+
+                @if (TempData["StatusMessage"] != null)
+                {
+                    <div class="auth-notice auth-notice-info">
+                        @TempData["StatusMessage"]
+                    </div>
+                }
+
+                @* The icon sits in its own tinted block rather than floating
+                   over the input, so the text never has to dodge around it. *@
+                <div class="auth-field">
+                    <span class="auth-field-icon"><i class="bi bi-envelope-fill"></i></span>
+                    <input asp-for="Email" placeholder="Email address" autocomplete="username" />
+                </div>
+
+                <div class="auth-field">
+                    <span class="auth-field-icon"><i class="bi bi-lock-fill"></i></span>
+                    <input asp-for="Password" placeholder="Password" autocomplete="current-password" />
+                </div>
+
+                <div class="auth-row">
+                    <label class="auth-remember">
+                        <input asp-for="RememberMe" /> <span>Remember me</span>
+                    </label>
+                    <a href="/account/forgot-password" class="auth-link">Forgot password?</a>
+                </div>
+
+                <button type="submit" class="auth-submit">
+                    <span>Sign In</span>
+                    <i class="bi bi-arrow-right"></i>
+                </button>
+            </form>
+
+            <p class="auth-help">
+                Trouble signing in? Email us at
+                <a href="mailto:support@trustlinecyber.co.ke" class="auth-link">support@trustlinecyber.co.ke</a>
+            </p>
+
+            <div class="auth-card-foot">
+                Boma Fiti accounts are provided by invitation.
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ==========================================================
+         BRAND PANEL â€” right. Deliberately quiet: a logo, the legal
+         links, and the platform credit. Someone at a login screen
+         is trying to get in, not read a pitch.
+    =========================================================== -->
+    <div class="auth-brand">
+        <div id="auth-particles" class="particles-layer"></div>
+
+        <a href="@siteBaseUrl" class="auth-brand-mark">
+            <img src="@Url.Content(tenantLogo)" alt="@tenantName" />
+            <span>@tenantName</span>
+        </a>
+
+        <div class="auth-brand-links">
+            <a href="@siteBaseUrl">Website</a>
+            <a href="@siteBaseUrl/privacy">Privacy</a>
+            <a href="mailto:support@trustlinecyber.co.ke">Contact</a>
+        </div>
+
+               @* One copyright line only, and the platform badge beside it rather
+           than stacked above â€” two centred lines at the foot of a panel read
+           as an afterthought. *@
+        <div class="auth-brand-foot">
+            <span class="auth-platform-badge">
+                <i class="bi bi-diagram-3-fill"></i> Powered by @tenantShortName
+            </span>
+            <span class="auth-brand-copy">&copy; @DateTime.Now.Year @tenantName Ltd.</span>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+  <script src="https://cdn.jsdelivr.net/npm/tsparticles@2.12.0/tsparticles.bundle.min.js"></script>
+  <script>
+    (function () {
+      var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (window.tsParticles) {
+        tsParticles.load("auth-particles", {
+          fullScreen: { enable: false },
+          background: { color: "transparent" },
+          fpsLimit: 60,
+          detectRetina: true,
+          particles: {
+            number: { value: 28, density: { enable: true, area: 900 } },
+            color: { value: ["#7DD3FC", "#5EEAD4", "#F59E0B"] },
+            opacity: { value: { min: 0.25, max: 0.7 } },
+            size: { value: { min: 1.5, max: 3.5 } },
+            move: { enable: !reduceMotion, speed: 0.4, direction: "none", random: true, outModes: "out" },
+            links: { enable: false }
+          },
+          interactivity: {
+            events: { onHover: { enable: !reduceMotion, mode: "repulse" } },
+            modes: { repulse: { distance: 60, duration: 0.3 } }
+          }
+        });
+      }
+    })();
+  </script>
+}
+

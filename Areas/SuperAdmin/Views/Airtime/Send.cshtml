@@ -1,0 +1,190 @@
+@model BomaFiti.Models.SendAirtimeViewModel
+@{
+    ViewData["Title"] = "Send Airtime (Trustline)";
+}
+
+<div class="panel-head" style="margin-bottom:18px;">
+    <div>
+        <h3>Send Airtime &mdash; Trustline's Own Account</h3>
+        <p>One number and amount per line. This moves real money - check the list before confirming.</p>
+    </div>
+</div>
+
+@if (TempData["FailedDisbursementId"] != null)
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>
+            The last attempt failed but was recorded.
+            <a asp-action="Detail" asp-route-id="@TempData["FailedDisbursementId"]">View it</a>
+            before retrying, in case any of it went through.
+        </span>
+    </div>
+}
+
+<form asp-action="Send" method="post" id="airtimeForm">
+    @Html.AntiForgeryToken()
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="auth-error-banner">
+            @Html.ValidationSummary(false)
+        </div>
+    }
+
+    <div class="bulk-layout">
+
+        <div class="panel">
+            <div class="form-group">
+                <label asp-for="Name"></label>
+                <input asp-for="Name" class="form-control" placeholder="e.g. Partner incentive round" />
+                <small class="field-hint">Optional. Makes this easier to find in the history later.</small>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Recipients"></label>
+                <textarea asp-for="Recipients" class="form-control" rows="12" id="recipientsInput"
+                          placeholder="0712345678, 100&#10;0722000111, 250&#10;0733444555, 50"></textarea>
+                <small class="field-hint">
+                    One per line: <b>number, amount</b>. Between KES 10 and 10,000 each,
+                    up to 1,000 recipients.
+                </small>
+            </div>
+        </div>
+
+        <div class="bulk-right">
+
+            <div class="cost-card" style="background:var(--dark);">
+                <span class="cost-card-label">Total to disburse</span>
+                <div class="cost-card-value" id="totalAmount">
+                    <span style="font-size:15px;margin-right:4px;">KES</span>0
+                </div>
+
+                <div class="cost-breakdown">
+                    <div class="cost-row">
+                        <span>Recipients</span>
+                        <b id="validCount">0</b>
+                    </div>
+                    <div class="cost-row">
+                        <span>Lines with errors</span>
+                        <b id="errorCount">0</b>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel" id="errorPanel" style="padding:18px;display:none;">
+                <h4 style="font-size:13.5px;margin-bottom:8px;color:var(--danger);">
+                    <i class="bi bi-exclamation-triangle-fill"></i> Fix these first
+                </h4>
+                <ul class="info-list" id="errorList"></ul>
+            </div>
+
+            <div class="panel confirm-panel">
+                <h4 style="font-size:14px;margin-bottom:6px;">Confirm the amount</h4>
+                <p style="font-size:12.5px;color:var(--text-light);line-height:1.6;margin-bottom:12px;">
+                    Type the total shown above to confirm. This is deliberate friction -
+                    airtime cannot be recalled once sent.
+                </p>
+
+                <div class="form-group" style="margin-bottom:12px;">
+                    <input asp-for="ConfirmedTotal" class="form-control" type="number" step="0.01"
+                           placeholder="0.00" id="confirmInput" autocomplete="off" />
+                </div>
+
+                <button type="submit" class="btn btn-primary" id="sendButton"
+                        style="width:100%;padding:13px;" disabled>
+                    <i class="bi bi-phone-fill"></i> Disburse Airtime
+                </button>
+            </div>
+
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    const input       = document.getElementById('recipientsInput');
+    const confirmBox  = document.getElementById('confirmInput');
+    const token       = document.querySelector('#airtimeForm input[name="__RequestVerificationToken"]').value;
+
+    const elTotal   = document.getElementById('totalAmount');
+    const elValid   = document.getElementById('validCount');
+    const elErrors  = document.getElementById('errorCount');
+    const errorPanel= document.getElementById('errorPanel');
+    const errorList = document.getElementById('errorList');
+    const sendBtn   = document.getElementById('sendButton');
+
+    let debounceTimer = null;
+    let inFlight = null;
+    let currentTotal = 0;
+
+    function updateButton() {
+        const typed = parseFloat(confirmBox.value);
+        const ok = currentTotal > 0
+            && Math.abs(typed - currentTotal) < 0.005
+            && errorList.children.length === 0;
+
+        sendBtn.disabled = !ok;
+        sendBtn.style.opacity = ok ? '1' : '.55';
+        sendBtn.style.cursor = ok ? 'pointer' : 'not-allowed';
+    }
+
+    async function preview() {
+        const body = new FormData();
+        body.append('recipients', input.value);
+        body.append('__RequestVerificationToken', token);
+
+        if (inFlight) inFlight.abort();
+        const controller = new AbortController();
+        inFlight = controller;
+
+        try {
+            const res = await fetch('@Url.Action("Preview", "Airtime")', {
+                method: 'POST', body: body, signal: controller.signal
+            });
+
+            if (!res.ok) return;
+            const d = await res.json();
+
+            currentTotal = Number(d.total);
+
+            elTotal.innerHTML = '<span style="font-size:15px;margin-right:4px;">KES</span>' +
+                currentTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            elValid.textContent  = Number(d.validCount).toLocaleString();
+            elErrors.textContent = Number(d.errorCount).toLocaleString();
+
+            errorList.innerHTML = '';
+            if ((d.errors || []).length > 0) {
+                d.errors.forEach(e => {
+                    const li = document.createElement('li');
+                    li.textContent = e;
+                    errorList.appendChild(li);
+                });
+                if (d.errorCount > d.errors.length) {
+                    const li = document.createElement('li');
+                    li.textContent = 'and ' + (d.errorCount - d.errors.length) + ' more...';
+                    errorList.appendChild(li);
+                }
+                errorPanel.style.display = 'block';
+            } else {
+                errorPanel.style.display = 'none';
+            }
+
+            updateButton();
+
+        } catch (e) { /* AbortError expected while typing */ }
+    }
+
+    function schedule() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(preview, 300);
+    }
+
+    input.addEventListener('input', schedule);
+    confirmBox.addEventListener('input', updateButton);
+
+    preview();
+})();
+</script>
+}

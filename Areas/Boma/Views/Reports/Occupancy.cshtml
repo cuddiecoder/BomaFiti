@@ -1,0 +1,14 @@
+@model BomaFiti.Areas.Boma.Controllers.OccupancyViewModel
+@{
+    ViewData["Title"] = "Occupancy";
+    var total = Model.Rows.Sum(r => r.Total);
+    var occupied = Model.Rows.Sum(r => r.Occupied);
+    var rate = total == 0 ? 0 : Math.Round(occupied * 100m / total, 1);
+}
+<a asp-action="Index" class="back-link">Back to reports</a>
+<div class="module-hero boma"><div class="module-hero-text"><span class="tag">Boma Fiti portfolio</span><h1>Occupancy</h1><p>Occupied, vacant and maintenance units by property.</p></div><a asp-action="OccupancyCsv" asp-route-propertyId="@Model.PropertyId" class="btn btn-light"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a></div>
+<form method="get" asp-action="Occupancy" class="toolbar-row boma-filter-row"><label>Property <select name="propertyId"><option value="">All properties</option>@foreach (var p in Model.Properties) { <option value="@p.Id" selected="@(Model.PropertyId == p.Id)">@p.Name</option> }</select></label><button class="btn btn-primary btn-sm">Filter</button><a asp-action="Occupancy" class="btn btn-outline btn-sm">Clear</a></form>
+<div class="kpi-mini-row"><div class="kpi-card-mini"><b>@rate%</b><span>Occupied</span></div><div class="kpi-card-mini"><b>@occupied / @total</b><span>Occupied units</span></div></div>
+<div class="data-table-wrap data-table-wrap-accent"><table class="data-table"><thead><tr><th>Property</th><th class="num">Total</th><th class="num">Occupied</th><th class="num">Vacant</th><th class="num">Maintenance</th><th class="num">Occupancy</th></tr></thead><tbody>
+@foreach (var r in Model.Rows) { <tr><td>@r.Property</td><td class="num">@r.Total</td><td class="num">@r.Occupied</td><td class="num">@r.Vacant</td><td class="num">@r.Maintenance</td><td class="num">@r.OccupancyRate%</td></tr> }
+</tbody></table></div>

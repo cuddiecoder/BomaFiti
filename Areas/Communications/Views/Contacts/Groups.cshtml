@@ -1,0 +1,101 @@
+@model List<BomaFiti.Models.ContactGroup>
+@{
+    ViewData["Title"] = "Contact Groups";
+    var counts = ViewBag.MemberCounts as Dictionary<int, int> ?? new();
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="settings-layout">
+
+    <div>
+        <div class="panel-head" style="margin-bottom:20px;">
+            <div>
+                <h3>Contact Groups</h3>
+                <p>Curated lists you can send to. Staff groups are generated automatically and do not appear here.</p>
+            </div>
+        </div>
+
+        <div class="data-table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Group</th>
+                        <th>Contacts</th>
+                        <th style="text-align:right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var g in Model)
+                {
+                    <tr>
+                        <td>
+                            <b>@g.Name</b>
+                            @if (!string.IsNullOrWhiteSpace(g.Description))
+                            {
+                                <br />
+                                <span style="color:var(--text-light);font-size:12px;">@g.Description</span>
+                            }
+                        </td>
+                        <td>@(counts.TryGetValue(g.Id, out var n) ? n.ToString("N0") : "0")</td>
+                        <td>
+                            <div class="table-actions">
+                                <a asp-action="Index" asp-route-groupId="@g.Id" class="btn btn-outline btn-sm">
+                                    <i class="bi bi-eye-fill"></i> View
+                                </a>
+                                <form asp-action="DeleteGroup" asp-route-id="@g.Id" method="post"
+                                      onsubmit="return confirm('Delete the group @g.Name? The contacts themselves will be kept.');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-danger btn-sm">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+
+            @if (!Model.Any())
+            {
+                <div class="empty-state">
+                    <i class="bi bi-collection"></i>
+                    <h3>No groups yet</h3>
+                    <p>Create one to organise contacts into a list you can send to.</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="panel">
+        <h4 style="font-size:14.5px;margin-bottom:14px;">New Group</h4>
+
+        <form asp-action="CreateGroup" method="post">
+            @Html.AntiForgeryToken()
+
+            <div class="form-group">
+                <label>Group name</label>
+                <input name="Name" class="form-control" placeholder="e.g. Ward 3 Customers" />
+            </div>
+
+            <div class="form-group">
+                <label>Description (optional)</label>
+                <textarea name="Description" class="form-control" rows="2"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width:100%;">
+                <i class="bi bi-plus-lg"></i> Create Group
+            </button>
+        </form>
+
+        <p style="margin-top:18px;"><a asp-action="Index">&larr; Back to Address Book</a></p>
+    </div>
+
+</div>

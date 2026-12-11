@@ -1,0 +1,162 @@
+﻿@model List<Trustline.Shop.Models.ContactSubmission>
+@{
+    ViewData["Title"] = "Enquiries";
+    var showHandled = (bool)(ViewBag.ShowHandled ?? false);
+    var search = ViewBag.Search as string;
+    var unhandled = (int)(ViewBag.UnhandledCount ?? 0);
+    var total = (int)(ViewBag.TotalCount ?? 0);
+    var last30 = (int)(ViewBag.Last30Days ?? 0);
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px;">
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-envelope-exclamation-fill"></i></div>
+        </div>
+        <div class="kpi-value" style="color:@(unhandled > 0 ? "var(--accent-dark)" : "var(--dark)");">
+            @unhandled.ToString("N0")
+        </div>
+        <div class="kpi-label">Awaiting a reply</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-calendar3"></i></div>
+        </div>
+        <div class="kpi-value">@last30.ToString("N0")</div>
+        <div class="kpi-label">Received in 30 days</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-inbox-fill"></i></div>
+        </div>
+        <div class="kpi-value">@total.ToString("N0")</div>
+        <div class="kpi-label">Total received</div>
+    </div>
+</div>
+
+<div class="panel-head" style="margin-bottom:18px;">
+    <div>
+        <h3>Contact Enquiries</h3>
+        <p>Messages sent through the contact form on the public site.</p>
+    </div>
+</div>
+
+<form asp-action="Index" method="get" class="contact-filters">
+    <div class="toolbar-search">
+        <i class="bi bi-search"></i>
+        <input type="text" name="search" value="@search" placeholder="Search name, email or message" />
+    </div>
+
+    <select name="handled" class="form-control">
+        @if (!showHandled)
+        {
+            <option value="false" selected>Awaiting a reply</option>
+            <option value="true">All enquiries</option>
+        }
+        else
+        {
+            <option value="false">Awaiting a reply</option>
+            <option value="true" selected>All enquiries</option>
+        }
+    </select>
+
+    <button type="submit" class="btn btn-outline">Filter</button>
+</form>
+
+@if (!Model.Any())
+{
+    <div class="panel">
+        <div class="empty-state" style="border:none;padding:40px 20px;">
+            <i class="bi bi-inbox"></i>
+            <h3>@(showHandled ? "No enquiries yet" : "Nothing awaiting a reply")</h3>
+            <p>
+                @if (showHandled)
+                {
+                    <text>Messages from the contact form will appear here.</text>
+                }
+                else
+                {
+                    <text>Everything received has been dealt with.</text>
+                }
+            </p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="enquiry-list">
+        @foreach (var e in Model)
+        {
+            <div class="enquiry-card @(e.IsHandled ? "handled" : "")">
+                <div class="enquiry-head">
+                    <div>
+                        <b>@e.Name</b>
+                        @if (!string.IsNullOrWhiteSpace(e.Organisation))
+                        {
+                            <span class="enquiry-org">@e.Organisation</span>
+                        }
+                    </div>
+                    <span class="enquiry-date">@e.CreatedAtUtc.ToString("dd MMM yyyy, HH:mm")</span>
+                </div>
+
+                <div class="enquiry-contact">
+                    <a href="mailto:@e.Email">
+                        <i class="bi bi-envelope-fill"></i> @e.Email
+                    </a>
+                    @if (!string.IsNullOrWhiteSpace(e.Phone))
+                    {
+                        <a href="tel:@e.Phone">
+                            <i class="bi bi-telephone-fill"></i> @e.Phone
+                        </a>
+                    }
+                </div>
+
+                <div class="enquiry-message">@e.Message</div>
+
+                <div class="enquiry-actions">
+                    @if (e.IsHandled)
+                    {
+                        <span class="badge success">Handled</span>
+                        <form asp-action="MarkHandled" asp-route-id="@e.Id" asp-route-handled="false" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline btn-sm">
+                                <i class="bi bi-arrow-counterclockwise"></i> Reopen
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form asp-action="MarkHandled" asp-route-id="@e.Id" asp-route-handled="true" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline btn-sm">
+                                <i class="bi bi-check-lg"></i> Mark handled
+                            </button>
+                        </form>
+                    }
+
+                    <a href="mailto:@e.Email?subject=Re: your enquiry to Trustline"
+                       class="btn btn-primary btn-sm">
+                        <i class="bi bi-reply-fill"></i> Reply
+                    </a>
+
+                    <form asp-action="Delete" asp-route-id="@e.Id" method="post"
+                          onsubmit="return confirm('Delete the enquiry from @e.Name permanently?');"
+                          style="margin-left:auto;">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-danger btn-sm">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+}

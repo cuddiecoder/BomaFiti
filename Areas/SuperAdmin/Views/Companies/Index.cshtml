@@ -1,0 +1,131 @@
+@using BomaFiti.Authorization
+@inject IPermissionService Permissions
+@model List<BomaFiti.Models.Company>
+@{
+    ViewData["Title"] = "Companies";
+    var userCounts = ViewBag.UserCounts as Dictionary<int, int> ?? new Dictionary<int, int>();
+
+    var isSuperAdmin = User.IsInRole(BomaFiti.Models.AppRoles.SuperAdmin);
+
+    // Write is needed to onboard a company or change its modules. Deactivate
+    // and Reactivate are SuperAdmin only, whatever a platform admin is granted.
+    var canWrite = isSuperAdmin
+        || await Permissions.HasAccessAsync(User, PermissionCatalogue.ConsoleKey, "companies", AccessLevels.Write);
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(10,77,140,.06);border-color:rgba(10,77,140,.2);color:var(--primary-dark);">
+        <i class="bi bi-info-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>Companies @if (!canWrite) { <span class="badge neutral" style="margin-left:8px;">View only</span> }</h3>
+        <p>Every tenant on the platform, and what they have access to.</p>
+    </div>
+    @if (canWrite)
+    {
+        <a asp-action="Create" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> Onboard a New Company
+        </a>
+    }
+</div>
+
+<div class="data-table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Company</th>
+                <th>Modules</th>
+                <th>Status</th>
+                <th>Users</th>
+                <th style="text-align:right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var c in Model)
+        {
+            var userCount = userCounts.TryGetValue(c.Id, out var count) ? count : 0;
+
+            <tr>
+                <td>
+                    <b>@c.Name</b><br />
+                    <span style="color:var(--text-light);font-size:12px;">@c.Slug</span>
+                </td>
+                <td>
+                    @foreach (var cm in c.CompanyModules)
+                    {
+                        <span class="badge info" style="margin:2px;">@cm.Module.Name</span>
+                    }
+                </td>
+                <td>
+                    @if (c.IsActive)
+                    {
+                        <span class="badge success">Active</span>
+                    }
+                    else
+                    {
+                        <span class="badge danger">Deactivated</span>
+                    }
+                </td>
+                <td>@userCount</td>
+                <td>
+                    <div class="table-actions">
+                        <form asp-controller="SupportAccess" asp-action="AccessCompany" asp-area="" asp-route-companyId="@c.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline btn-sm">
+                                <i class="bi bi-box-arrow-in-right"></i> Access Company
+                            </button>
+                        </form>
+
+                        @if (canWrite)
+                        {
+                            <a asp-action="EditModules" asp-route-id="@c.Id" class="btn btn-outline btn-sm">
+                                <i class="bi bi-grid-3x3-gap-fill"></i> Edit Modules
+                            </a>
+                        }
+
+                        @if (isSuperAdmin)
+                        {
+                            if (c.IsActive)
+                            {
+                                <form asp-action="Deactivate" asp-route-id="@c.Id" method="post"
+                                      onsubmit="return confirm('Deactivate @c.Name? Their users will not be able to sign in until reactivated.');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline btn-sm" style="color:var(--accent-dark);">
+                                        <i class="bi bi-pause-circle"></i> Deactivate
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="Reactivate" asp-route-id="@c.Id" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline btn-sm" style="color:#15803D;">
+                                        <i class="bi bi-play-circle"></i> Reactivate
+                                    </button>
+                                </form>
+                            }
+                        }
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-building"></i>
+            <h3>No companies yet</h3>
+            <p>Onboard your first client company to get started.</p>
+        </div>
+    }
+</div>
+<a href="/SuperAdmin/Overview" class="back-link">
+    <i class="bi bi-arrow-left"></i> Back to Overview
+</a>

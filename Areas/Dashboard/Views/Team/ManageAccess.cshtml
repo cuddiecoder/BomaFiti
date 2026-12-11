@@ -1,0 +1,26 @@
+@model BomaFiti.Models.ManageAccessViewModel
+@{
+    ViewData["Title"] = "Manage Access";
+    var matrix = (BomaFiti.Models.PermissionMatrixViewModel)ViewBag.Matrix;
+}
+
+<div class="panel" style="max-width:720px;">
+    <h3 style="margin-bottom:6px;">Access - @Model.UserFullName</h3>
+    <p style="margin-bottom:18px;">
+        Choose what this person can see (Read) and change (Write) in each part of your modules.
+        Write includes Read.
+    </p>
+
+    <form asp-action="ManageAccess" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="UserId" />
+
+        @await Html.PartialAsync("_PermissionMatrix", matrix)
+
+        <button type="submit" class="btn btn-primary" style="margin-top:18px;">
+            <i class="bi bi-check-lg"></i> Save Access
+        </button>
+    </form>
+
+    <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Team</a></p>
+</div>

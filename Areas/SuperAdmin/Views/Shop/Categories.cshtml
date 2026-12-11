@@ -1,0 +1,121 @@
+@model List<BomaFiti.Models.Shop.CategoryViewModel>
+@{
+    ViewData["Title"] = "Shop Categories";
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="settings-layout">
+
+    <div>
+        <div class="panel-head" style="margin-bottom:20px;">
+            <div>
+                <h3>Categories</h3>
+                <p>How products are grouped on the storefront.</p>
+            </div>
+            <a asp-action="Index" class="btn btn-outline btn-sm">
+                <i class="bi bi-box-seam-fill"></i> Products
+            </a>
+        </div>
+
+        <div class="data-table-wrap data-table-wrap-accent">
+            <table class="data-table categories-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th style="text-align:right;">Products</th>
+                        <th style="text-align:right;">Order</th>
+                        <th style="text-align:right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var c in Model)
+                {
+                    <tr>
+                        <td>
+                            <b>@c.Name</b><br />
+                            <span class="cell-sub">/@c.Slug</span>
+                            @if (!string.IsNullOrWhiteSpace(c.Description))
+                            {
+                                <br />
+                                <span class="cell-sub">@c.Description</span>
+                            }
+                        </td>
+                        <td style="text-align:right;">
+                            <span class="cell-mono cell-accent">@c.ProductCount.ToString("N0")</span>
+                        </td>
+                        <td style="text-align:right;">
+                            <span class="cell-mono cell-accent">@c.SortOrder</span>
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <a asp-action="Index" asp-route-categoryId="@c.Id" class="btn btn-outline btn-sm">
+                                    <i class="bi bi-eye-fill"></i> View
+                                </a>
+                                <form asp-action="DeleteCategory" asp-route-id="@c.Id" method="post"
+                                      onsubmit="return confirm('Delete @c.Name? Its @c.ProductCount product(s) will become uncategorised, not deleted.');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="table-action-btn danger" title="Delete category">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+
+            @if (!Model.Any())
+            {
+                <div class="empty-state">
+                    <i class="bi bi-tags"></i>
+                    <h3>No categories yet</h3>
+                    <p>Products work without one, but categories make a larger catalogue navigable.</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="panel panel-accent">
+        <h4 class="panel-mini-title">
+            <span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-plus-lg"></i></span>
+            New Category
+        </h4>
+
+        <form asp-action="CreateCategory" method="post" autocomplete="off">
+            @Html.AntiForgeryToken()
+
+            <div class="form-group">
+                <label>Name</label>
+                <input name="Name" class="form-control" autocomplete="off" placeholder="e.g. Network Hardware" />
+            </div>
+
+            <div class="form-group">
+                <label>Description (optional)</label>
+                <textarea name="Description" class="form-control" rows="2"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Sort order</label>
+                <input name="SortOrder" class="form-control" type="number" value="0" />
+                <small class="field-hint">Lower numbers appear first.</small>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">
+                <i class="bi bi-plus-lg"></i> Create Category
+            </button>
+        </form>
+
+        <p class="panel-mini-body" style="margin-top:18px;">
+            The URL slug is generated from the name automatically.
+        </p>
+    </div>
+
+</div>

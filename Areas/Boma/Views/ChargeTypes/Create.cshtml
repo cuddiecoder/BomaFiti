@@ -1,0 +1,42 @@
+@model Trustline.Boma.Models.ChargeType
+@{
+    ViewData["Title"] = "New Charge Type";
+}
+
+<a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to charge types</a>
+
+<div class="panel panel-accent panel-md">
+    <div class="panel-head">
+        <div>
+            <h3><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-plus-lg"></i></span> New charge type</h3>
+            <p>Define something your company bills for. You'll set the amount and where it applies when you assign it.</p>
+        </div>
+    </div>
+
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+
+        <div class="form-section-label">Charge details</div>
+
+        <div class="form-group">
+            <label asp-for="Name" class="form-required">Name</label>
+            <input asp-for="Name" class="form-control" autocomplete="off" placeholder="e.g. Garbage Collection, Parking, Security" />
+            <span asp-validation-for="Name" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="IsMandatory" class="form-required">Charge category</label>
+            <select asp-for="IsMandatory" class="form-control">
+                <option value="true">Mandatory</option>
+                <option value="false">Optional</option>
+            </select>
+            <span class="field-hint">Mandatory charges can be assigned companywide, to a property, unit, or tenant for recurring billing. Optional charges are selected on a specific invoice when needed.</span>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save charge type</button>
+            <a asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>

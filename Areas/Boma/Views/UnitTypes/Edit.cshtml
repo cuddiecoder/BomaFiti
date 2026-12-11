@@ -1,0 +1,43 @@
+@model Trustline.Boma.Models.UnitType
+@{
+    ViewData["Title"] = "Edit Unit Type";
+}
+
+<a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to unit types</a>
+
+<div class="panel panel-accent panel-md">
+    <div class="panel-head">
+        <div>
+            <h3><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-pencil-square"></i></span> Edit unit type</h3>
+            <p>Update <b>@Model.Name</b>. Changes to the default rent apply to every unit of this type that has no rent override.</p>
+        </div>
+    </div>
+
+    <form asp-action="Edit" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+        <input type="hidden" asp-for="Id" />
+
+        <div class="form-section-label">Type details</div>
+
+        <div class="form-group">
+            <label asp-for="Name" class="form-required">Name</label>
+            <input asp-for="Name" class="form-control" autocomplete="off" placeholder="e.g. Bedsitter, 1 Bedroom" />
+            <span asp-validation-for="Name" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-section-label">Rent</div>
+
+        <div class="form-group">
+            <label asp-for="DefaultRent" class="form-required">Default monthly rent (KSh)</label>
+            <input asp-for="DefaultRent" class="form-control" type="number" step="0.01" min="0" placeholder="e.g. 15000" />
+            <span class="field-hint">Charged for any unit of this type that doesn't have its own rent override.</span>
+            <span asp-validation-for="DefaultRent" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save changes</button>
+            <a asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>

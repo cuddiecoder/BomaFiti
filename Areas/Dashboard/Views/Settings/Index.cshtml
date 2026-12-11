@@ -1,0 +1,48 @@
+@model BomaFiti.Models.EditCompanyViewModel
+@{
+    ViewData["Title"] = "Company Settings";
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(10,77,140,.06);border-color:rgba(10,77,140,.2);color:var(--primary-dark);">
+        <i class="bi bi-info-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="panel" style="max-width:520px;">
+    <h3 style="margin-bottom:6px;">Company Settings</h3>
+    <p style="margin-bottom:18px;">Update your company's name and logo. Slug (@Model.Slug) is fixed and used internally.</p>
+
+    <form asp-action="Index" method="post">
+        @Html.AntiForgeryToken()
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="auth-error-banner">
+                @Html.ValidationSummary(false)
+            </div>
+        }
+
+        <div class="form-group">
+            <label asp-for="Name"></label>
+            <input asp-for="Name" class="form-control" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="LogoUrl"></label>
+            <input asp-for="LogoUrl" class="form-control" placeholder="https://..." />
+            <small style="color:var(--text-light);">Direct hosting/upload isn't wired up yet - paste a link to an image for now.</small>
+        </div>
+
+        <div class="form-group">
+            <label>Theme colours</label>
+            <p style="color:var(--text-light);font-size:12.5px;margin:0;">Not available yet - the platform doesn't have per-company theming built. Every tenant currently shares Boma Fiti's own colour scheme.</p>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">
+            <i class="bi bi-check-lg"></i> Save Changes
+        </button>
+    </form>
+</div>

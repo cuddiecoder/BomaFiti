@@ -1,0 +1,78 @@
+@{
+    var properties = (List<Trustline.Boma.Models.Property>)ViewBag.Properties;
+    var chargeTypes = (List<Trustline.Boma.Models.ChargeType>)ViewBag.ChargeTypes;
+    ViewData["Title"] = "Add Charge to a Property";
+}
+
+<a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to mid-month charges</a>
+
+<div class="panel panel-accent panel-md">
+    <div class="panel-head">
+        <div>
+            <h3><span class="panel-mini-icon panel-mini-icon-warning"><i class="bi bi-building-add"></i></span> Add a charge to a whole property</h3>
+            <p>Adds the same one-off charge to every <b>active</b> lease in the property you pick, for example a building-wide repair levy. Each tenant gets it on their next invoice.</p>
+        </div>
+    </div>
+
+    @if (TempData["StatusMessage"] != null)
+    {
+        <div class="auth-error-banner auth-error-banner-success">
+            <i class="bi bi-check-circle-fill"></i>
+            <div>@TempData["StatusMessage"]</div>
+        </div>
+    }
+
+    <form asp-action="BulkAdd" method="post">
+        @Html.AntiForgeryToken()
+
+        <div class="form-section-label">Where it applies</div>
+
+        <div class="form-group">
+            <label for="propertyId" class="form-required">Property</label>
+            <select id="propertyId" name="propertyId" class="form-control" required>
+                <option value="">-- Select property --</option>
+                @foreach (var p in properties)
+                {
+                    <option value="@p.Id">@p.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="form-section-label">Charge details</div>
+
+        <div class="form-group">
+            <label for="description" class="form-required">Description</label>
+            <input id="description" name="description" class="form-control" autocomplete="off" placeholder="e.g. Gate repair levy" required />
+        </div>
+
+        <div class="form-group">
+            <label for="chargeTypeId">Charge type (optional)</label>
+            <select id="chargeTypeId" name="chargeTypeId" class="form-control">
+                <option value="">-- None --</option>
+                @foreach (var t in chargeTypes)
+                {
+                    <option value="@t.Id">@t.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="form-section-label">Amount &amp; date</div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="amount" class="form-required">Amount per lease (KSh)</label>
+                <input id="amount" name="amount" class="form-control" type="number" step="0.01" placeholder="e.g. 500" required />
+            </div>
+            <div class="form-group">
+                <label for="chargeDate" class="form-required">Date</label>
+                <input id="chargeDate" name="chargeDate" class="form-control" type="date" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" required />
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"
+                    onclick="return confirm('Add this charge to every active lease in the selected property?')"><i class="bi bi-check-lg"></i> Add to all active leases</button>
+            <a asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>

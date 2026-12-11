@@ -1,0 +1,391 @@
+@using BomaModels = Trustline.Boma.Models
+@model BomaFiti.Areas.Boma.Controllers.InvoiceDetailViewModel
+@{
+    var inv = Model.Invoice;
+    var isVoid = inv.Status == BomaModels.InvoiceStatus.Void;
+    var today = DateTime.UtcNow.Date;
+    var overdue = !isVoid && inv.BalanceDue > 0 && inv.DueDate.Date < today;
+    var daysLate = overdue ? (today - inv.DueDate.Date).Days : 0;
+    var netBroughtForward = Model.BalanceForward.Net;
+    var totalCurrentlyDue = Model.TotalCurrentlyDue;
+
+    var statusClass = isVoid ? "neutral"
+        : inv.Status == BomaModels.InvoiceStatus.Paid ? "success"
+        : inv.Status == BomaModels.InvoiceStatus.PartiallyPaid ? "warning" : "info";
+    var statusLabel = isVoid ? "Void"
+        : inv.Status == BomaModels.InvoiceStatus.Paid ? "Paid"
+        : inv.Status == BomaModels.InvoiceStatus.PartiallyPaid ? "Partly paid" : "Unpaid";
+
+    var mismatch = !isVoid && Math.Abs(Model.PostedPaid - inv.AmountPaid) > 0.005m;
+
+    ViewData["Title"] = "Invoice " + inv.InvoiceNumber;
+}
+
+<a asp-controller="Invoices" asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to invoices</a>
+<div class="invoice-page-actions print-hidden" style="display:flex;gap:8px;margin-bottom:12px"><button type="button" class="btn btn-outline" onclick="window.print()">Print invoice</button><a asp-action="DownloadPdf" asp-route-id="@inv.Id" class="btn btn-outline">Download PDF</a><form asp-action="Resend" asp-route-id="@inv.Id" method="post"><button class="btn btn-outline">Resend SMS / email</button></form>@if (!isVoid) { <a asp-controller="LeaseCharges" asp-action="Create" asp-route-leaseId="@inv.LeaseId" asp-route-invoiceId="@inv.Id" class="btn btn-primary">Add optional charge</a> }</div>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-x-octagon-fill"></i>
+        <div>@TempData["ErrorMessage"]</div>
+    </div>
+}
+
+@if (isVoid)
+{
+    <div class="notice-warning notice-warning-block">
+        <i class="bi bi-slash-circle-fill"></i>
+        <div>
+            <b>This invoice was voided</b>
+            @(inv.VoidedAtUtc != null ? "on " + inv.VoidedAtUtc.Value.ToString("dd MMM yyyy") : "").
+            Reason: @inv.VoidReason
+        </div>
+    </div>
+}
+
+@if (mismatch)
+{
+    <div class="notice-warning notice-warning-block">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <div>
+            The paid amount on this invoice (KSh @inv.AmountPaid.ToString("N2")) does not match the payments applied to it
+            (KSh @Model.PostedPaid.ToString("N2")). Do not record or reverse anything for this lease until this is checked.
+        </div>
+    </div>
+}
+
+<div class="invoice-print-area">
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti billing</span>
+        <h1>Invoice @inv.InvoiceNumber</h1>
+        <p>
+            @BomaFiti.Services.Boma.BomaInvoicePresentation.TenantDisplayName(inv.Lease.Tenant.Name), @inv.Lease.Unit.Property.Name, Hse No. @inv.Lease.Unit.UnitNumber
+            &middot; @inv.PeriodStart.ToString("MMMM yyyy")
+        </p>
+    </div>
+    @if (!isVoid && inv.BalanceDue > 0)
+    {
+        <a asp-controller="Payments" asp-action="Create" asp-route-leaseId="@inv.LeaseId" class="btn btn-light">
+            <i class="bi bi-credit-card"></i> Record a payment
+        </a>
+    }
+</div>
+
+<div class="panel panel-sm">
+    <h4>Payment and contact details</h4>
+    <p>Deposit paid: <b>KSh @((inv.Lease.Deposit?.AmountPaid ?? inv.Lease.DepositAmount).ToString("N2"))</b></p>
+    <p style="white-space:pre-line">@Model.PaymentInstructions</p>
+    <p>Help line: <b>@Model.HelpPhone</b></p>
+    <p>Payments received on this invoice: <b>KSh @Model.PostedPaid.ToString("N2")</b></p>
+    <p>Arrears brought forward: <b>KSh @Model.BalanceForward.Arrears.ToString("N2")</b></p>
+    <p>Credit from previous payments: <b>KSh @Model.BalanceForward.Credit.ToString("N2")</b></p>
+    <p>@(netBroughtForward < 0 ? "Net brought-forward credit" : "Net balance brought forward"): <b>@(netBroughtForward < 0 ? "Credit " : "")KSh @Math.Abs(netBroughtForward).ToString("N2")</b></p>
+    <p>@(totalCurrentlyDue < 0 ? "Credit after this invoice" : "Total currently due"): <b>KSh @Math.Abs(totalCurrentlyDue).ToString("N2")</b></p>
+    @if (inv.WaterEstimated) { <p class="notice-warning">Water charge is estimated from recent average use and will be corrected when the reading is entered.</p> }
+    else { <p>Water: previous @inv.WaterPreviousReading.ToString("N2"), current @inv.WaterCurrentReading.ToString("N2"), @inv.WaterUnits.ToString("N2") units × KSh @inv.WaterRate.ToString("N2") = KSh @inv.WaterAmount.ToString("N2").</p> }
+</div>
+
+<div class="kpi-mini-row">
+    <div class="kpi-card-mini">
+        <i class="bi bi-receipt"></i>
+        <div><b>KSh @inv.TotalAmount.ToString("N2")</b><span>Invoice total</span></div>
+    </div>
+    <div class="kpi-card-mini">
+        <i class="bi bi-cash-stack"></i>
+        <div><b>KSh @inv.AmountPaid.ToString("N2")</b><span>Paid</span></div>
+    </div>
+    <div class="kpi-card-mini">
+        <i class="bi bi-hourglass-split"></i>
+        <div>
+            <b>KSh @(isVoid ? "0.00" : inv.BalanceDue.ToString("N2"))</b>
+            <span>
+                Balance due
+                @if (overdue) { <text>&middot; overdue @daysLate day@(daysLate == 1 ? "" : "s")</text> }
+            </span>
+        </div>
+    </div>
+</div>
+
+<div class="panel panel-accent">
+    <div class="panel-head">
+        <div>
+            <h3>
+                <span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-file-earmark-text"></i></span>
+                Details
+                <span class="badge @statusClass">@statusLabel</span>
+                @if (overdue) { <span class="badge danger">Overdue</span> }
+            </h3>
+        </div>
+    </div>
+
+    <div class="form-row">
+        <div>
+            <div class="cell-sub">Tenant</div>
+            <span class="cell-strong">@BomaFiti.Services.Boma.BomaInvoicePresentation.TenantDisplayName(inv.Lease.Tenant.Name)</span>
+            <span class="cell-sub">@inv.Lease.Tenant.Phone @inv.Lease.Tenant.Email</span>
+        </div>
+        <div>
+            <div class="cell-sub">Property and unit</div>
+            <span class="cell-strong">@inv.Lease.Unit.Property.Name</span>
+            <span class="cell-sub">Hse No. @inv.Lease.Unit.UnitNumber</span>
+        </div>
+    </div>
+
+    <div class="form-row" style="margin-top:16px">
+        <div>
+            <div class="cell-sub">Billing period</div>
+            <span class="cell-mono">@inv.PeriodStart.ToString("dd MMM yyyy") to @inv.PeriodEnd.ToString("dd MMM yyyy")</span>
+        </div>
+        <div>
+            <div class="cell-sub">Issued</div>
+            <span class="cell-mono">@inv.IssuedDate.ToString("dd MMM yyyy")</span>
+            <div class="cell-sub" style="margin-top:8px">Due</div>
+            <span class="cell-mono">@inv.DueDate.ToString("dd MMM yyyy")</span>
+        </div>
+    </div>
+</div>
+
+<div class="data-table-wrap data-table-wrap-accent">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Description</th>
+                <th class="num">Quantity</th>
+                <th class="num">Unit price</th>
+                <th class="num">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            @{ var waterRowShown = false; }
+            @foreach (var line in inv.Lines.OrderBy(l => l.SortOrder))
+            {
+                if (line.LineType == BomaModels.InvoiceLineType.Water)
+                {
+                    if (!waterRowShown)
+                    {
+                        waterRowShown = true;
+                        var waterDescription = inv.WaterEstimated
+                            ? $"Estimated water for {inv.PeriodStart.AddMonths(-1):MMMM yyyy}"
+                            : $"Water for {inv.PeriodStart.AddMonths(-1):MMMM yyyy}: {inv.WaterPreviousReading:N2} to {inv.WaterCurrentReading:N2}";
+                        <tr>
+                            <td>@waterDescription</td>
+                            <td class="num"><span class="cell-mono">@inv.WaterUnits.ToString("0.##")</span></td>
+                            <td class="num"><span class="cell-mono">@inv.WaterRate.ToString("N2")</span></td>
+                            <td class="num"><span class="cell-mono cell-strong">KSh @inv.WaterAmount.ToString("N2")</span></td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    var isCredit = line.Amount < 0;
+                    <tr>
+                        <td>@line.Description</td>
+                        <td class="num"><span class="cell-mono">@line.Quantity.ToString("0.##")</span></td>
+                        <td class="num"><span class="cell-mono">@line.UnitPrice.ToString("N2")</span></td>
+                        <td class="num">
+                            <span class="cell-mono cell-strong @(isCredit ? "text-success" : "")">
+                                @(isCredit ? "-" : "")KSh @Math.Abs(line.Amount).ToString("N2")
+                            </span>
+                        </td>
+                    </tr>
+                }
+            }
+            @if (!waterRowShown && inv.WaterAmount != 0)
+            {
+                <tr>
+                    <td>@(inv.WaterEstimated ? $"Estimated water for {inv.PeriodStart.AddMonths(-1):MMMM yyyy}" : $"Water for {inv.PeriodStart.AddMonths(-1):MMMM yyyy}: {inv.WaterPreviousReading:N2} to {inv.WaterCurrentReading:N2}")</td>
+                    <td class="num"><span class="cell-mono">@inv.WaterUnits.ToString("0.##")</span></td>
+                    <td class="num"><span class="cell-mono">@inv.WaterRate.ToString("N2")</span></td>
+                    <td class="num"><span class="cell-mono cell-strong">KSh @inv.WaterAmount.ToString("N2")</span></td>
+                </tr>
+            }
+            <tr>
+                <td colspan="3" class="num"><span class="cell-strong">Total</span></td>
+                <td class="num"><span class="cell-mono cell-strong">KSh @inv.TotalAmount.ToString("N2")</span></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+@if (!isVoid && Model.OptionalChargeTypes.Any())
+{
+    <div class="panel panel-accent print-hidden">
+        <div class="panel-head">
+            <div>
+                <h3><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-check2-square"></i></span> Add optional charges</h3>
+                <p>Tick each charge to add it to this invoice. Enter the amount for each selected item.</p>
+            </div>
+        </div>
+        <form asp-controller="InvoiceDetail" asp-action="AddOptionalCharges" asp-route-id="@inv.Id" method="post">
+            @Html.AntiForgeryToken()
+            <div class="data-table-wrap">
+                <table class="data-table">
+                    <thead><tr><th>Select</th><th>Charge</th><th class="num">Amount (KSh)</th></tr></thead>
+                    <tbody>
+                    @for (var i = 0; i < Model.OptionalChargeTypes.Count; i++)
+                    {
+                        var charge = Model.OptionalChargeTypes[i];
+                        <tr>
+                            <td>
+                                <input type="hidden" name="selections[@i].ChargeTypeId" value="@charge.Id" />
+                                <input type="checkbox" name="selections[@i].Selected" value="true" aria-label="Select @charge.Name" />
+                                <input type="hidden" name="selections[@i].Selected" value="false" />
+                            </td>
+                            <td>@charge.Name</td>
+                            <td class="num"><input class="form-control" type="number" name="selections[@i].Amount" min="0.01" step="0.01" placeholder="0.00" /></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add selected to this invoice</button>
+            </div>
+        </form>
+    </div>
+}
+
+</div>
+
+<div class="panel panel-accent" style="margin-top:24px">
+    <div class="panel-head">
+        <div>
+            <h3>
+                <span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-credit-card"></i></span>
+                Payments applied
+            </h3>
+            <p>Reversed payments stay in the history but no longer count as paid.</p>
+        </div>
+    </div>
+
+    @if (!Model.Allocations.Any())
+    {
+        <p class="panel-mini-body">No payments have been applied to this invoice.</p>
+    }
+    else
+    {
+        <div class="data-table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Receipt</th>
+                        <th>Date</th>
+                        <th>Method</th>
+                        <th class="num">Applied</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Allocations)
+                    {
+                        var reversed = a.Payment.Status == BomaModels.PaymentStatus.Reversed;
+                        <tr style="@(reversed ? "opacity:.6" : "")">
+                            <td><span class="cell-mono cell-strong">@a.Payment.ReceiptNumber</span></td>
+                            <td><span class="cell-mono">@a.Payment.ReceivedDate.ToString("dd MMM yyyy")</span></td>
+                            <td><span class="badge info">@a.Payment.Method</span></td>
+                            <td class="num"><span class="cell-mono cell-strong">KSh @a.Amount.ToString("N2")</span></td>
+                            <td>
+                                @if (reversed)
+                                {
+                                    <span class="badge neutral">Reversed</span>
+                                    <span class="cell-sub">@a.Payment.ReversalReason</span>
+                                }
+                                else
+                                {
+                                    <span class="badge success">Posted</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (!isVoid)
+{
+    <div class="panel panel-sm danger-panel" style="max-width:640px">
+        <h4 class="panel-mini-title">
+            <span class="panel-mini-icon panel-mini-icon-warning"><i class="bi bi-exclamation-triangle"></i></span>
+            Void this invoice
+        </h4>
+
+        @if (Model.PostedPaid > 0)
+        {
+            <p class="panel-mini-body">
+                Payments are applied to this invoice, so it cannot be voided yet. Reverse them first, then come back.
+            </p>
+            <a asp-controller="Payments" asp-action="Index" asp-route-q="@inv.Lease.Tenant.Name" class="btn btn-outline btn-sm">
+                <i class="bi bi-credit-card"></i> Go to this tenant's payments
+            </a>
+        }
+        else
+        {
+            <p class="panel-mini-body" style="margin-bottom:12px">
+                Voiding cancels the invoice and frees its water readings and extra charges to be billed again.
+                It cannot be undone, and the tenant is not notified.
+            </p>
+            <form asp-controller="InvoiceDetail" asp-action="Void" asp-route-id="@inv.Id" method="post">
+                <div class="form-group">
+                    <label for="reason" class="form-required">Reason</label>
+                    <input id="reason" name="reason" class="form-control" required minlength="5" maxlength="300"
+                           autocomplete="off" placeholder="e.g. Wrong meter reading entered" />
+                </div>
+                <button type="submit" class="btn btn-outline-danger"
+                        onclick="return confirm('Void this invoice? This cannot be undone.')">
+                    <i class="bi bi-slash-circle"></i> Void invoice
+                </button>
+            </form>
+        }
+    </div>
+}
+
+<style>
+    @@media print {
+        @@page { size: A4; margin: 12mm; }
+        body > header, body > footer { display: none !important; }
+        .print-hidden { display: none !important; }
+        body > .container { width: 100% !important; max-width: none !important; padding: 0 !important; }
+        main[role="main"] { padding: 0 !important; }
+        main[role="main"] > * { display: none !important; }
+        .invoice-print-area {
+            display: block !important;
+            width: 100% !important;
+            max-width: none !important;
+            color: #111 !important;
+            background: #fff !important;
+            font-size: 10pt !important;
+        }
+        .invoice-print-area .kpi-mini-row,
+        .invoice-print-area a.btn { display: none !important; }
+        .invoice-print-area .module-hero,
+        .invoice-print-area .panel,
+        .invoice-print-area .data-table-wrap {
+            margin: 0 0 10px !important;
+            padding: 10px !important;
+            box-shadow: none !important;
+            break-inside: avoid;
+        }
+        .invoice-print-area .module-hero { min-height: 0 !important; }
+        .invoice-print-area h1 { font-size: 18pt !important; }
+        .invoice-print-area h4 { margin: 0 0 6px !important; }
+        .invoice-print-area p { margin: 3px 0 !important; }
+        .invoice-print-area table { width: 100% !important; border-collapse: collapse !important; }
+        .invoice-print-area th, .invoice-print-area td {
+            padding: 5px !important;
+            border: 1px solid #aaa !important;
+            color: #111 !important;
+        }
+        .invoice-print-area .num { text-align: right !important; }
+    }
+</style>

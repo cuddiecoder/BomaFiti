@@ -1,0 +1,136 @@
+@model List<BomaFiti.Models.Contact>
+@{
+    ViewData["Title"] = "Address Book";
+    var groups = ViewBag.Groups as List<BomaFiti.Models.ContactGroup> ?? new();
+    var search = ViewBag.Search as string;
+    var selectedGroupId = ViewBag.SelectedGroupId as int?;
+    var total = (int)(ViewBag.TotalContacts ?? 0);
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>Address Book</h3>
+        <p>@total.ToString("N0") contact(s). Numbers are stored in one standard format, so duplicates cannot slip in.</p>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <a asp-action="Groups" class="btn btn-outline">
+            <i class="bi bi-collection-fill"></i> Groups
+        </a>
+        <a asp-action="Import" class="btn btn-outline">
+            <i class="bi bi-upload"></i> Import CSV
+        </a>
+        <a asp-action="Create" class="btn btn-primary">
+            <i class="bi bi-person-plus-fill"></i> Add Contact
+        </a>
+    </div>
+</div>
+
+<form asp-action="Index" method="get" class="contact-filters">
+    <div class="toolbar-search">
+        <i class="bi bi-search"></i>
+        <input type="text" name="search" value="@search" placeholder="Search by name or number" />
+    </div>
+
+    <select name="groupId" class="form-control" style="max-width:220px;">
+        <option value="">All groups</option>
+        @foreach (var g in groups)
+        {
+            if (selectedGroupId == g.Id)
+            {
+                <option value="@g.Id" selected>@g.Name</option>
+            }
+            else
+            {
+                <option value="@g.Id">@g.Name</option>
+            }
+        }
+    </select>
+
+    <button type="submit" class="btn btn-outline">Filter</button>
+
+    @if (!string.IsNullOrWhiteSpace(search) || selectedGroupId != null)
+    {
+        <a asp-action="Index" class="btn btn-outline">Clear</a>
+    }
+</form>
+
+<div class="data-table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Number</th>
+                <th>Groups</th>
+                <th style="text-align:right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var c in Model)
+        {
+            <tr>
+                <td>
+                    <div class="table-user-cell">
+                        <div class="table-avatar">@(c.Name.Length > 0 ? c.Name.Substring(0, 1).ToUpper() : "?")</div>
+                        <div>
+                            <b>@c.Name</b>
+                            @if (!string.IsNullOrWhiteSpace(c.Email))
+                            {
+                                <span>@c.Email</span>
+                            }
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <span style="font-family:var(--font-mono);font-size:13px;">
+                        @BomaFiti.Services.Sms.PhoneNumberNormalizer.ToDisplayFormat(c.Mobile)
+                    </span>
+                </td>
+                <td>
+                    @if (c.GroupMemberships.Any())
+                    {
+                        @foreach (var m in c.GroupMemberships)
+                        {
+                            <span class="badge info" style="margin:2px;">@m.ContactGroup.Name</span>
+                        }
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-light);font-size:12.5px;">No groups</span>
+                    }
+                </td>
+                <td>
+                    <div class="table-actions">
+                        <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-outline btn-sm">
+                            <i class="bi bi-pencil-fill"></i> Edit
+                        </a>
+                        <form asp-action="Delete" asp-route-id="@c.Id" method="post"
+                              onsubmit="return confirm('Remove @c.Name from the address book?');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-person-lines-fill"></i>
+            <h3>No contacts found</h3>
+            <p>Add contacts individually, or import a list from CSV.</p>
+        </div>
+    }
+</div>

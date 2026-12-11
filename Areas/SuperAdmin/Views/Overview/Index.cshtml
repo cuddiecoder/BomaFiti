@@ -1,0 +1,205 @@
+@model BomaFiti.Areas.SuperAdmin.Controllers.SuperAdminOverviewViewModel
+@{
+    ViewData["Title"] = "Overview";
+    var activePct = Model.TotalCompanies > 0 ? (int)Math.Round(Model.ActiveCompanies * 100.0 / Model.TotalCompanies) : 0;
+}
+
+<div class="kpi-grid animate-stagger">
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-building"></i></div>
+        </div>
+        <div class="kpi-value count-up" data-count="@Model.TotalCompanies">@Model.TotalCompanies</div>
+        <div class="kpi-label">Total Companies</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-check-circle-fill"></i></div>
+        </div>
+        <div class="kpi-value count-up" data-count="@Model.ActiveCompanies">@Model.ActiveCompanies</div>
+        <div class="kpi-label">Active Companies</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-pause-circle-fill"></i></div>
+        </div>
+        <div class="kpi-value count-up" data-count="@Model.InactiveCompanies">@Model.InactiveCompanies</div>
+        <div class="kpi-label">Inactive Companies</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
+        </div>
+        <div class="kpi-value count-up" data-count="@Model.TotalUsers">@Model.TotalUsers</div>
+        <div class="kpi-label">Total Users</div>
+    </div>
+</div>
+
+<div class="panel" style="margin-top:24px;">
+    <div class="panel-head">
+        <div>
+            <h3>Platform activity</h3>
+            <p>Boma Fiti and Communications totals for @DateTime.UtcNow.ToString("MMMM yyyy").</p>
+        </div>
+    </div>
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-value">@Model.BomaProperties</div>
+            <div class="kpi-label">Boma Properties</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-value">@Model.BomaUnits</div>
+            <div class="kpi-label">Boma Units</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-value">@Model.OccupiedBomaUnits</div>
+            <div class="kpi-label">Occupied Units</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-value">@Model.ActiveBomaLeases</div>
+            <div class="kpi-label">Active Leases</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-value">KES @Model.BomaOutstandingBalance.ToString("N0")</div>
+            <div class="kpi-label">Boma Balance Due</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-value">KES @Model.BomaCollectionsThisMonth.ToString("N0")</div>
+            <div class="kpi-label">Boma Collections This Month</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-value">@Model.SmsUnits.ToString("N0")</div>
+            <div class="kpi-label">SMS Units Across Companies</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-value">@Model.SmsMessagesThisMonth</div>
+            <div class="kpi-label">SMS Messages This Month</div>
+        </div>
+    </div>
+</div>
+
+<div class="chart-grid" style="margin-top:28px;">
+
+    <div class="panel panel-chart animate-fade-up delay-1">
+        <div class="panel-head">
+            <div>
+                <h3>Module Adoption</h3>
+                <p>How many companies have each module enabled.</p>
+            </div>
+        </div>
+
+        @if (!Model.ModuleAdoption.Any())
+        {
+            <p style="color:var(--text-light);">No modules found.</p>
+        }
+        else
+        {
+            <div class="bar-chart">
+                @for (var i = 0; i < Model.ModuleAdoption.Count; i++)
+                {
+                    var item = Model.ModuleAdoption[i];
+
+                    <div class="bar-chart-col">
+                        <span class="bar-chart-value">@item.CompanyCount</span>
+                        <div class="bar-chart-track">
+                            <div class="bar-chart-fill" style="height:@(item.Percentage)%;animation-delay:@(i * 0.06)s;"></div>
+                        </div>
+                        <span class="bar-chart-label">@item.ModuleName</span>
+                        <span class="bar-chart-pct">@item.Percentage%</span>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="panel panel-chart animate-fade-up delay-2">
+        <div class="panel-head">
+            <div>
+                <h3>Active vs Inactive</h3>
+                <p>Company status across the platform.</p>
+            </div>
+        </div>
+
+        @if (Model.TotalCompanies == 0)
+        {
+            <p style="color:var(--text-light);">No companies yet.</p>
+        }
+        else
+        {
+            <div class="donut-chart-wrap">
+                <div class="donut-chart" style="background:conic-gradient(var(--chart-1) 0% @(activePct)%, var(--chart-neutral) @(activePct)% 100%);">
+                    <div class="donut-chart-hole">
+                        <b>@activePct%</b>
+                        <span>Active</span>
+                    </div>
+                </div>
+                <div class="donut-legend">
+                    <div class="donut-legend-item" style="color:var(--chart-1);">
+                        <span class="donut-legend-dot" style="background:var(--chart-1);"></span>
+                        <span style="color:var(--text);">Active</span>
+                        <b>@Model.ActiveCompanies</b>
+                    </div>
+                    <div class="donut-legend-item" style="color:var(--chart-neutral);">
+                        <span class="donut-legend-dot" style="background:var(--chart-neutral);"></span>
+                        <span style="color:var(--text);">Inactive</span>
+                        <b>@Model.InactiveCompanies</b>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+</div>
+
+<div class="panel" style="margin-top:20px;">
+    <div class="panel-head">
+        <div>
+            <h3>Recently added companies</h3>
+            <p>Module access and team size for the newest company accounts.</p>
+        </div>
+    </div>
+    @if (!Model.RecentCompanies.Any())
+    {
+        <p style="color:var(--text-light);">No companies found.</p>
+    }
+    else
+    {
+        <div class="data-table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Company</th>
+                        <th>Status</th>
+                        <th>Team</th>
+                        <th>Enabled modules</th>
+                        <th>Added</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var company in Model.RecentCompanies)
+                    {
+                        <tr>
+                            <td>@company.Name</td>
+                            <td>@(company.IsActive ? "Active" : "Inactive")</td>
+                            <td>@company.TeamMembers</td>
+                            <td>@(company.Modules.Count == 0 ? "None" : string.Join(", ", company.Modules))</td>
+                            <td>@company.CreatedAtUtc.ToString("dd MMM yyyy")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="panel animate-fade-up delay-3" style="margin-top:20px;">
+    <div class="panel-head">
+        <div>
+            <h3>Quick Actions</h3>
+            <p>Onboard a new client company, or review who's already on the platform.</p>
+        </div>
+    </div>
+    <a asp-controller="Companies" asp-action="Index" class="btn btn-primary">
+        <i class="bi bi-building"></i> Manage Companies
+    </a>
+</div>

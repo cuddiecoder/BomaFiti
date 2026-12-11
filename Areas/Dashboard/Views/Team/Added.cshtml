@@ -1,0 +1,32 @@
+﻿@{
+    ViewData["Title"] = "Team Member Added";
+    var emailSent = TempData["EmailSent"] as bool? ?? false;
+}
+
+<div class="panel" style="max-width:480px;">
+    <h3 style="margin-bottom:6px;">@TempData.Peek("NewUserName") has been added</h3>
+
+    @if (emailSent)
+    {
+        <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+            <i class="bi bi-envelope-check-fill"></i>
+            <span>A password setup invitation has been emailed to @TempData["NewUserEmail"].</span>
+        </div>
+    }
+    else
+    {
+        <div class="auth-error-banner">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span>The account was created, but the invitation could not be emailed. After email is working, ask the team member to use Forgot password on the sign-in page.</span>
+        </div>
+    }
+
+    <div class="credential-box">
+        <p><strong>Email:</strong> @TempData["NewUserEmail"]</p>
+    </div>
+
+    <p style="margin-top:16px;font-size:12.5px;color:var(--text-light);">
+        They use the same Boma Fiti sign-in page as you.
+    </p>
+     <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Team</a></p>
+</div>

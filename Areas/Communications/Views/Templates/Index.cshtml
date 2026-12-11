@@ -1,0 +1,82 @@
+@model List<BomaFiti.Models.SmsTemplate>
+@{
+    ViewData["Title"] = "Message Templates";
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>Message Templates</h3>
+        <p>Save wording you send regularly, then pick it when composing.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">
+        <i class="bi bi-plus-lg"></i> New Template
+    </a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="panel">
+        <div class="empty-state" style="border:none;padding:40px 20px;">
+            <i class="bi bi-file-earmark-text"></i>
+            <h3>No templates yet</h3>
+            <p>Save a message once and reuse it instead of retyping it each month.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="template-grid">
+        @foreach (var t in Model)
+        {
+            var info = BomaFiti.Services.Sms.SmsSegmentCalculator.Calculate(t.Body);
+            var hasPlaceholders = t.Body.Contains("__");
+
+            <div class="template-card">
+                <div class="template-card-head">
+                    <b>@t.Name</b>
+                    @if (t.TimesUsed > 0)
+                    {
+                        <span class="template-uses">used @t.TimesUsed&times;</span>
+                    }
+                </div>
+
+                <div class="template-body">@t.Body</div>
+
+                <div class="template-meta">
+                    <span>@info.CharacterCount chars</span>
+                    <span>@info.SegmentCount SMS</span>
+                    <span>@(info.Encoding == BomaFiti.Services.Sms.SmsEncoding.Unicode ? "Unicode" : "GSM-7")</span>
+                </div>
+
+                @if (hasPlaceholders)
+                {
+                    <div class="template-note">
+                        <i class="bi bi-info-circle-fill"></i>
+                        Contains placeholders - only fills in on Custom SMS.
+                    </div>
+                }
+
+                <div class="template-actions">
+                    <a asp-action="Edit" asp-route-id="@t.Id" class="btn btn-outline btn-sm">
+                        <i class="bi bi-pencil-fill"></i> Edit
+                    </a>
+                    <form asp-action="Delete" asp-route-id="@t.Id" method="post"
+                          onsubmit="return confirm('Delete the template @t.Name?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-danger btn-sm">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+}

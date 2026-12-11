@@ -1,0 +1,83 @@
+@model Trustline.Boma.Models.LeaseCharge
+@{
+    var lease = (Trustline.Boma.Models.Lease)ViewBag.Lease;
+    var chargeTypes = (List<Trustline.Boma.Models.ChargeType>)ViewBag.ChargeTypes;
+    var invoices = (List<BomaFiti.Areas.Boma.Controllers.LeaseInvoiceOption>)ViewBag.Invoices;
+    ViewData["Title"] = "Add Charge";
+}
+
+<a asp-controller="Leases" asp-action="Detail" asp-route-id="@lease.Id" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to lease</a>
+
+<div class="panel panel-accent panel-md">
+    <div class="panel-head">
+        <div>
+            <h3><span class="panel-mini-icon panel-mini-icon-warning"><i class="bi bi-receipt"></i></span> Add charge</h3>
+            <p>For <b>@lease.Tenant.Name</b>, @lease.Unit.Property.Name, Unit @lease.Unit.UnitNumber.</p>
+        </div>
+    </div>
+
+    <div class="notice-warning notice-warning-block">
+        <i class="bi bi-info-circle"></i>
+        <span>Choose a non-void invoice to add this charge immediately, including an invoice already paid. Leave the invoice blank to add it to the next invoice. Credits can be added to the next invoice only.</span>
+    </div>
+
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+        <input type="hidden" asp-for="LeaseId" />
+
+        <div class="form-section-label">Charge details</div>
+
+        <div class="form-group">
+            <label asp-for="Description" class="form-required">Description</label>
+            <input asp-for="Description" class="form-control" autocomplete="off" placeholder="e.g. Replacement house key, Late payment penalty" />
+            <span asp-validation-for="Description" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="ChargeTypeId">Optional charge type</label>
+            <select asp-for="ChargeTypeId" class="form-control">
+                <option value="">-- None --</option>
+                @foreach (var t in chargeTypes)
+                {
+                    <option value="@t.Id">@t.Name</option>
+                }
+            </select>
+            <span class="field-hint">Only charge types marked Optional are listed here.</span>
+            <span asp-validation-for="ChargeTypeId" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="InvoiceId">Add to invoice now (optional)</label>
+            <select asp-for="InvoiceId" class="form-control">
+                <option value="">-- Next invoice --</option>
+                @foreach (var invoice in invoices)
+                {
+                    <option value="@invoice.Id">@invoice.InvoiceNumber · @invoice.PeriodStart.ToString("MMMM yyyy") · @invoice.Status · Balance KSh @invoice.BalanceDue.ToString("N2")</option>
+                }
+            </select>
+            <span class="field-hint">Paid invoices are available. Adding a charge to one will reopen the unpaid balance and send the updated invoice using the configured channels.</span>
+            <span asp-validation-for="InvoiceId" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-section-label">Amount &amp; date</div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="Amount" class="form-required">Amount (KSh)</label>
+                <input asp-for="Amount" class="form-control" type="number" step="0.01" placeholder="e.g. 500" />
+                <span asp-validation-for="Amount" class="invalid-feedback"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="ChargeDate" class="form-required">Date</label>
+                <input asp-for="ChargeDate" class="form-control" type="date" />
+                <span asp-validation-for="ChargeDate" class="invalid-feedback"></span>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save charge</button>
+            <a asp-controller="Leases" asp-action="Detail" asp-route-id="@lease.Id" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>

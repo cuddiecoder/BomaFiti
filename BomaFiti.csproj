@@ -1,0 +1,38 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <AssemblyName>BomaFiti</AssemblyName>
+    <RootNamespace>BomaFiti</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <UserSecretsId>BomaFiti-LocalDevelopment</UserSecretsId>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="Trustline.Audit\Trustline.Audit.csproj" />
+    <PackageReference Include="MailKit" Version="4.17.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="Trustline.Shop\Trustline.Shop.csproj" />
+    <ProjectReference Include="Trustline.Boma\Trustline.Boma.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Trustline.Audit\**\*.cs;Trustline.Boma\**\*.cs;Trustline.Shop\**\*.cs;Trustline.Boma.Tests\**\*.cs" />
+    <Content Remove="Trustline.Audit\**\*;Trustline.Boma\**\*;Trustline.Shop\**\*;Trustline.Boma.Tests\**\*" />
+    <None Remove="Trustline.Audit\**\*;Trustline.Boma\**\*;Trustline.Shop\**\*;Trustline.Boma.Tests\**\*" />
+  </ItemGroup>
+
+</Project>
+
+

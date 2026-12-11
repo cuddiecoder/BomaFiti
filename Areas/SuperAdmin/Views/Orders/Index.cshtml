@@ -1,0 +1,256 @@
+﻿@model List<Trustline.Shop.Models.Order>
+@{
+    ViewData["Title"] = "Sales Orders";
+    var status = ViewBag.Status as Trustline.Shop.Models.OrderStatus?;
+    var search = ViewBag.Search as string;
+    var outstanding = (decimal)(ViewBag.OutstandingTotal ?? 0m);
+    var outstandingCount = (int)(ViewBag.OutstandingCount ?? 0);
+    var quotedCount = (int)(ViewBag.QuotedCount ?? 0);
+    var expiredCount = (int)(ViewBag.ExpiredCount ?? 0);
+    var expiringSoon = (int)(ViewBag.ExpiringSoonCount ?? 0);
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    var failed = TempData["MailFailed"] as bool? ?? false;
+    <div class="auth-error-banner @(failed ? "" : "auth-error-banner-success")">
+        <i class="bi @(failed ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill")"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+@* Surfaced because a lapsed quotation looks identical to a live one in a
+   list, and the difference matters when a client rings to accept. *@
+@if (expiredCount > 0 || expiringSoon > 0)
+{
+    <div class="notice-warning notice-warning-block">
+        <i class="bi bi-clock-history"></i>
+        <span>
+            @if (expiredCount > 0)
+            {
+                <text><b>@expiredCount</b> quotation@(expiredCount == 1 ? " has" : "s have") expired. </text>
+            }
+            @if (expiringSoon > 0)
+            {
+                <text><b>@expiringSoon</b> expiring within a week &mdash; worth a follow-up call.</text>
+            }
+        </span>
+    </div>
+}
+
+<div class="kpi-grid kpi-grid-3">
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-cash-stack"></i></div>
+        </div>
+        <div class="kpi-value @(outstanding > 0 ? "kpi-value-warn" : "")">@outstanding.ToString("N0")</div>
+        <div class="kpi-label">KSh outstanding across @outstandingCount order(s)</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-file-earmark-text-fill"></i></div>
+        </div>
+        <div class="kpi-value">@quotedCount.ToString("N0")</div>
+        <div class="kpi-label">Quotations awaiting a decision</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-top">
+            <div class="kpi-icon"><i class="bi bi-receipt"></i></div>
+        </div>
+        <div class="kpi-value">@Model.Count.ToString("N0")</div>
+        <div class="kpi-label">Orders shown</div>
+    </div>
+</div>
+
+<div class="panel-head" style="margin-bottom:18px;">
+    <div>
+        <h3>Sales Orders</h3>
+        <p>Quotations, invoices, deliveries and receipts.</p>
+    </div>
+    <div class="panel-head-actions">
+        <a asp-action="Customers" class="btn btn-outline">
+            <i class="bi bi-people-fill"></i> Customers
+        </a>
+               <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a asp-action="Create" asp-route-service="true" class="btn btn-outline">
+                <i class="bi bi-briefcase-fill"></i> New Service Quotation
+            </a>
+            <a asp-action="Create" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> New Order
+            </a>
+        </div>
+    </div>
+</div>
+
+@* Status now filters immediately on change, same pattern as the Shop
+   Products category filter - the separate "Filter" button is gone since
+   the select no longer needs it; the search box keeps its own small
+   icon-only submit button, since submitting on every keystroke isn't
+   practical. *@
+<form asp-action="Index" method="get" class="contact-filters" id="orderFilterForm">
+    <div class="toolbar-search">
+        <i class="bi bi-search"></i>
+        <input type="text" name="search" value="@search" placeholder="Customer, quotation or invoice number" />
+    </div>
+
+    <select name="status" class="select-control" onchange="document.getElementById('orderFilterForm').submit()">
+        <option value="">All statuses</option>
+        @foreach (var s in Enum.GetValues<Trustline.Shop.Models.OrderStatus>())
+        {
+            if (status == s)
+            {
+                <option value="@((int)s)" selected>@s</option>
+            }
+            else
+            {
+                <option value="@((int)s)">@s</option>
+            }
+        }
+    </select>
+
+    <button type="submit" class="btn btn-outline btn-sm shop-filter-submit" title="Search">
+        <i class="bi bi-search"></i>
+    </button>
+
+    @if (status != null || !string.IsNullOrWhiteSpace(search))
+    {
+        <a asp-action="Index" class="btn btn-outline btn-sm">Clear</a>
+    }
+</form>
+
+<div class="data-table-wrap data-table-wrap-accent">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Reference</th>
+                <th>Customer</th>
+                <th style="text-align:right;">Total</th>
+                <th style="text-align:right;">Balance</th>
+                <th>Status</th>
+                <th>Dates</th>
+                <th style="text-align:right;"></th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var o in Model)
+        {
+            <tr>
+                <td>
+                    <a asp-action="Detail" asp-route-id="@o.Id" class="ref-link">
+                        @(o.InvoiceNumber ?? o.QuotationNumber ?? $"Draft #{o.Id}")
+                    </a>
+                    @if (o.InvoiceNumber != null && o.QuotationNumber != null)
+                    {
+                        <br />
+                        <span class="cell-mono cell-sub">from @o.QuotationNumber</span>
+                    }
+                </td>
+                <td>
+                    <b>@(o.Customer.Organisation ?? o.Customer.Name)</b>
+                    @if (o.Customer.Organisation != null)
+                    {
+                        <br />
+                        <span class="cell-sub">@o.Customer.Name</span>
+                    }
+                </td>
+                <td style="text-align:right;">
+                    <span class="cell-mono cell-strong">@o.TotalIncVat.ToString("N2")</span>
+                </td>
+                <td style="text-align:right;">
+                    @if (o.BalanceDue <= 0)
+                    {
+                        <span class="badge success">Settled</span>
+                    }
+                    else
+                    {
+                        <span class="cell-mono cell-strong text-danger">@o.BalanceDue.ToString("N2")</span>
+                    }
+                </td>
+                <td>
+                    @switch (o.Status)
+                    {
+                        case Trustline.Shop.Models.OrderStatus.Draft:
+                            <span class="badge neutral">Draft</span>
+                            break;
+                        case Trustline.Shop.Models.OrderStatus.Quoted:
+                            @if (o.IsQuotationExpired)
+                            {
+                                <span class="badge danger">Quote expired</span>
+                            }
+                            else
+                            {
+                                <span class="badge info">Quoted</span>
+                            }
+                            break;
+                        case Trustline.Shop.Models.OrderStatus.Accepted:
+                            <span class="badge warning">Accepted</span>
+                            break;
+                        case Trustline.Shop.Models.OrderStatus.Invoiced:
+                            <span class="badge warning">Invoiced</span>
+                            break;
+                        case Trustline.Shop.Models.OrderStatus.Delivered:
+                            <span class="badge info">Delivered</span>
+                            break;
+                        case Trustline.Shop.Models.OrderStatus.Paid:
+                            <span class="badge success">Paid</span>
+                            break;
+                        default:
+                            <span class="badge danger">@o.Status</span>
+                            break;
+                    }
+
+                    @if (o.IsQuotationExpiringSoon)
+                    {
+                        <br />
+                        <span class="cell-note-warning">
+                            expires in @o.DaysUntilQuotationExpires day@(o.DaysUntilQuotationExpires == 1 ? "" : "s")
+                        </span>
+                    }
+                    else if (o.IsQuotationExpired)
+                    {
+                        var lapsed = Math.Abs(o.DaysUntilQuotationExpires ?? 0);
+                        <br />
+                        <span class="cell-note text-danger">lapsed @lapsed day@(lapsed == 1 ? "" : "s") ago</span>
+                    }
+                </td>
+                <td>
+                    <span class="cell-mono cell-sub">@o.CreatedAtUtc.ToString("dd MMM yyyy")</span>
+
+                    @* The date that actually needs watching, shown alongside
+                       creation rather than instead of it - "when did this come
+                       in" and "when does it lapse" are different questions. *@
+                    @if (o.Status == Trustline.Shop.Models.OrderStatus.Quoted && o.QuotationValidUntilUtc != null)
+                    {
+                        <br />
+                        <span class="cell-note @(o.IsQuotationExpired ? "text-danger" : "")">
+                            <i class="bi bi-clock"></i> valid to @o.QuotationValidUntilUtc.Value.ToString("dd MMM")
+                        </span>
+                    }
+                    else if (o.Status == Trustline.Shop.Models.OrderStatus.Invoiced && o.PaymentDueUtc != null)
+                    {
+                        var overdue = o.PaymentDueUtc < DateTime.UtcNow;
+                        <br />
+                        <span class="cell-note @(overdue ? "text-danger" : "")">
+                            <i class="bi bi-cash"></i> due @o.PaymentDueUtc.Value.ToString("dd MMM")@(overdue ? " (overdue)" : "")
+                        </span>
+                    }
+                </td>
+                <td>
+                    <div class="table-actions">
+                        <a asp-action="Detail" asp-route-id="@o.Id" class="btn btn-outline btn-sm">Open</a>
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-receipt"></i>
+            <h3>No orders yet</h3>
+            <p>Create one to raise your first quotation.</p>
+        </div>
+    }
+</div>

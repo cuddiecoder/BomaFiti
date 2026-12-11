@@ -1,0 +1,367 @@
+@model BomaFiti.Models.CustomSmsComposeViewModel
+@{
+    ViewData["Title"] = "Compose Custom SMS";
+}
+
+<div class="panel-head" style="margin-bottom:18px;">
+    <div>
+        <h3>Compose Custom Message</h3>
+        <p>
+            <b>@Model.FileName</b> &middot; @Model.TotalRows.ToString("N0") row(s), @Model.Headers.Count column(s)
+        </p>
+    </div>
+    <form asp-action="Discard" method="post" style="margin:0;"
+          onsubmit="return confirm('Discard this upload and start again?');">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-outline btn-sm">
+            <i class="bi bi-x-lg"></i> Discard &amp; Upload Another
+        </button>
+    </form>
+</div>
+
+<form asp-action="Compose" method="post" id="composeForm">
+    @Html.AntiForgeryToken()
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="auth-error-banner">
+            @Html.ValidationSummary(false)
+        </div>
+    }
+
+    <div class="bulk-layout">
+
+        <div class="panel">
+            <div class="form-group">
+                <label asp-for="MobileColumn"></label>
+                <select asp-for="MobileColumn" class="form-control" id="mobileColumnSelect">
+                    <option value="">-- Select the column holding phone numbers --</option>
+                    @foreach (var h in Model.Headers)
+                    {
+                        <option value="@h">@h</option>
+                    }
+                </select>
+                <small class="field-hint">Required. Every other column becomes a placeholder.</small>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="CampaignName"></label>
+                <input asp-for="CampaignName" class="form-control" placeholder="e.g. October statements" />
+            </div>
+
+            <div class="form-group">
+                <label>Placeholders</label>
+                <div class="placeholder-row">
+                    @foreach (var h in Model.Headers)
+                    {
+                        <button type="button" class="placeholder-chip" data-token="__@(h)__">__@(h)__</button>
+                    }
+                </div>
+                <small class="field-hint">Click one to insert it at the cursor.</small>
+            </div>
+
+            <div class="form-group">
+                <label>Use a template</label>
+                <div class="template-picker">
+                    <select class="form-control" id="templateSelect">
+                        <option value="">-- Start from a saved template --</option>
+                    </select>
+                    <button type="button" class="btn btn-outline" id="useTemplateBtn">
+                        <i class="bi bi-plus-lg"></i> Use
+                    </button>
+                </div>
+                <small class="field-hint">
+                    Optional. <a asp-controller="Templates" asp-action="Index">Manage templates</a>
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Message"></label>
+                <textarea asp-for="Message" class="form-control" rows="6" id="messageInput"
+                          placeholder="Dear __Name__, your order __Order Number__ comes to __Amount__."></textarea>
+                <div class="compose-meter">
+                    <span id="charCount">0 characters</span>
+                    <span id="segmentCount">using row 1</span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Message preview <small style="font-weight:400;color:var(--text-light);">(row 1)</small></label>
+                <div class="message-preview-box" id="previewBox">
+                    Type a message to see how it will look.
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Sending as</label>
+                <div class="sender-display">
+                    <i class="bi bi-broadcast"></i>
+                    <b>@(Model.SenderId ?? "No sender ID configured")</b>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="sendButton" style="width:100%;padding:13px;">
+                <i class="bi bi-send-fill"></i> Send Personalised Messages
+            </button>
+        </div>
+
+        <div class="bulk-right">
+
+            <div class="cost-card">
+                <span class="cost-card-label">Estimated Cost</span>
+                <div class="cost-card-value" id="costUnits">0<span>units</span></div>
+
+                <div class="cost-breakdown">
+                    <div class="cost-row">
+                        <span>Rows to send</span>
+                        <b id="costValidRows">0</b>
+                    </div>
+                    <div class="cost-row">
+                        <span>Rows skipped</span>
+                        <b id="costSkipped">0</b>
+                    </div>
+                </div>
+
+                <div class="cost-balance">
+                    <span>Balance after send</span>
+                    <b id="costAfter">@Model.CurrentBalance.ToString("N0")</b>
+                </div>
+
+                <div class="cost-warning" id="costWarning" style="display:none;">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <span id="costWarningText"></span>
+                </div>
+            </div>
+
+            <div class="panel" id="errorPanel" style="padding:18px;display:none;">
+                <h4 style="font-size:13.5px;margin-bottom:8px;">
+                    <i class="bi bi-exclamation-triangle-fill" style="color:var(--accent-dark);"></i>
+                    Rows that will be skipped
+                </h4>
+                <ul class="info-list" id="errorList"></ul>
+            </div>
+
+            <div class="panel">
+                <h4 class="bulk-panel-title">Imported Data</h4>
+                <p style="font-size:12px;color:var(--text-light);margin-bottom:10px;">
+                    First @Model.PreviewRows.Count of @Model.TotalRows.ToString("N0") row(s)
+                </p>
+
+                <div class="data-table-wrap" style="border:none;overflow-x:auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                @foreach (var h in Model.Headers)
+                                {
+                                    <th>@h</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var row in Model.PreviewRows)
+                        {
+                            <tr>
+                                @for (var i = 0; i < Model.Headers.Count; i++)
+                                {
+                                    <td style="font-size:12.5px;">@(i < row.Count ? row[i] : "")</td>
+                                }
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+
+    // ---- Template picker ----
+//
+// Templates are fetched once on load rather than embedded in the page,
+// so the list stays current if one is added in another tab. Choosing a
+// template REPLACES the message body, which is why it asks first when
+// there is already something written - silently discarding typed work
+// would be worse than an extra click.
+(function () {
+    const select = document.getElementById('templateSelect');
+    const useBtn = document.getElementById('useTemplateBtn');
+    const target = document.getElementById('messageInput');
+    const csrf = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+    if (!select || !useBtn || !target) return;
+
+    fetch('@Url.Action("List", "Templates", new { area = "Communications" })')
+        .then(r => r.ok ? r.json() : [])
+        .then(list => {
+            list.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.name;
+                select.appendChild(opt);
+            });
+        })
+        .catch(() => { /* a failed template load must not block composing */ });
+
+    useBtn.addEventListener('click', async () => {
+        if (!select.value) return;
+
+        if (target.value.trim().length > 0 &&
+            !confirm('Replace what you have written with this template?')) {
+            return;
+        }
+
+        const body = new FormData();
+        body.append('id', select.value);
+        body.append('__RequestVerificationToken', csrf);
+
+        try {
+            const res = await fetch('@Url.Action("Use", "Templates", new { area = "Communications" })', {
+                method: 'POST', body: body
+            });
+
+            if (!res.ok) return;
+
+            const d = await res.json();
+            target.value = d.body;
+
+            // Fires the existing listeners so the cost estimate and character
+            // count update immediately rather than waiting for a keystroke.
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+            target.focus();
+        } catch (e) { /* ignore - the user can paste manually */ }
+    });
+})();
+
+(function () {
+    // Preview and cost are computed SERVER-SIDE across every row, not just
+    // the sample shown. Personalised messages vary in length, so estimating
+    // from row 1 alone would misprice the rest - and the browser has no way
+    // to validate the phone numbers either.
+
+    const messageInput = document.getElementById('messageInput');
+    const mobileSelect = document.getElementById('mobileColumnSelect');
+    const token        = document.querySelector('#composeForm input[name="__RequestVerificationToken"]').value;
+
+    const elUnits     = document.getElementById('costUnits');
+    const elValidRows = document.getElementById('costValidRows');
+    const elSkipped   = document.getElementById('costSkipped');
+    const elAfter     = document.getElementById('costAfter');
+    const elWarning   = document.getElementById('costWarning');
+    const elWarnText  = document.getElementById('costWarningText');
+    const elChars     = document.getElementById('charCount');
+    const elPreview   = document.getElementById('previewBox');
+    const errorPanel  = document.getElementById('errorPanel');
+    const errorList   = document.getElementById('errorList');
+    const sendButton  = document.getElementById('sendButton');
+
+    let debounceTimer = null;
+    let inFlight = null;
+
+    // Inserting at the cursor rather than appending, so a placeholder can be
+    // dropped mid-sentence where it is actually wanted.
+    document.querySelectorAll('.placeholder-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+            const token = chip.dataset.token;
+            const start = messageInput.selectionStart;
+            const end = messageInput.selectionEnd;
+            const value = messageInput.value;
+
+            messageInput.value = value.slice(0, start) + token + value.slice(end);
+            messageInput.focus();
+            messageInput.selectionStart = messageInput.selectionEnd = start + token.length;
+            schedule();
+        });
+    });
+
+    async function preview() {
+        const body = new FormData();
+        body.append('message', messageInput.value);
+        body.append('mobileColumn', mobileSelect.value);
+        body.append('__RequestVerificationToken', token);
+
+        if (inFlight) inFlight.abort();
+        const controller = new AbortController();
+        inFlight = controller;
+
+        try {
+            const res = await fetch('@Url.Action("Preview", "CustomSms", new { area = "Communications" })', {
+                method: 'POST', body: body, signal: controller.signal
+            });
+
+            if (!res.ok) return;
+            const d = await res.json();
+
+            if (d.error) {
+                elWarnText.textContent = d.error;
+                elWarning.style.display = 'flex';
+                return;
+            }
+
+            elPreview.textContent = d.preview && d.preview.trim().length > 0
+                ? d.preview
+                : 'Type a message to see how it will look.';
+
+            elChars.textContent = (d.preview || '').length + ' characters (row 1)';
+
+            elUnits.innerHTML     = Number(d.totalUnits).toLocaleString() + '<span>units</span>';
+            elValidRows.textContent = Number(d.validRows).toLocaleString();
+            elSkipped.textContent   = Number(d.skippedRows).toLocaleString();
+
+            const after = Number(d.balance) - Number(d.totalUnits);
+            elAfter.textContent = after.toLocaleString();
+            elAfter.style.color = after < 0 ? 'var(--danger)' : 'var(--dark)';
+
+            if (d.needsMobileColumn) {
+                elWarnText.textContent = 'Choose which column holds the phone numbers.';
+                elWarning.style.display = 'flex';
+            } else if (!d.sufficient && d.validRows > 0) {
+                elWarnText.textContent = 'Not enough units. You need ' +
+                    Number(d.totalUnits).toLocaleString() + ' but have ' +
+                    Number(d.balance).toLocaleString() + '.';
+                elWarning.style.display = 'flex';
+            } else {
+                elWarning.style.display = 'none';
+            }
+
+            if ((d.errors || []).length > 0) {
+                errorList.innerHTML = '';
+                d.errors.forEach(e => {
+                    const li = document.createElement('li');
+                    li.textContent = e;
+                    errorList.appendChild(li);
+                });
+                if (d.skippedRows > d.errors.length) {
+                    const li = document.createElement('li');
+                    li.textContent = 'and ' + (d.skippedRows - d.errors.length) + ' more...';
+                    errorList.appendChild(li);
+                }
+                errorPanel.style.display = 'block';
+            } else {
+                errorPanel.style.display = 'none';
+            }
+
+            sendButton.disabled = d.needsMobileColumn || !d.sufficient || d.validRows === 0;
+            sendButton.style.opacity = sendButton.disabled ? '.55' : '1';
+            sendButton.style.cursor = sendButton.disabled ? 'not-allowed' : 'pointer';
+
+        } catch (e) {
+            // AbortError is expected while typing.
+        }
+    }
+
+    function schedule() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(preview, 300);
+    }
+
+    messageInput.addEventListener('input', schedule);
+    mobileSelect.addEventListener('change', preview);
+
+    preview();
+})();
+</script>
+}

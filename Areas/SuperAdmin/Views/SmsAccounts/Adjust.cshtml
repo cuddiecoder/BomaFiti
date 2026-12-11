@@ -1,0 +1,75 @@
+@model BomaFiti.Models.AdjustUnitsViewModel
+@{
+    ViewData["Title"] = "Adjust Units";
+}
+
+<div class="panel panel-narrow">
+    <div class="panel-head" style="margin-bottom:18px;">
+        <div>
+            <h3>Adjust Units &mdash; @Model.CompanyName</h3>
+            <p>Current balance: <b>@Model.CurrentBalance.ToString("N0") units</b></p>
+        </div>
+    </div>
+
+    <form asp-action="Adjust" method="post" autocomplete="off">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="CompanyId" />
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="auth-error-banner">
+                @Html.ValidationSummary(false)
+            </div>
+        }
+
+        <div class="form-group">
+            <label>Action</label>
+            <div class="radio-row">
+                <label class="radio-option">
+                    <input type="radio" asp-for="IsCredit" value="true" checked />
+                    <span><i class="bi bi-plus-circle-fill text-success"></i> Credit (add units)</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" asp-for="IsCredit" value="false" />
+                    <span><i class="bi bi-dash-circle-fill text-danger"></i> Debit (remove units)</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Units"></label>
+            <input asp-for="Units" class="form-control" type="number" step="1" min="1" autocomplete="off" placeholder="e.g. 5000" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="AmountKes"></label>
+            <input asp-for="AmountKes" class="form-control" type="number" step="0.01" autocomplete="off" placeholder="Optional" />
+            <small class="field-hint">What the company actually paid, if this is a purchase.</small>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="ExternalReference"></label>
+            <input asp-for="ExternalReference" class="form-control" autocomplete="off" placeholder="e.g. SFK4H2M9QP" />
+            <small class="field-hint">
+                M-Pesa code or similar. The same reference can never be recorded twice on one account,
+                which prevents a payment being credited more than once.
+            </small>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Notes"></label>
+            <textarea asp-for="Notes" class="form-control" rows="3"
+                      placeholder="Why is this adjustment being made?"></textarea>
+            <small class="field-hint">
+                Required. Ledger entries are permanent and cannot be edited later, so the reason
+                needs to make sense to whoever reads it months from now.
+            </small>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">
+            <i class="bi bi-check-lg"></i> Apply Adjustment
+        </button>
+    </form>
+
+    <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to SMS Accounts</a></p>
+</div>

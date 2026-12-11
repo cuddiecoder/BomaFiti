@@ -1,0 +1,70 @@
+@model BomaFiti.Models.ContactViewModel
+@{
+    ViewData["Title"] = "Add Contact";
+}
+
+<div class="panel" style="max-width:520px;">
+    <div class="panel-head" style="margin-bottom:18px;">
+        <div>
+            <h3>Add a Contact</h3>
+            <p>Numbers are stored in one standard format automatically.</p>
+        </div>
+    </div>
+
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="auth-error-banner">
+                @Html.ValidationSummary(false)
+            </div>
+        }
+
+        <div class="form-group">
+            <label asp-for="Name"></label>
+            <input asp-for="Name" class="form-control" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Mobile"></label>
+            <input asp-for="Mobile" class="form-control" placeholder="0712345678" type="tel" />
+            <small class="field-hint">Accepts 07.., 01.., +254.. or 254.. formats.</small>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Email"></label>
+            <input asp-for="Email" class="form-control" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Notes"></label>
+            <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
+        </div>
+
+        @if (Model.AvailableGroups != null && Model.AvailableGroups.Any())
+        {
+            <div class="form-group">
+                <label>Groups</label>
+                <div class="module-picker">
+                    @foreach (var g in Model.AvailableGroups)
+                    {
+                        <label class="module-picker-item">
+                            <input type="checkbox" name="SelectedGroupIds" value="@g.Id" />
+                            <div>
+                                <b>@g.Name</b>
+                                <small>@(g.Description ?? "")</small>
+                            </div>
+                        </label>
+                    }
+                </div>
+            </div>
+        }
+
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">
+            <i class="bi bi-check-lg"></i> Add Contact
+        </button>
+    </form>
+
+    <p style="margin-top:20px;"><a asp-action="Index">&larr; Back to Address Book</a></p>
+</div>

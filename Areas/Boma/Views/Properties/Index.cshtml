@@ -1,0 +1,135 @@
+@model List<Trustline.Boma.Models.Property>
+@{
+    ViewData["Title"] = "Properties";
+
+    string Initials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 1
+            ? parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper()
+            : (parts[0][0].ToString() + parts[1][0]).ToUpper();
+    }
+
+    var totalUnits = Model.Sum(p => p.Units.Count);
+    var townCount = Model.Select(p => p.Town).Where(t => !string.IsNullOrWhiteSpace(t))
+                         .Distinct(StringComparer.OrdinalIgnoreCase).Count();
+}
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti portfolio</span>
+        <h1>Properties</h1>
+        <p>The buildings you manage, with their units and tenants.</p>
+    </div>
+    <a asp-action="ExportCsv" class="btn btn-outline"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a>
+    <a asp-action="Create" class="btn btn-light"><i class="bi bi-plus-lg"></i> New property</a>
+</div>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+
+<div class="kpi-mini-row">
+    <div class="kpi-card-mini">
+        <i class="bi bi-buildings"></i>
+        <div><b>@Model.Count</b><span>Properties</span></div>
+    </div>
+    <div class="kpi-card-mini">
+        <i class="bi bi-door-open"></i>
+        <div><b>@totalUnits</b><span>Total units</span></div>
+    </div>
+    <div class="kpi-card-mini">
+        <i class="bi bi-geo-alt"></i>
+        <div><b>@townCount</b><span>@(townCount == 1 ? "Town" : "Towns")</span></div>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="empty-state">
+        <i class="bi bi-buildings"></i>
+        <h3>No properties yet</h3>
+        <p>Add your first property, then set up its units and tenants.</p>
+        <a asp-action="Create" class="btn btn-primary" style="margin-top:20px"><i class="bi bi-plus-lg"></i> New property</a>
+    </div>
+}
+else
+{
+    <div class="toolbar-row">
+        <div class="toolbar-search">
+            <i class="bi bi-search"></i>
+            <input type="search" id="propertySearch" placeholder="Search by name, address or town" autocomplete="off" />
+        </div>
+    </div>
+
+    <div class="data-table-wrap data-table-wrap-accent">
+        <table class="data-table" id="propertyTable">
+            <thead>
+                <tr>
+                    <th>Property</th>
+                    <th>Town</th>
+                    <th>Units</th>
+                    <th style="text-align:right">Actions</th>
+                    <th>Added by</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var property in Model)
+                {
+                    <tr data-search="@($"{property.Name} {property.Address} {property.Town}".ToLowerInvariant())">
+                        <td>
+                            <div class="table-user-cell">
+                                <span class="table-avatar">@Initials(property.Name)</span>
+                                <div>
+                                    <b>@property.Name</b>
+                                    <span>@property.Address</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td>@property.Town</td>
+                        <td><span class="badge info">@property.Units.Count @(property.Units.Count == 1 ? "unit" : "units")</span></td>
+                        <td>
+                            <div class="table-actions">
+                                <a asp-controller="Units" asp-action="Index" asp-route-propertyId="@property.Id"
+                                   class="btn btn-outline btn-sm"><i class="bi bi-grid-3x3-gap"></i> Units</a>
+                                <a asp-action="IssueInvoices" asp-route-id="@property.Id" class="btn btn-primary btn-sm"><i class="bi bi-receipt"></i> Issue invoices</a>
+                                <a asp-action="Edit" asp-route-id="@property.Id" class="table-action-btn" title="Edit"><i class="bi bi-pencil"></i></a>
+                                <form asp-action="Delete" asp-route-id="@property.Id" method="post">
+                                    <button type="submit" class="table-action-btn danger" title="Remove"
+                                            onclick="return confirm('Remove this property?')"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                        <td>@(property.CreatedByName ?? "Historical record")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <div class="empty-state" id="propertyNoMatch" style="display:none">
+            <h3>No matching properties</h3>
+            <p>Try a different name, address or town.</p>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var input = document.getElementById('propertySearch');
+            var rows = document.querySelectorAll('#propertyTable tbody tr');
+            var none = document.getElementById('propertyNoMatch');
+            input.addEventListener('input', function () {
+                var q = input.value.trim().toLowerCase(), shown = 0;
+                rows.forEach(function (r) {
+                    var hit = r.getAttribute('data-search').indexOf(q) !== -1;
+                    r.style.display = hit ? '' : 'none';
+                    if (hit) shown++;
+                });
+                none.style.display = shown ? 'none' : 'block';
+            });
+        })();
+    </script>
+}

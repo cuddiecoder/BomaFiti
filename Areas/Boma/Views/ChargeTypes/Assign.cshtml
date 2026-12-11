@@ -1,0 +1,112 @@
+@model Trustline.Boma.Models.ChargeTypeAssignment
+@{
+    var chargeType = (Trustline.Boma.Models.ChargeType)ViewBag.ChargeType;
+    var properties = (List<Trustline.Boma.Models.Property>)ViewBag.Properties;
+    var units = (List<BomaFiti.Areas.Boma.Controllers.AssignmentUnitOption>)ViewBag.Units;
+    var tenants = (List<BomaFiti.Areas.Boma.Controllers.AssignmentTenantOption>)ViewBag.Tenants;
+    ViewData["Title"] = "Assign Charge";
+}
+
+<a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to charge types</a>
+
+<div class="panel panel-accent panel-md">
+    <div class="panel-head">
+        <div>
+            <h3><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-link-45deg"></i></span> Assign charge</h3>
+            <p>Apply <b>@chargeType.Name</b> to all active tenants, a property, a unit, or one current tenant.</p>
+        </div>
+    </div>
+
+    <form asp-action="Assign" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+        <input type="hidden" asp-for="ChargeTypeId" />
+
+        <div class="form-section-label">Choose one target</div>
+
+        <div class="form-group">
+            <label class="form-check-label"><input asp-for="AppliesCompanyWide" class="form-check-input" /> All active tenants in this company</label>
+            <span class="field-hint">New invoices will include this charge for every active tenant, including future leases.</span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="PropertyId">All units in a property</label>
+            <select asp-for="PropertyId" class="form-control">
+                <option value="">-- Select property --</option>
+                @foreach (var p in properties)
+                {
+                    <option value="@p.Id">@p.Name</option>
+                }
+            </select>
+            <span class="field-hint">Leave this blank if selecting a unit or tenant below.</span>
+            <span asp-validation-for="PropertyId" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="UnitId">One unit (current and future tenants)</label>
+            <select asp-for="UnitId" class="form-control">
+                <option value="">-- No unit target --</option>
+                @foreach (var unit in units)
+                {
+                    <option value="@unit.Id">@unit.PropertyName, @unit.UnitNumber</option>
+                }
+            </select>
+            <span class="field-hint">Leave this blank unless targeting this unit.</span>
+            <span asp-validation-for="UnitId" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="LeaseId">One current tenant only</label>
+            <select asp-for="LeaseId" class="form-control">
+                <option value="">-- No tenant target --</option>
+                @foreach (var tenant in tenants)
+                {
+                    <option value="@tenant.Id">@tenant.TenantName — @tenant.PropertyName, @tenant.UnitNumber</option>
+                }
+            </select>
+            <span class="field-hint">A tenant assignment ends with this lease and will not carry over to a new tenant.</span>
+            <span asp-validation-for="LeaseId" class="invalid-feedback"></span>
+        </div>
+
+        <div class="notice-info">This is a mandatory charge type and will be included on invoices for the selected scope. Optional types can be selected on an invoice and added when needed.</div>
+
+        <div class="form-section-label">Amount &amp; frequency</div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="Amount" class="form-required">Amount (KSh)</label>
+                <input asp-for="Amount" class="form-control" type="number" step="0.01" min="0" placeholder="e.g. 500" />
+                <span asp-validation-for="Amount" class="invalid-feedback"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Frequency" class="form-required">Frequency</label>
+                <select asp-for="Frequency" class="form-control">
+                    <option value="Monthly">Monthly</option>
+                    <option value="Quarterly">Quarterly</option>
+                </select>
+                <span asp-validation-for="Frequency" class="invalid-feedback"></span>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save assignment</button>
+            <a asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    (() => {
+        const targets = ["AppliesCompanyWide", "PropertyId", "UnitId", "LeaseId"]
+            .map(id => document.getElementById(id))
+            .filter(Boolean);
+        targets.forEach(selected => selected.addEventListener("change", () => {
+            const hasValue = selected.type === "checkbox" ? selected.checked : !!selected.value;
+            if (!hasValue) return;
+            targets.filter(other => other !== selected).forEach(other => {
+                if (other.type === "checkbox") other.checked = false;
+                else other.value = "";
+            });
+        }));
+    })();
+</script>

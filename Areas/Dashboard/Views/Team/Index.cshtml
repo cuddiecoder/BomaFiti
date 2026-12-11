@@ -1,0 +1,166 @@
+@model List<BomaFiti.Models.ApplicationUser>
+@{
+    ViewData["Title"] = "Team";
+    var accessByUser = ViewBag.AccessByUser as Dictionary<string, List<string>> ?? new();
+    var roleByUser = ViewBag.RoleByUser as Dictionary<string, string> ?? new();
+    var lockedOutIds = ViewBag.LockedOutIds as HashSet<string> ?? new HashSet<string>();
+    var currentUserId = ViewBag.CurrentUserId as string;
+}
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner" style="background:rgba(10,77,140,.06);border-color:rgba(10,77,140,.2);color:var(--primary-dark);">
+        <i class="bi bi-info-circle-fill"></i>
+        <span>@TempData["StatusMessage"]</span>
+    </div>
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>Your Team</h3>
+        <p>Add team members, control module access, and manage who's active.</p>
+    </div>
+    <a asp-action="Add" class="btn btn-primary">
+        <i class="bi bi-person-plus-fill"></i> Add Team Member
+    </a>
+</div>
+
+<div class="data-table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Module Access</th>
+                <th>Status</th>
+                <th style="text-align:right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var u in Model)
+        {
+            var isAdmin = roleByUser.TryGetValue(u.Id, out var role) && role == BomaFiti.Models.AppRoles.Owner;
+            var access = accessByUser.TryGetValue(u.Id, out var mods) ? mods : new List<string>();
+            var isLockedOut = lockedOutIds.Contains(u.Id);
+            var isSelf = u.Id == currentUserId;
+
+            <tr>
+                <td>
+                    <div class="table-user-cell">
+                        <div class="table-avatar">@(u.FullName.Length > 0 ? u.FullName.Substring(0, 1).ToUpper() : "?")</div>
+                        <div>
+                            <b>@u.FullName @(isSelf ? "(you)" : "")</b>
+                            <span>@u.Email</span>
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    @if (isAdmin)
+                    {
+                        <span class="role-chip admin">Admin</span>
+                    }
+                    else
+                    {
+                        <span class="role-chip staff">@role</span>
+                    }
+                </td>
+                <td>
+                    @if (isAdmin)
+                    {
+                        <span style="color:var(--text-light);font-size:12.5px;">All company modules</span>
+                    }
+                    else if (access.Any())
+                    {
+                        @foreach (var m in access)
+                        {
+                            <span class="badge info" style="margin:2px;">@m</span>
+                        }
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-light);font-size:12.5px;">No access granted yet</span>
+                    }
+                </td>
+                <td>
+                    @if (isLockedOut)
+                    {
+                        <span class="badge danger">Deactivated</span>
+                    }
+                    else
+                    {
+                        <span class="badge success">Active</span>
+                    }
+                </td>
+                <td>
+                    <div class="table-actions">
+                        @if (!isSelf)
+                        {
+                            <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-outline btn-sm">
+                                <i class="bi bi-pencil-fill"></i> Edit
+                            </a>
+                        }
+
+                        @if (!isAdmin)
+                        {
+                            <a asp-action="ManageAccess" asp-route-id="@u.Id" class="btn btn-outline btn-sm">
+                                <i class="bi bi-sliders"></i> Access
+                            </a>
+                        }
+
+                        @if (!isSelf)
+                        {
+                            <form asp-action="ResetPassword" asp-route-id="@u.Id" method="post"
+                                  onsubmit="return confirm('Reset the password for @u.FullName? Their current password will stop working immediately.');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-outline btn-sm">
+                                    <i class="bi bi-key-fill"></i> Reset Password
+                                </button>
+                            </form>
+                        }
+
+                        @if (!isSelf)
+                        {
+                            @if (isLockedOut)
+                            {
+                                <form asp-action="Reactivate" asp-route-id="@u.Id" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline btn-sm" style="color:#15803D;">
+                                        <i class="bi bi-play-circle"></i> Reactivate
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="Deactivate" asp-route-id="@u.Id" method="post"
+                                      onsubmit="return confirm('Deactivate @u.FullName? They will not be able to sign in until reactivated.');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline btn-sm" style="color:var(--accent-dark);">
+                                        <i class="bi bi-pause-circle"></i> Deactivate
+                                    </button>
+                                </form>
+                            }
+
+                            <form asp-action="Remove" asp-route-id="@u.Id" method="post"
+                                  onsubmit="return confirm('Permanently remove @u.FullName from the company? This cannot be undone.');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    <i class="bi bi-trash"></i> Remove
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-people"></i>
+            <h3>No team members yet</h3>
+            <p>Add your first team member to start delegating module access.</p>
+        </div>
+    }
+</div>

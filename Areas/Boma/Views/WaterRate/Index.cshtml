@@ -1,0 +1,88 @@
+@model List<Trustline.Boma.Models.WaterRateSetting>
+@{
+    ViewData["Title"] = "Water Rate";
+    var current = Model.FirstOrDefault(w => w.EffectiveTo == null);
+}
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti billing</span>
+        <h1>Water rate</h1>
+        <p>The price per unit of water used when monthly invoices are calculated.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-light"><i class="bi bi-plus-lg"></i> Set new rate</a>
+</div>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+
+@if (current != null)
+{
+    <div class="cost-card cost-card-grad" style="max-width:420px; margin-bottom:28px">
+        <div class="cost-card-label">Current rate</div>
+        <div class="cost-card-value"><span>KSh</span>@current.RatePerUnit.ToString("N2")</div>
+        <div class="cost-card-note" style="margin-top:0">Per unit, effective since @current.EffectiveFrom.ToString("dd MMM yyyy")</div>
+    </div>
+}
+else if (Model.Any())
+{
+    <div class="notice-warning notice-warning-block">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <div>No water rate is currently active. Water billing cannot be calculated until a new one is set.</div>
+    </div>
+}
+
+@if (!Model.Any())
+{
+    <div class="empty-state">
+        <i class="bi bi-droplet-half"></i>
+        <h3>No water rate set yet</h3>
+        <p>Water billing cannot be calculated until a rate is set.</p>
+        <a asp-action="Create" class="btn btn-primary" style="margin-top:20px"><i class="bi bi-plus-lg"></i> Set the first rate</a>
+    </div>
+}
+else
+{
+    <div class="panel-head">
+        <div>
+            <h3>Rate history</h3>
+            <p>Past rates stay on record. Invoices already issued keep the rate they were billed at.</p>
+        </div>
+    </div>
+
+    <div class="data-table-wrap data-table-wrap-accent">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th class="num">Rate (KSh per unit)</th>
+                    <th>Effective from</th>
+                    <th>Effective to</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var w in Model.OrderByDescending(r => r.EffectiveFrom))
+                {
+                    <tr>
+                        <td class="num"><span class="cell-mono cell-strong">@w.RatePerUnit.ToString("N2")</span></td>
+                        <td><span class="cell-mono">@w.EffectiveFrom.ToString("dd MMM yyyy")</span></td>
+                        <td>
+                            @if (w.EffectiveTo == null)
+                            {
+                                <span class="badge success">Current</span>
+                            }
+                            else
+                            {
+                                <span class="cell-mono">@w.EffectiveTo.Value.ToString("dd MMM yyyy")</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

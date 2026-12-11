@@ -1,0 +1,33 @@
+﻿@{
+    ViewData["Title"] = "Company Onboarded";
+    var emailSent = TempData["EmailSent"] as bool? ?? false;
+}
+
+<div class="panel" style="max-width:480px;">
+    <h3 style="margin-bottom:6px;">@TempData.Peek("NewCompanyName") is set up</h3>
+
+    @if (emailSent)
+    {
+        <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+            <i class="bi bi-envelope-check-fill"></i>
+            <span>A password setup invitation has been emailed to @TempData["NewAdminEmail"].</span>
+        </div>
+    }
+    else
+    {
+        <div class="auth-error-banner">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span>The landlord account was created, but the invitation could not be emailed. After email is working, ask the owner to use Forgot password on the sign-in page.</span>
+        </div>
+    }
+
+    <div class="credential-box">
+        <p><strong>Email:</strong> @TempData["NewAdminEmail"]</p>
+    </div>
+
+    <p style="margin-top:16px;font-size:12.5px;color:var(--text-light);">
+        The owner sets a private password from the invitation link and signs in at the Boma Fiti portal.
+    </p>
+
+   <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Companies</a></p>
+</div>

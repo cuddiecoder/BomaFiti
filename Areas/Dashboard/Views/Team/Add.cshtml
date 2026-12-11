@@ -1,0 +1,51 @@
+@model BomaFiti.Models.AddTeamMemberViewModel
+@{
+    ViewData["Title"] = "Add Team Member";
+    var matrix = (BomaFiti.Models.PermissionMatrixViewModel)ViewBag.Matrix;
+}
+
+<div class="panel" style="max-width:720px;">
+    <h3 style="margin-bottom:18px;">Add a Team Member</h3>
+
+    <form asp-action="Add" method="post">
+        @Html.AntiForgeryToken()
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="auth-error-banner">
+                @Html.ValidationSummary(false)
+            </div>
+        }
+
+        <div class="form-group">
+            <label asp-for="FullName"></label>
+            <input asp-for="FullName" class="form-control" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Email"></label>
+            <input asp-for="Email" class="form-control" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="PhoneNumber"></label>
+            <input asp-for="PhoneNumber" class="form-control" placeholder="e.g. 0712345678" type="tel" />
+        </div>
+
+        <div class="form-group">
+            <label>Access</label>
+            <small class="field-hint" style="display:block;margin-bottom:10px;">
+                Tick what this person can see (Read) and change (Write). Write includes Read.
+                Leave everything unticked to create the account with no access yet.
+            </small>
+
+            @await Html.PartialAsync("_PermissionMatrix", matrix)
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top:14px;">
+            <i class="bi bi-person-plus-fill"></i> Create Account
+        </button>
+    </form>
+
+    <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Team</a></p>
+</div>

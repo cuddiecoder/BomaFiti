@@ -1,0 +1,45 @@
+﻿{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=bomafiti_dev;Username=bomafiti_app;Password=SET_LOCALLY"
+  },
+  "SuperAdminSeed": {
+    "Email": "owner@bomafiti.co.ke",
+    "FullName": "Boma Fiti Platform Owner",
+    "Password": ""
+  },
+  "Email": {
+    "SmtpHost": "smtp.zoho.com",
+    "SmtpPort": 587,
+    "Username": "",
+    "Password": "",
+    "FromEmail": "your-verified-sender@example.com",
+    "FromName": "Boma Fiti",
+    "UseConsoleFallback": false
+  },
+  "Advanta": {
+    "BaseUrl": "https://sms.schemecloud.co.ke",
+    "ApiKey": "",
+    "PartnerId": "",
+    "UseSandbox": true,
+    "MaxRecipientsPerRequest": 1000,
+    "CostRatePerUnit": 0.20
+  },
+  "Mpesa": {
+    "Environment": "sandbox",
+    "ShortCode": "",
+    "CallbackBaseUrl": "https://boma.trustlinecyber.co.ke",
+    "CallbackSecret": "SET_A_RANDOM_SECRET_LOCALLY"
+  },
+  "Boma": {
+    "BillingToken": "SET_A_SEPARATE_RANDOM_SECRET_LOCALLY"
+  },
+  "AppBaseUrl": "http://localhost:5188",
+  "SiteBaseUrl": "http://localhost:5188",
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "boma.trustlinecyber.co.ke;localhost;127.0.0.1"
+}

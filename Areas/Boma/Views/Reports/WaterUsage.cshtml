@@ -1,0 +1,11 @@
+@model BomaFiti.Areas.Boma.Controllers.WaterUsageViewModel
+@{
+    ViewData["Title"] = "Water Usage";
+}
+<a asp-action="Index" class="back-link">Back to reports</a>
+<div class="module-hero boma"><div class="module-hero-text"><span class="tag">Boma Fiti billing</span><h1>Water usage</h1><p>Meter consumption by unit and month; invoice references show when water was billed.</p></div><a asp-action="WaterUsageCsv" asp-route-propertyId="@Model.PropertyId" asp-route-fromMonth="@Model.FromMonth?.ToString("yyyy-MM")" asp-route-toMonth="@Model.ToMonth?.ToString("yyyy-MM")" class="btn btn-light"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a></div>
+<form method="get" asp-action="WaterUsage" class="toolbar-row boma-filter-row"><label>Property <select name="propertyId"><option value="">All properties</option>@foreach (var p in Model.Properties) { <option value="@p.Id" selected="@(Model.PropertyId == p.Id)">@p.Name</option> }</select></label><label>From month <input type="month" name="fromMonth" value="@Model.FromMonth?.ToString("yyyy-MM")" /></label><label>To month <input type="month" name="toMonth" value="@Model.ToMonth?.ToString("yyyy-MM")" /></label><button class="btn btn-primary btn-sm">Filter</button><a asp-action="WaterUsage" class="btn btn-outline btn-sm">Clear</a></form>
+<div class="kpi-mini-row"><div class="kpi-card-mini"><b>@Model.Rows.Count</b><span>Readings</span></div><div class="kpi-card-mini"><b>@Model.TotalUsage.ToString("N2")</b><span>Total units consumed</span></div></div>
+<div class="data-table-wrap data-table-wrap-accent"><table class="data-table"><thead><tr><th>Month</th><th>Property / unit</th><th>House type</th><th>Read date</th><th class="num">Previous</th><th class="num">Current</th><th class="num">Units</th><th>Status</th><th>Invoice</th></tr></thead><tbody>
+@foreach (var r in Model.Rows) { <tr><td>@r.Month.ToString("MMM yyyy")</td><td><b>@r.Property</b><span class="cell-sub">Unit @r.Unit</span></td><td>@r.UnitType</td><td>@r.ReadDate.ToString("dd MMM yyyy")</td><td class="num">@r.Previous.ToString("N2")</td><td class="num">@r.Current.ToString("N2")</td><td class="num">@r.Used.ToString("N2")</td><td>@(r.Estimated ? "Estimated" : r.MeterReset ? "Replacement" : "Actual")</td><td>@(r.Invoice ?? "Not invoiced yet")</td></tr> }
+</tbody></table></div>

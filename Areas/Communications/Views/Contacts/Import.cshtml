@@ -1,0 +1,133 @@
+@{
+    ViewData["Title"] = "Import Contacts";
+    var groups = ViewBag.Groups as List<BomaFiti.Models.ContactGroup> ?? new();
+    var result = ViewBag.ImportResult as BomaFiti.Models.ImportResultViewModel;
+}
+
+@if (result != null)
+{
+    var hadErrors = result.Errors.Any();
+
+    <div class="auth-error-banner" style="@(hadErrors ? "" : "background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;")">
+        <i class="bi @(hadErrors ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill")"></i>
+        <span>
+            Imported <b>@result.Imported</b> new contact(s),
+            updated <b>@result.Updated</b>,
+            skipped <b>@result.Skipped</b>.
+            @if (!string.IsNullOrWhiteSpace(result.GroupName))
+            {
+                <text> Added to group <b>@result.GroupName</b>.</text>
+            }
+        </span>
+    </div>
+
+    @if (hadErrors)
+    {
+        <div class="panel" style="margin-bottom:20px;">
+            <h4 style="font-size:14px;margin-bottom:12px;">
+                <i class="bi bi-exclamation-triangle-fill" style="color:var(--accent-dark);"></i>
+                Rows that could not be imported
+            </h4>
+            <ul class="import-errors">
+                @foreach (var err in result.Errors.Take(50))
+                {
+                    <li>@err</li>
+                }
+            </ul>
+            @if (result.Errors.Count > 50)
+            {
+                <p style="font-size:12.5px;color:var(--text-light);margin-top:10px;">
+                    ...and @(result.Errors.Count - 50) more. Fix these and re-import -
+                    contacts already added will be updated rather than duplicated.
+                </p>
+            }
+        </div>
+    }
+}
+
+<div class="settings-layout">
+
+    <div class="panel">
+        <div class="panel-head" style="margin-bottom:18px;">
+            <div>
+                <h3>Import Contacts from CSV</h3>
+                <p>Numbers are standardised and de-duplicated automatically.</p>
+            </div>
+        </div>
+
+        <form asp-action="Import" method="post" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="auth-error-banner">
+                    @Html.ValidationSummary(false)
+                </div>
+            }
+
+            <div class="form-group">
+                <label>CSV file</label>
+                <input type="file" name="file" class="form-control" accept=".csv,text/csv" />
+                <small class="field-hint">
+                    Columns: Name, Mobile, Email, Notes. Only the first two are required.
+                </small>
+            </div>
+
+            <div class="form-section-label">Add to a group (optional)</div>
+
+            <div class="form-group">
+                <label>Existing group</label>
+                <select name="groupId" class="form-control">
+                    <option value="">Do not add to a group</option>
+                    @foreach (var g in groups)
+                    {
+                        <option value="@g.Id">@g.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Or create a new group</label>
+                <input name="newGroupName" class="form-control" placeholder="e.g. March import" />
+                <small class="field-hint">
+                    Takes precedence over the dropdown above. If a group with this name
+                    already exists, contacts are added to it rather than creating a duplicate.
+                </small>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="margin-top:10px;">
+                <i class="bi bi-upload"></i> Import Contacts
+            </button>
+        </form>
+
+        <p style="margin-top:20px;"><a asp-action="Index">&larr; Back to Address Book</a></p>
+    </div>
+
+    <div class="settings-sidebar">
+        <div class="panel" style="padding:18px;">
+            <h4 style="font-size:13.5px;margin-bottom:10px;">
+                <i class="bi bi-file-earmark-arrow-down-fill" style="color:var(--primary);"></i> Template
+            </h4>
+            <p style="font-size:12.5px;color:var(--text-light);line-height:1.6;margin-bottom:12px;">
+                Download a ready-made file with the right columns, fill it in, and upload it back.
+            </p>
+            <a asp-action="Template" class="btn btn-outline btn-sm" style="width:100%;justify-content:center;">
+                <i class="bi bi-download"></i> Download CSV Template
+            </a>
+        </div>
+
+        <div class="panel" style="padding:18px;">
+            <h4 style="font-size:13.5px;margin-bottom:10px;">
+                <i class="bi bi-info-circle-fill" style="color:var(--primary);"></i> What happens on import
+            </h4>
+            <ul class="info-list">
+                <li><b>Using Excel?</b> Format the Mobile column as <b>Text</b> before saving, or Excel will corrupt long numbers.</li>
+                <li>Numbers in any format (07.., +254.., 254..) are converted to one standard form.</li>
+                <li>A number already in your address book is <b>updated</b>, not duplicated.</li>
+                <li>The same number appearing twice in the file counts once.</li>
+                <li>Rows that cannot be read are reported individually so you can fix them.</li>
+            </ul>
+        </div>
+    </div>
+
+</div>

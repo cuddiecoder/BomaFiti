@@ -1,0 +1,200 @@
+@model Trustline.Boma.Models.BomaCompanySettings
+@{
+    ViewData["Title"] = "Billing Settings";
+    var lastRun = ViewBag.LastRun as Trustline.Boma.Models.BomaBillingRun;
+}
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti billing</span>
+        <h1>Billing settings</h1>
+        <p>How and when your tenants are billed.</p>
+    </div>
+</div>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+
+<div class="panel panel-accent panel-md">
+    <div class="panel-head">
+        <div>
+            <h3>
+                <span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-calendar2-check"></i></span>
+                Billing cycle
+            </h3>
+            <p>
+                Invoices are issued on the <b>1st of every month</b>. Each one charges that month's rent in advance,
+                plus water used in the month before, read up to the 1st.
+            </p>
+        </div>
+    </div>
+
+    <form asp-action="Index" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+
+        <div class="form-section-label">Rent due date</div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="RentDueDay" class="form-required">Rent due on day</label>
+                <input asp-for="RentDueDay" class="form-control" type="number" min="1" max="28" />
+                <span asp-validation-for="RentDueDay" class="invalid-feedback"></span>
+                <span class="field-hint">Day of the billing month, 1 to 28. With 5, the December invoice is due on 5 December.</span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="MinimumDaysToPay" class="form-required">Minimum days to pay</label>
+                <input asp-for="MinimumDaysToPay" class="form-control" type="number" min="0" max="30" />
+                <span asp-validation-for="MinimumDaysToPay" class="invalid-feedback"></span>
+                <span class="field-hint">
+                    Late-issued invoices, such as a mid-month move-in or a final invoice, always get at least this many days
+                    from the day they are issued. Use 0 to allow same-day due dates.
+                </span>
+            </div>
+        </div>
+
+        <div class="form-section-label">Payment receipts</div>
+        <div class="form-check">
+            <input asp-for="SendPaymentReceiptSms" class="form-check-input" />
+            <label asp-for="SendPaymentReceiptSms" class="form-check-label">Send a receipt by SMS when a payment is posted</label>
+        </div>
+        <div class="form-check">
+            <input asp-for="SendPaymentReceiptEmail" class="form-check-input" />
+            <label asp-for="SendPaymentReceiptEmail" class="form-check-label">Send a receipt by email when a payment is posted</label>
+        </div>
+        <div class="form-check">
+            <input asp-for="EnableMpesaRentReconciliation" class="form-check-input" />
+            <label asp-for="EnableMpesaRentReconciliation" class="form-check-label">Automatically reconcile M-Pesa PayBill rent payments</label>
+        </div>
+        <p class="field-hint">For automatic M-Pesa rent reconciliation, configure the PayBill shortcode on each property and have Safaricom send C2B confirmations to this app. Unit account references are matched only within that PayBill.</p>
+        <div class="notice-info"><i class="bi bi-info-circle-fill"></i><div>Retention keeps invoice and payment rows for the configured period. Anonymisation removes personal tenant details, but the financial rows remain and still use storage. Documents and photos need a separate cleanup schedule.</div></div>
+
+        <div class="form-section-label">Automatic billing &amp; notices</div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="BillingRunTime" class="form-required">Run time (East Africa Time)</label>
+                <input asp-for="BillingRunTime" class="form-control" type="time" />
+                <span asp-validation-for="BillingRunTime" class="invalid-feedback"></span>
+                <span class="field-hint">The 1st-of-month run starts at this time. Set the Windows task to the same time.</span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="InvoiceSenderName">Sender name on invoices</label>
+                <input asp-for="InvoiceSenderName" class="form-control" maxlength="150" />
+                <span asp-validation-for="InvoiceSenderName" class="invalid-feedback"></span>
+                <span class="field-hint">Shown at the start of the SMS and in the email footer.</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-check">
+                <input asp-for="SendInvoiceSms" />
+                <span>Send the invoice by SMS automatically</span>
+            </label>
+            <span class="field-hint">Uses the company SMS account and sender ID. Each invoice costs SMS units; the run logs any failure.</span>
+        </div>
+
+        <div class="form-group">
+            <label class="form-check">
+                <input asp-for="SendInvoiceEmail" />
+                <span>Send the invoice by email automatically</span>
+            </label>
+            <span class="field-hint">Uses the tenant's email address. A tenant with no email is skipped and logged.</span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="SmsPaymentLine">Short payment line for SMS</label>
+            <input asp-for="SmsPaymentLine" class="form-control" maxlength="160" placeholder="e.g. Paybill 123456, account {{hse number}}" />
+            <span asp-validation-for="SmsPaymentLine" class="invalid-feedback"></span>
+            <span class="field-hint">Keep this short; it is appended to invoice SMS. Use {{hse number}} (or {{hseno}}) to insert each tenant's unit number.</span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="PaymentInstructions">Payment instructions for email</label>
+            <textarea asp-for="PaymentInstructions" class="form-control" rows="4"
+                      placeholder="Bank or M-Pesa details, office hours, and who to call about a query."></textarea>
+            <span asp-validation-for="PaymentInstructions" class="invalid-feedback"></span>
+            <span class="field-hint">These instructions are included with each invoice email, together with property instructions, SMS payment details, deposit, payments received and balance.</span>
+        </div>
+        <div class="form-row">
+            <div class="form-group"><label asp-for="HelpPhone">Company invoice help line</label><input asp-for="HelpPhone" class="form-control" maxlength="30" /><span asp-validation-for="HelpPhone" class="invalid-feedback"></span></div>
+            <div class="form-group"><label asp-for="FinancialRecordRetentionYears">Financial record retention (years)</label><input asp-for="FinancialRecordRetentionYears" class="form-control" type="number" min="1" max="30" /><span asp-validation-for="FinancialRecordRetentionYears" class="invalid-feedback"></span></div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save settings</button>
+        </div>
+    </form>
+
+    @if (User.IsInRole(BomaFiti.Models.AppRoles.SuperAdmin) || User.IsInRole(BomaFiti.Models.AppRoles.Owner))
+    {
+        <form asp-area="Boma" asp-controller="DataRetention" asp-action="Run" method="post" style="margin-top:12px">
+            @Html.AntiForgeryToken()
+            <button class="btn btn-outline" onclick="return confirm('Anonymize eligible former tenants now? This cannot be undone.')">Run tenant anonymisation</button>
+        </form>
+    }
+</div>
+
+<div class="panel panel-accent panel-md" style="margin-top:24px">
+    <div class="panel-head">
+        <div>
+            <h3>
+                <span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-calendar2-check"></i></span>
+                This month's run
+            </h3>
+            <p>The scheduler calls the billing run on the 1st at the time above. You can also run it now.</p>
+        </div>
+    </div>
+
+    @if (lastRun == null)
+    {
+        <p class="cell-muted" style="margin-bottom:16px">No billing run has been recorded yet.</p>
+    }
+    else
+    {
+        <div class="kpi-mini-row" style="margin-bottom:18px">
+            <div class="kpi-card-mini">
+                <i class="bi bi-journal-text"></i>
+                <div><b>@lastRun.PeriodStart.ToString("MMM yyyy")</b><span>Period</span></div>
+            </div>
+            <div class="kpi-card-mini">
+                <i class="bi bi-check2-circle"></i>
+                <div><b>@lastRun.InvoicesCreated</b><span>Created</span></div>
+            </div>
+            <div class="kpi-card-mini">
+                <i class="bi bi-send-check"></i>
+                <div><b>@lastRun.NoticesSent</b><span>Notices sent</span></div>
+            </div>
+            <div class="kpi-card-mini">
+                <i class="bi bi-exclamation-triangle"></i>
+                <div><b>@(lastRun.InvoicesFailed + lastRun.NoticesFailed)</b><span>Problems</span></div>
+            </div>
+        </div>
+        <p class="cell-muted">
+            Status: <b>@lastRun.Status</b> · started @lastRun.StartedAtUtc.ToString("dd MMM yyyy HH:mm") UTC
+            @if (lastRun.CompletedAtUtc != null)
+            {
+                <text> · finished @lastRun.CompletedAtUtc.Value.ToString("dd MMM yyyy HH:mm") UTC</text>
+            }
+        </p>
+        @if (!string.IsNullOrWhiteSpace(lastRun.Notes))
+        {
+            <p class="cell-muted" style="margin-top:8px">@lastRun.Notes</p>
+        }
+    }
+
+    <form asp-action="RunNow" method="post" style="margin-top:18px">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-primary"
+                onclick="return confirm('Run billing for this month now? Invoices will be created and SMS/email notices will be sent automatically.')">
+            <i class="bi bi-play-fill"></i> Run billing now
+        </button>
+    </form>
+</div>

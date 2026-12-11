@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="@ViewData["Description"]" />
+    <title>@ViewData["Title"] | Boma Fiti</title>
+    <link rel="stylesheet" href="~/css/boma-fiti.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="icon" type="image/png" href="~/images/boma-fiti-logo.png" />
+</head>
+<body>
+    <header style="position:sticky;top:0;z-index:100;background:#082c6b;color:white;padding:12px 5%;display:flex;align-items:center;justify-content:space-between;gap:16px">
+        <a href="/" style="color:white;text-decoration:none;font-weight:800;font-size:1.2rem">Boma Fiti</a>
+        <nav style="display:flex;gap:18px;align-items:center">
+            <a href="/account/login" style="color:white">Sign in</a>
+        </nav>
+    </header>
+    @RenderBody()
+    <footer style="background:#071726;color:#ffffffad;padding:24px 5%;text-align:center">Boma Fiti · Property management for Kenya</footer>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

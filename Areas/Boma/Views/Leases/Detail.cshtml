@@ -1,0 +1,260 @@
+@model Trustline.Boma.Models.Lease
+@{
+    ViewData["Title"] = "Lease Detail";
+    var charges = ViewBag.Charges as List<Trustline.Boma.Models.LeaseCharge> ?? new List<Trustline.Boma.Models.LeaseCharge>();
+    var deposit = Model.Deposit;
+    var totalDeductions = deposit != null ? deposit.Deductions.Sum(d => d.ComputedAmount) : 0m;
+}
+
+<a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to leases</a>
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Lease</span>
+        <h1>@Model.Tenant.Name</h1>
+        <p>@Model.Unit.Property.Name, Unit @Model.Unit.UnitNumber</p>
+    </div>
+    <a asp-controller="LeaseCharges" asp-action="Create" asp-route-leaseId="@Model.Id" class="btn btn-light"><i class="bi bi-plus-lg"></i> Add charge</a>
+</div>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="auth-error-banner"><i class="bi bi-exclamation-circle-fill"></i><div>@TempData["ErrorMessage"]</div></div>
+}
+
+<div class="settings-layout">
+
+    <div>
+        <div class="panel panel-accent">
+            <div class="panel-head">
+                <div>
+                    <h3><span class="panel-mini-icon panel-mini-icon-warning"><i class="bi bi-receipt"></i></span> Extra charges</h3>
+                    <p>Mid-month charges added to this lease outside the regular rent.</p>
+                </div>
+            </div>
+
+            @if (charges.Any())
+            {
+                <div class="data-table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Description</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in charges)
+                            {
+                                var isPending = c.Status == Trustline.Boma.Models.LeaseChargeStatus.Pending;
+                                var statusText = c.Status.ToString();
+                                <tr>
+                                    <td><span class="cell-mono">@c.ChargeDate.ToString("dd MMM yyyy")</span></td>
+                                    <td>@c.Description</td>
+                                    <td><span class="cell-mono cell-strong">KSh @c.Amount.ToString("N2")</span></td>
+                                    <td>
+                                        @if (isPending)
+                                        {
+                                            <span class="badge warning">@statusText</span>
+                                        }
+                                        else if (statusText == "Waived")
+                                        {
+                                            <span class="badge neutral">@statusText</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge success">@statusText</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="table-actions">
+                                            @if (isPending)
+                                            {
+                                                <form asp-controller="LeaseCharges" asp-action="Waive" asp-route-id="@c.Id" asp-route-fromLeaseId="@Model.Id" method="post">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="table-action-btn danger" title="Waive"
+                                                            onclick="return confirm('Waive this charge?')"><i class="bi bi-x-circle"></i></button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state">
+                    <i class="bi bi-receipt"></i>
+                    <h3>No extra charges</h3>
+                    <p>Charges you add to this lease will appear here.</p>
+                </div>
+            }
+        </div>
+
+        <div class="panel panel-accent">
+            <div class="panel-head">
+                <div>
+                    <h3><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-shield-lock"></i></span> Deposit</h3>
+                    <p>Amount held, deductions and refund for this lease.</p>
+                </div>
+                @if (deposit != null)
+                {
+                    <span class="badge info">@deposit.Status</span>
+                }
+            </div>
+
+            @if (deposit == null)
+            {
+                <div class="empty-state">
+                    <i class="bi bi-shield-lock"></i>
+                    <h3>No deposit on record</h3>
+                    <p>No deposit has been recorded for this lease.</p>
+                </div>
+            }
+            else
+            {
+                <div class="kpi-mini-row">
+                    <div class="kpi-card-mini">
+                        <i class="bi bi-cash-stack"></i>
+                        <div><b>KSh @deposit.AmountPaid.ToString("N0")</b><span>Paid on @deposit.PaidDate.ToString("dd MMM yyyy")</span></div>
+                    </div>
+                    <div class="kpi-card-mini">
+                        <i class="bi bi-dash-circle"></i>
+                        <div><b>KSh @totalDeductions.ToString("N0")</b><span>Total deductions</span></div>
+                    </div>
+                    <div class="kpi-card-mini">
+                        <i class="bi bi-arrow-return-left"></i>
+                        <div>
+                            <b>@(deposit.Refund != null ? "KSh " + deposit.Refund.AmountRefunded.ToString("N0") : "—")</b>
+                            <span>Refunded</span>
+                        </div>
+                    </div>
+                </div>
+
+                @if (deposit.Deductions.Any())
+                {
+                    <div class="data-table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr><th>Reason</th><th>Basis</th><th>Amount</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var d in deposit.Deductions)
+                                {
+                                    <tr>
+                                        <td>@d.Reason</td>
+                                        <td><span class="cell-muted">@(d.Type == Trustline.Boma.Models.DeductionType.Percentage ? $"{d.Value}%" : "Fixed")</span></td>
+                                        <td><span class="cell-mono cell-strong">KSh @d.ComputedAmount.ToString("N0")</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                @if (deposit.Refund != null)
+                {
+                    <div class="order-date-note" style="margin-top:16px">
+                        <span>Refund</span>
+                        <b>KSh @deposit.Refund.AmountRefunded.ToString("N0")</b>
+                        via @deposit.Refund.Method on @deposit.Refund.RefundedAtUtc.ToString("dd MMM yyyy")
+                    </div>
+                }
+                else if (!Model.IsActive)
+                {
+                    <div class="form-actions">
+                        <a asp-controller="Deposits" asp-action="Process" asp-route-leaseId="@Model.Id" class="btn btn-primary"><i class="bi bi-arrow-return-left"></i> Process deposit refund</a>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="settings-sidebar">
+        <div class="panel panel-sm">
+            <h4 class="panel-mini-title"><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-info-circle"></i></span> Lease details</h4>
+            <div class="order-actions">
+                <div class="order-date-note">
+                    <span>Status</span>
+                    @if (Model.IsActive)
+                    {
+                        <span class="badge success">Active</span>
+                    }
+                    else
+                    {
+                        <span class="badge neutral">Ended</span>
+                    }
+                </div>
+                <div class="order-date-note">
+                    <span>Start date</span>
+                    <b>@Model.StartDate.ToString("dd MMM yyyy")</b>
+                </div>
+                @if (Model.EndDate != null)
+                {
+                    <div class="order-date-note">
+                        <span>End date</span>
+                        <b>@Model.EndDate.Value.ToString("dd MMM yyyy")</b>
+                    </div>
+                }
+                <div class="order-date-note">
+                    <span>Billing day</span>
+                    <b>@Model.BillingDay of each month</b>
+                </div>
+            </div>
+        </div>
+
+        @if (Model.IsActive)
+{
+    <div class="panel panel-sm">
+        <h4 class="panel-mini-title"><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-receipt"></i></span> Billing</h4>
+        <p>Lease status: <b>@Model.Status</b></p>
+        <form asp-action="SetStatus" asp-route-id="@Model.Id" method="post" style="display:flex;gap:8px;flex-wrap:wrap">
+            @Html.AntiForgeryToken()
+            <button name="status" value="NoticeGiven" class="btn btn-outline btn-sm">Mark notice given</button>
+            <button name="status" value="Renewed" class="btn btn-outline btn-sm">Mark renewed</button>
+            @if (Model.Status != Trustline.Boma.Models.LeaseStatus.Active) { <button name="status" value="Active" class="btn btn-outline btn-sm">Mark active</button> }
+        </form>
+        <p class="panel-mini-body" style="margin-bottom:12px">Creates this lease's invoice for the current month: the month's rent, due on your billing due day.</p>
+        <form asp-controller="Invoices" asp-action="GenerateForLease" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="leaseId" value="@Model.Id" />
+            <button type="submit" class="btn btn-primary btn-block"
+                    onclick="return confirm('Generate the invoice for the current month?')">
+                <i class="bi bi-receipt"></i> Generate this month's invoice
+            </button>
+        </form>
+
+        <a asp-controller="Payments" asp-action="Create" asp-route-leaseId="@Model.Id"
+   class="btn btn-outline btn-block" style="margin-top:8px">
+    <i class="bi bi-credit-card"></i> Record a payment
+        </a>
+    </div>
+
+
+
+    <div class="panel panel-sm danger-panel">
+        <h4 class="panel-mini-title"><span class="panel-mini-icon panel-mini-icon-warning"><i class="bi bi-exclamation-triangle"></i></span> End lease</h4>
+        <p class="panel-mini-body" style="margin-bottom:12px">Ending the lease marks the unit as vacant. This can't be undone.</p>
+        <form asp-action="EndLease" asp-route-id="@Model.Id" method="post">
+            @Html.AntiForgeryToken()
+            <label style="display:block;margin-bottom:10px"><input type="checkbox" name="keepOutstandingDebt" value="true" /> If there is an unpaid balance, end the lease and keep it as outstanding debt.</label>
+            <button type="submit" class="btn btn-outline-danger btn-block"
+                    onclick="return confirm('End this lease? The unit will be marked vacant. The deposit settlement can be recorded below.')"><i class="bi bi-box-arrow-right"></i> End lease</button>
+        </form>
+    </div>
+}
+    </div>
+</div>

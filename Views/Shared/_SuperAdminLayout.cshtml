@@ -1,0 +1,208 @@
+@inject BomaFiti.Authorization.IPermissionService Permissions
+@{
+    var isSuperAdmin = User.IsInRole(BomaFiti.Models.AppRoles.SuperAdmin);
+    var readLevel = BomaFiti.Authorization.AccessLevels.Read;
+
+    // The sidebar shows a console section only if the person can open it.
+    // SuperAdmin short-circuits, so only platform admins cost a lookup.
+    var canCompanies   = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "companies", readLevel);
+    var canSmsAccounts = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "sms-accounts", readLevel);
+    var canShop        = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "shop", readLevel);
+    var canOrders      = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "orders", readLevel);
+    var canEnquiries   = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "enquiries", readLevel);
+
+    var roleLabel = isSuperAdmin ? "SuperAdmin" : "Platform admin";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] | Boma Fiti Administration</title>
+        <link rel="stylesheet" href="~/css/dashboard.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+</head>
+<body class="app-body">
+    <div class="admin-shell">
+
+        <aside class="sidebar">
+            <a href="/" class="sidebar-brand" style="text-decoration:none;">
+                <img src="~/images/boma-fiti-logo.png" alt="Boma Fiti" />
+                <div class="sidebar-brand-text">
+                    <h2>Boma Fiti</h2>
+                    <span>Platform Administration</span>
+                </div>
+            </a>
+
+             <nav class="sidebar-nav">
+
+                <span class="sidebar-section-label">Platform</span>
+                <a asp-area="SuperAdmin" asp-controller="Overview" asp-action="Index"
+                   class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Overview" ? "active" : "")">
+                    <i class="bi bi-speedometer2"></i> Overview
+                </a>
+                @if (canCompanies)
+                {
+                    <a asp-area="SuperAdmin" asp-controller="Companies" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Companies" ? "active" : "")">
+                        <i class="bi bi-building"></i> Companies
+                    </a>
+                }
+                @if (canSmsAccounts)
+                {
+                    <a asp-area="SuperAdmin" asp-controller="SmsAccounts" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "SmsAccounts" ? "active" : "")">
+                        <i class="bi bi-chat-square-text-fill"></i> SMS Accounts
+                    </a>
+                }
+
+                @if (canShop || canOrders || canEnquiries)
+                {
+                    <span class="sidebar-section-label">Catalogue &amp; Sales</span>
+
+                    if (canShop)
+                    {
+                        <a asp-area="SuperAdmin" asp-controller="Shop" asp-action="Index"
+                           class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Shop" ? "active" : "")">
+                            <i class="bi bi-shop"></i> Shop
+                        </a>
+                    }
+                    if (canOrders)
+                    {
+                        <a asp-area="SuperAdmin" asp-controller="Orders" asp-action="Index"
+                           class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Orders" ? "active" : "")">
+                            <i class="bi bi-receipt"></i> Orders
+                        </a>
+                    }
+                    if (canEnquiries)
+                    {
+                        <a asp-area="SuperAdmin" asp-controller="Enquiries" asp-action="Index"
+                           class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Enquiries" ? "active" : "")">
+                            <i class="bi bi-envelope-fill"></i> Enquiries
+                        </a>
+                    }
+                }
+
+                @* These stay SuperAdmin-only in code, not behind a toggle. *@
+                @if (isSuperAdmin)
+                {
+                    <span class="sidebar-section-label">Account</span>
+                    <a asp-area="SuperAdmin" asp-controller="Settings" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Settings" ? "active" : "")">
+                        <i class="bi bi-sliders"></i> Platform Settings
+                    </a>
+                    <a asp-area="SuperAdmin" asp-controller="Airtime" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Airtime" ? "active" : "")">
+                        <i class="bi bi-phone-fill"></i> Airtime (Own Account)
+                    </a>
+                    <a asp-area="SuperAdmin" asp-controller="MpesaReconciliation" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "MpesaReconciliation" ? "active" : "")">
+                        <i class="bi bi-exclamation-diamond-fill"></i> M-Pesa Reconciliation
+                    </a>
+                    <a asp-area="SuperAdmin" asp-controller="Staff" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Staff" ? "active" : "")">
+                        <i class="bi bi-person-badge-fill"></i> Staff
+                    </a>
+                    <a asp-area="Dashboard" asp-controller="Overview" asp-action="Index" class="sidebar-link">
+                        <i class="bi bi-briefcase-fill"></i> My Company
+                    </a>
+                }
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-role-chip">
+                    <i class="bi bi-shield-lock-fill"></i> @roleLabel
+                </div>
+                Boma Fiti Platform Owner Console
+            </div>
+        </aside>
+
+        <div class="app-main">
+            <header class="topbar">
+                <div class="topbar-title">
+                    <h1>@ViewData["Title"]</h1>
+                    <span>Internal operator console</span>
+                </div>
+
+                <div class="topbar-actions">
+                    <div class="user-menu">
+                        <div class="topbar-user">
+                            <div class="topbar-user-avatar">@(User.Identity?.Name?.Substring(0, 1).ToUpper())</div>
+                            <div class="topbar-user-info">
+                                <b>@User.Identity?.Name</b>
+                                <span>@roleLabel</span>
+                            </div>
+                            <i class="bi bi-chevron-down" style="font-size:11px;color:var(--text-light);"></i>
+                        </div>
+                        <div class="user-menu-dropdown">
+                            <div class="user-menu-dropdown-inner">
+                                <div class="user-menu-header">
+                                    <b>@User.Identity?.Name</b>
+                                    <span>@roleLabel</span>
+                                </div>
+                                <a href="/account/edit-profile" class="user-menu-item">
+                                    <i class="bi bi-person-fill"></i> Edit Profile
+                                </a>
+                                <a href="/account/change-password" class="user-menu-item">
+                                    <i class="bi bi-key-fill"></i> Change Password
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <form asp-controller="Account" asp-action="Logout" asp-area="" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline">
+                            <i class="bi bi-box-arrow-right"></i> Sign Out
+                        </button>
+                    </form>
+                </div>
+            </header>
+
+            <main class="app-content">
+                @RenderBody()
+            </main>
+        </div>
+
+    </div>
+
+    <script>
+        (function () {
+            // Give the topbar a shadow once page content scrolls beneath it,
+            // so the fixed surface reads as sitting above the page rather
+            // than floating with no relationship to it.
+            var topbar = document.querySelector('.topbar');
+            if (topbar) {
+                var onScroll = function () {
+                    topbar.classList.toggle('is-scrolled', window.scrollY > 4);
+                };
+                window.addEventListener('scroll', onScroll, { passive: true });
+                onScroll();
+            }
+
+            // Animate any .count-up KPI value from 0 to its data-count value
+            // on first paint. No-ops on pages that don't use it, and skips
+            // straight to the final value if the user has motion reduced.
+            var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            document.querySelectorAll('.count-up[data-count]').forEach(function (el) {
+                var target = parseInt(el.getAttribute('data-count'), 10);
+                if (isNaN(target)) return;
+                if (reduceMotion) { el.textContent = target; return; }
+
+                var duration = 700, start = null;
+                function step(ts) {
+                    if (!start) start = ts;
+                    var progress = Math.min((ts - start) / duration, 1);
+                    var eased = 1 - Math.pow(1 - progress, 3);
+                    el.textContent = Math.round(eased * target);
+                    if (progress < 1) requestAnimationFrame(step);
+                    else el.textContent = target;
+                }
+                requestAnimationFrame(step);
+            });
+        })();
+    </script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

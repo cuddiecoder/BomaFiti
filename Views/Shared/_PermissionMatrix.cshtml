@@ -1,0 +1,101 @@
+@using BomaFiti.Authorization
+@model BomaFiti.Models.PermissionMatrixViewModel
+
+@if (!Model.Modules.Any())
+{
+    <p class="perm-empty">@(Model.EmptyMessage ?? "There is nothing to grant yet.")</p>
+}
+else
+{
+    <div class="perm-matrix" id="permMatrix">
+        @foreach (var module in Model.Modules)
+        {
+            <section class="perm-module">
+                <header class="perm-module-head">
+                    <h4>@module.Label</h4>
+                    <div class="perm-quick">
+                        <button type="button" data-preset="full">Full access</button>
+                        <button type="button" data-preset="read">Read only</button>
+                        <button type="button" data-preset="none">None</button>
+                    </div>
+                </header>
+
+                <table class="perm-table">
+                    <thead>
+                        <tr><th>Area</th><th>Read</th><th>Write</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var area in module.Areas)
+                    {
+                        var readKey = $"{module.Key}:{area.Key}:read";
+                        var writeKey = $"{module.Key}:{area.Key}:write";
+
+                        <tr>
+                            <td>@area.Label</td>
+                            <td class="perm-cell">
+                                @* Only the boxes an area offers are shown. A send page has
+                                   nothing to read; a report has nothing to write. *@
+                                @if ((area.Offers & AccessLevels.Read) != 0)
+                                {
+                                    <input type="checkbox" name="Grants" value="@readKey" data-level="read"
+                                           checked="@Model.Granted.Contains(readKey)" />
+                                }
+                                else
+                                {
+                                    <span class="perm-na">&mdash;</span>
+                                }
+                            </td>
+                            <td class="perm-cell">
+                                @if ((area.Offers & AccessLevels.Write) != 0)
+                                {
+                                    <input type="checkbox" name="Grants" value="@writeKey" data-level="write"
+                                           checked="@Model.Granted.Contains(writeKey)" />
+                                }
+                                else
+                                {
+                                    <span class="perm-na">&mdash;</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </section>
+        }
+    </div>
+
+    <script>
+    (function () {
+        var root = document.getElementById('permMatrix');
+        if (!root) return;
+
+        function box(row, level) {
+            return row.querySelector('input[data-level="' + level + '"]');
+        }
+
+        // Write includes Read: ticking Write ticks Read, unticking Read
+        // unticks Write. The server enforces the same rule regardless.
+        root.addEventListener('change', function (e) {
+            var input = e.target;
+            if (input.type !== 'checkbox') return;
+
+            var row = input.closest('tr');
+            var read = box(row, 'read');
+            var write = box(row, 'write');
+
+            if (input.dataset.level === 'write' && input.checked && read) read.checked = true;
+            if (input.dataset.level === 'read' && !input.checked && write) write.checked = false;
+        });
+
+        root.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-preset]');
+            if (!btn) return;
+
+            var preset = btn.dataset.preset;
+            btn.closest('.perm-module').querySelectorAll('input[type=checkbox]').forEach(function (i) {
+                i.checked = preset === 'full' || (preset === 'read' && i.dataset.level === 'read');
+            });
+        });
+    })();
+    </script>
+}

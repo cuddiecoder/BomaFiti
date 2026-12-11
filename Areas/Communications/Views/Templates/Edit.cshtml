@@ -1,0 +1,78 @@
+@model BomaFiti.Models.SmsTemplateViewModel
+@{
+    ViewData["Title"] = "Edit Template";
+}
+
+<div class="panel" style="max-width:600px;">
+    <div class="panel-head" style="margin-bottom:18px;">
+        <div>
+            <h3>Edit Template</h3>
+            @if (Model.TimesUsed > 0)
+            {
+                <p>Used @Model.TimesUsed time(s)@(Model.LastUsedAtUtc != null ? $", last on {Model.LastUsedAtUtc:dd MMM yyyy}" : "").</p>
+            }
+        </div>
+    </div>
+
+    <form asp-action="Edit" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="auth-error-banner">
+                @Html.ValidationSummary(false)
+            </div>
+        }
+
+        <div class="form-group">
+            <label asp-for="Name"></label>
+            <input asp-for="Name" class="form-control" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Body">Message</label>
+            <textarea asp-for="Body" class="form-control" rows="6" id="bodyInput"></textarea>
+            <div class="compose-meter">
+                <span id="charCount">0 characters</span>
+                <span id="segmentCount">1 SMS</span>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">
+            <i class="bi bi-check-lg"></i> Save Changes
+        </button>
+    </form>
+
+    <p style="margin-top:20px;"><a asp-action="Index">&larr; Back to Templates</a></p>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const input = document.getElementById('bodyInput');
+    const elChars = document.getElementById('charCount');
+    const elSegs = document.getElementById('segmentCount');
+
+    function update() {
+        const text = input.value;
+        let isUnicode = false;
+        for (const ch of text) {
+            if (ch.charCodeAt(0) > 127 && !'£¤¥§¿äöñüàéèùìòÇØøÅåÆæßÉΔΦΓΛΩΠΨΣΘΞ'.includes(ch)) {
+                isUnicode = true; break;
+            }
+        }
+        const n = text.length;
+        const single = isUnicode ? 70 : 160;
+        const multi = isUnicode ? 67 : 153;
+        const segs = n === 0 ? 1 : (n <= single ? 1 : Math.ceil(n / multi));
+
+        elChars.textContent = n + ' characters';
+        elSegs.textContent = segs + (segs === 1 ? ' SMS' : ' SMS parts');
+    }
+
+    input.addEventListener('input', update);
+    update();
+})();
+</script>
+}

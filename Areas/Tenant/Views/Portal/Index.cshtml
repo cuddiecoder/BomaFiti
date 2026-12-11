@@ -1,0 +1,60 @@
+@model TenantPortalViewModel
+@{
+    ViewData["Title"] = "My tenancy";
+}
+
+<h1>Welcome, @Model.TenantName</h1>
+<p class="text-muted">Your tenancy information, invoices and recorded payments.</p>
+
+<section class="panel mb-4">
+    <h2 class="h5">Current home</h2>
+    @if (Model.PropertyName is not null)
+    {
+        <p class="mb-0">@Model.PropertyName · Unit @Model.UnitNumber</p>
+    }
+    else
+    {
+        <p class="mb-0">No active lease is linked to this account. Contact your property manager for help.</p>
+    }
+</section>
+
+<section class="panel mb-4">
+    <h2 class="h5">Current balance</h2>
+    <p class="mb-0">KSh @Model.CurrentBalance.ToString("N2")</p>
+</section>
+
+<section class="panel mb-4">
+    <h2 class="h5">Invoices</h2>
+    @if (Model.Invoices.Count == 0)
+    {
+        <p class="mb-0">There are no invoices to show.</p>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table">
+            <thead><tr><th>Invoice</th><th>Due</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead>
+            <tbody>@foreach (var invoice in Model.Invoices)
+            {
+                <tr><td>@invoice.InvoiceNumber</td><td>@invoice.DueDate.ToString("d MMM yyyy")</td><td>KSh @invoice.TotalAmount.ToString("N2")</td><td>KSh @invoice.AmountPaid.ToString("N2")</td><td>KSh @((invoice.TotalAmount - invoice.AmountPaid).ToString("N2"))</td><td>@invoice.Status</td></tr>
+            }</tbody>
+        </table></div>
+    }
+</section>
+
+<section class="panel">
+    <h2 class="h5">Payments</h2>
+    @if (Model.Payments.Count == 0)
+    {
+        <p class="mb-0">There are no recorded payments to show.</p>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table">
+            <thead><tr><th>Receipt</th><th>Date</th><th>Method</th><th>Amount</th></tr></thead>
+            <tbody>@foreach (var payment in Model.Payments)
+            {
+                <tr><td>@payment.ReceiptNumber</td><td>@payment.ReceivedDate.ToString("d MMM yyyy")</td><td>@payment.Method</td><td>KSh @payment.Amount.ToString("N2")</td></tr>
+            }</tbody>
+        </table></div>
+    }
+</section>

@@ -1,0 +1,160 @@
+@model BomaFiti.Areas.Boma.Controllers.ArrearsViewModel
+@{
+    ViewData["Title"] = "Arrears and Aging";
+    var report = Model.Report;
+}
+
+<a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to reports</a>
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti billing</span>
+        <h1>Arrears and aging</h1>
+        <p>Everything unpaid as at @report.AsOf.ToString("dd MMM yyyy"), split by how many days past its due date.</p>
+    </div>
+    <a asp-action="ArrearsCsv"
+       asp-route-propertyId="@Model.PropertyId"
+       asp-route-q="@Model.Q"
+       asp-route-overdueOnly="@(Model.OverdueOnly ? "true" : null)"
+       class="btn btn-light"><i class="bi bi-download"></i> Export to Excel</a>
+</div>
+
+<form method="get" asp-action="Arrears" class="toolbar-row boma-filter-row">
+    <div class="toolbar-filters">
+        <div class="toolbar-search">
+            <i class="bi bi-search"></i>
+            <input type="search" name="q" value="@Model.Q" placeholder="Tenant, phone, unit or property" autocomplete="off" />
+        </div>
+
+        <select name="propertyId" class="form-control toolbar-filter">
+            <option value="">All properties</option>
+            @foreach (var p in Model.Properties)
+            {
+                <option value="@p.Id" selected="@(Model.PropertyId == p.Id)">@p.Name</option>
+            }
+        </select>
+
+        <label class="form-check" style="margin:0">
+            <input type="checkbox" name="overdueOnly" value="true" @(Model.OverdueOnly ? "checked" : "") />
+            Overdue only
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-funnel"></i> Filter</button>
+        @if (Model.IsFiltered)
+        {
+            <a asp-action="Arrears" class="btn btn-outline btn-sm">Clear</a>
+        }
+    </div>
+</form>
+
+@if (!report.Rows.Any())
+{
+    <div class="empty-state">
+        <i class="bi bi-check2-circle"></i>
+        <h3>@(Model.IsFiltered ? "No results for these filters" : "Nothing is outstanding")</h3>
+        <p>
+            @if (Model.IsFiltered)
+            {
+                <text>Try different filters, or clear them to see everyone who owes.</text>
+            }
+            else
+            {
+                <text>Every issued invoice has been paid.</text>
+            }
+        </p>
+    </div>
+}
+else
+{
+    <div class="kpi-mini-row">
+        <div class="kpi-card-mini">
+            <i class="bi bi-wallet2"></i>
+            <div><b>KSh @report.Total.ToString("N2")</b><span>Total outstanding</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-exclamation-circle"></i>
+            <div><b>KSh @report.TotalOverdue.ToString("N2")</b><span>Past due</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-people"></i>
+            <div><b>@report.TenantsOverdue</b><span>Tenants past due</span></div>
+        </div>
+    </div>
+
+    <div class="data-table-wrap data-table-wrap-accent" style="overflow-x:auto">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Tenant</th>
+                    <th>Property / Unit</th>
+                    <th class="num">Current</th>
+                    <th class="num">1-30</th>
+                    <th class="num">31-60</th>
+                    <th class="num">61-90</th>
+                    <th class="num">Over 90</th>
+                    <th class="num">Total</th>
+                    <th class="num">Credit</th>
+                    <th>Oldest due</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in report.Rows)
+                {
+                    <tr>
+                        <td>
+                            <span class="cell-strong">@r.TenantName</span>
+                            @if (!r.LeaseActive) { <span class="badge neutral">Ended</span> }
+                            <span class="cell-sub">@r.TenantPhone</span>
+                        </td>
+                        <td>
+                            <span class="cell-strong">@r.PropertyName</span>
+                            <span class="cell-sub">Unit @r.UnitNumber</span>
+                        </td>
+                        <td class="num"><span class="cell-mono">@(r.Current > 0 ? r.Current.ToString("N2") : "-")</span></td>
+                        <td class="num"><span class="cell-mono">@(r.Days1To30 > 0 ? r.Days1To30.ToString("N2") : "-")</span></td>
+                        <td class="num"><span class="cell-mono">@(r.Days31To60 > 0 ? r.Days31To60.ToString("N2") : "-")</span></td>
+                        <td class="num"><span class="cell-mono @(r.Days61To90 > 0 ? "text-danger" : "")">@(r.Days61To90 > 0 ? r.Days61To90.ToString("N2") : "-")</span></td>
+                        <td class="num"><span class="cell-mono @(r.Over90 > 0 ? "text-danger" : "")">@(r.Over90 > 0 ? r.Over90.ToString("N2") : "-")</span></td>
+                        <td class="num"><span class="cell-mono cell-strong">@r.Total.ToString("N2")</span></td>
+                        <td class="num"><span class="cell-mono @(r.Credit > 0 ? "text-success" : "")">@(r.Credit > 0 ? r.Credit.ToString("N2") : "-")</span></td>
+                        <td>
+                            <span class="cell-mono">@r.OldestDueDate.ToString("dd MMM yyyy")</span>
+                            @if (r.MaxDaysOverdue > 0)
+                            {
+                                <span class="cell-sub">@r.MaxDaysOverdue day@(r.MaxDaysOverdue == 1 ? "" : "s") late</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <a asp-controller="Leases" asp-action="Detail" asp-route-id="@r.LeaseId" class="table-action-btn" title="Open the lease">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a asp-controller="Payments" asp-action="Create" asp-route-leaseId="@r.LeaseId" class="table-action-btn" title="Record a payment">
+                                    <i class="bi bi-credit-card"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="2" style="font-weight:700;background:var(--light)">Total (@report.Rows.Count @(report.Rows.Count == 1 ? "tenant" : "tenants"))</td>
+                    <td class="num" style="font-weight:700;background:var(--light)"><span class="cell-mono">@report.TotalCurrent.ToString("N2")</span></td>
+                    <td class="num" style="font-weight:700;background:var(--light)"><span class="cell-mono">@report.Total1To30.ToString("N2")</span></td>
+                    <td class="num" style="font-weight:700;background:var(--light)"><span class="cell-mono">@report.Total31To60.ToString("N2")</span></td>
+                    <td class="num" style="font-weight:700;background:var(--light)"><span class="cell-mono">@report.Total61To90.ToString("N2")</span></td>
+                    <td class="num" style="font-weight:700;background:var(--light)"><span class="cell-mono">@report.TotalOver90.ToString("N2")</span></td>
+                    <td class="num" style="font-weight:700;background:var(--light)"><span class="cell-mono">@report.Total.ToString("N2")</span></td>
+                    <td class="num" style="font-weight:700;background:var(--light)"><span class="cell-mono">@report.TotalCredit.ToString("N2")</span></td>
+                    <td colspan="2" style="background:var(--light)"></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <p class="panel-mini-body" style="margin-top:12px">
+        An invoice is "current" until its due date has passed. Credit is money received that has not been applied to an invoice yet.
+    </p>
+}

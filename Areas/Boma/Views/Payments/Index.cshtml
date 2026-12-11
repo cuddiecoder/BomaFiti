@@ -1,0 +1,211 @@
+@using BomaModels = Trustline.Boma.Models
+@model BomaFiti.Areas.Boma.Controllers.PaymentsIndexViewModel
+@{
+    ViewData["Title"] = "Payments";
+}
+
+<div class="module-hero boma">
+    <div class="module-hero-text">
+        <span class="tag">Boma Fiti billing</span>
+        <h1>Payments</h1>
+        <p>Every payment received, applied to invoices oldest first. A mistake is reversed, never deleted.</p>
+    </div>
+    <a asp-action="ExportCsv" asp-route-q="@Model.Q" asp-route-method="@Model.Method" asp-route-status="@Model.Status" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")" asp-route-propertyId="@Model.PropertyId" asp-route-unitTypeId="@Model.UnitTypeId" class="btn btn-outline"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a>
+    <a asp-action="Create" class="btn btn-light"><i class="bi bi-plus-lg"></i> Record a payment</a>
+</div>
+
+@if (TempData["StatusMessage"] != null)
+{
+    <div class="auth-error-banner auth-error-banner-success">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>@TempData["StatusMessage"]</div>
+    </div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="auth-error-banner">
+        <i class="bi bi-x-octagon-fill"></i>
+        <div>@TempData["ErrorMessage"]</div>
+    </div>
+}
+
+<form method="get" asp-action="Index" class="toolbar-row boma-filter-row">
+    <div class="toolbar-filters">
+        <div class="toolbar-search">
+            <i class="bi bi-search"></i>
+            <input type="search" name="q" value="@Model.Q" placeholder="Receipt, M-Pesa code, tenant, unit or phone" autocomplete="off" />
+        </div>
+
+        <select name="method" class="form-control toolbar-filter">
+            <option value="">All methods</option>
+            <option value="Mpesa" selected="@(Model.Method == BomaModels.PaymentMethod.Mpesa)">M-Pesa</option>
+            <option value="Bank" selected="@(Model.Method == BomaModels.PaymentMethod.Bank)">Bank</option>
+            <option value="Cash" selected="@(Model.Method == BomaModels.PaymentMethod.Cash)">Cash</option>
+            <option value="Cheque" selected="@(Model.Method == BomaModels.PaymentMethod.Cheque)">Cheque</option>
+            <option value="Other" selected="@(Model.Method == BomaModels.PaymentMethod.Other)">Other</option>
+        </select>
+
+        <select name="status" class="form-control toolbar-filter">
+            <option value="">All statuses</option>
+            <option value="Posted" selected="@(Model.Status == BomaModels.PaymentStatus.Posted)">Posted</option>
+            <option value="Reversed" selected="@(Model.Status == BomaModels.PaymentStatus.Reversed)">Reversed</option>
+        </select>
+        <select name="propertyId" class="form-control toolbar-filter"><option value="">All properties</option>@foreach (var p in (List<Trustline.Boma.Models.Property>)ViewBag.Properties) { <option value="@p.Id" selected="@(Model.PropertyId == p.Id)">@p.Name</option> }</select>
+        <select name="unitTypeId" class="form-control toolbar-filter"><option value="">All house types</option>@foreach (var t in (List<Trustline.Boma.Models.UnitType>)ViewBag.UnitTypes) { <option value="@t.Id" selected="@(Model.UnitTypeId == t.Id)">@t.Name</option> }</select>
+
+        <input type="date" name="from" class="form-control toolbar-filter" title="Received from"
+               value="@Model.From?.ToString("yyyy-MM-dd")" />
+        <input type="date" name="to" class="form-control toolbar-filter" title="Received up to"
+               value="@Model.To?.ToString("yyyy-MM-dd")" />
+
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-funnel"></i> Filter</button>
+        @if (Model.IsFiltered)
+        {
+            <a asp-action="Index" data-clear-boma-filters class="btn btn-outline btn-sm">Clear</a>
+        }
+    </div>
+</form>
+
+@if (Model.TotalCount == 0)
+{
+    <div class="empty-state">
+        <i class="bi bi-credit-card"></i>
+        <h3>@(Model.IsFiltered ? "No payments match these filters" : "No payments yet")</h3>
+        <p>
+            @if (Model.IsFiltered)
+            {
+                <text>Try different filters, or clear them to see every payment.</text>
+            }
+            else
+            {
+                <text>Payments you record appear here with their receipt numbers.</text>
+            }
+        </p>
+    </div>
+}
+else
+{
+    <div class="kpi-mini-row">
+        <div class="kpi-card-mini">
+            <i class="bi bi-receipt"></i>
+            <div><b>@Model.TotalCount</b><span>Payments in this view</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-cash-stack"></i>
+            <div><b>KSh @Model.Collected.ToString("N2")</b><span>Collected, reversals excluded</span></div>
+        </div>
+        <div class="kpi-card-mini">
+            <i class="bi bi-arrow-counterclockwise"></i>
+            <div><b>@Model.ReversedCount</b><span>Reversed</span></div>
+        </div>
+    </div>
+
+    <div class="data-table-wrap data-table-wrap-accent">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Receipt</th>
+                    <th>Date</th>
+                    <th>Tenant</th>
+                    <th>Method</th>
+                    <th>Reference</th>
+                    <th class="num">Amount</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Items)
+                {
+                    var reversed = p.Status == BomaModels.PaymentStatus.Reversed;
+                    var methodLabel = p.Method switch
+                    {
+                        BomaModels.PaymentMethod.Mpesa => "M-Pesa",
+                        BomaModels.PaymentMethod.Bank => "Bank",
+                        BomaModels.PaymentMethod.Cash => "Cash",
+                        BomaModels.PaymentMethod.Cheque => "Cheque",
+                        _ => "Other"
+                    };
+
+                    <tr style="@(reversed ? "opacity:.6" : "")">
+                        <td><span class="cell-mono cell-strong">@p.ReceiptNumber</span></td>
+                        <td><span class="cell-mono">@p.ReceivedDate.ToString("dd MMM yyyy")</span></td>
+                        <td>
+                            @if (p.Lease != null)
+                            {
+                                <span class="cell-strong">@p.Lease.Tenant.Name</span>
+                                <span class="cell-sub">@p.Lease.Unit.Property.Name, unit @p.Lease.Unit.UnitNumber</span>
+                            }
+                            else
+                            {
+                                <span class="badge warning">Unmatched</span>
+                                <span class="cell-sub">@(p.PayerName ?? p.PayerPhone ?? p.AccountReference)</span>
+                            }
+                        </td>
+                        <td><span class="badge info">@methodLabel</span></td>
+                        <td><span class="cell-mono">@p.ExternalReference</span></td>
+                        <td class="num">
+                            <span class="cell-mono cell-strong">KSh @p.Amount.ToString("N2")</span>
+                            @if (!reversed && p.UnallocatedAmount > 0)
+                            {
+                                <span class="cell-sub">Credit KSh @p.UnallocatedAmount.ToString("N2")</span>
+                            }
+                        </td>
+                        <td>
+                            @if (reversed)
+                            {
+                                <span class="badge neutral"><i class="bi bi-arrow-counterclockwise"></i> Reversed</span>
+                                <span class="cell-sub">@p.ReversalReason</span>
+                            }
+                            else
+                            {
+                                <span class="badge success"><i class="bi bi-check2-circle"></i> Posted</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <a asp-action="Receipt" asp-route-id="@p.Id" class="table-action-btn" title="View payment receipt" aria-label="View payment receipt">
+                                    <i class="bi bi-receipt"></i>
+                                </a>
+                                @if (!reversed)
+                                {
+                                    <form asp-action="Reverse" method="post">
+                                        <input type="hidden" name="id" value="@p.Id" />
+                                        <input type="hidden" name="reason" value="" />
+                                        <button type="submit" class="table-action-btn danger" title="Reverse this payment"
+                                                onclick="var r = prompt('Why is this payment being reversed? (at least 5 characters)'); if (!r || r.trim().length < 5) { return false; } this.form.reason.value = r.trim(); return confirm('Reverse this payment? The invoices it paid will be open again.');">
+                                            <i class="bi bi-arrow-counterclockwise"></i>
+                                        </button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="toolbar-row" style="margin-top:16px">
+            <span class="cell-muted">Page @Model.Page of @Model.TotalPages</span>
+            <div class="toolbar-filters" style="justify-content:flex-end">
+                @if (Model.Page > 1)
+                {
+                    <a asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-q="@Model.Q"
+                       asp-route-method="@Model.Method" asp-route-status="@Model.Status"
+                       asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")"
+                       class="btn btn-outline btn-sm"><i class="bi bi-chevron-left"></i> Previous</a>
+                }
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-q="@Model.Q"
+                       asp-route-method="@Model.Method" asp-route-status="@Model.Status"
+                       asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")"
+                       class="btn btn-outline btn-sm">Next <i class="bi bi-chevron-right"></i></a>
+                }
+            </div>
+        </div>
+    }
+}

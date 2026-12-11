@@ -1,0 +1,99 @@
+@model Trustline.Boma.Models.Lease
+@{
+    var tenants = (List<Trustline.Boma.Models.Tenant>)ViewBag.Tenants;
+    var units = (List<Trustline.Boma.Models.Unit>)ViewBag.Units;
+    ViewData["Title"] = "New Lease";
+}
+
+<a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to leases</a>
+
+@if (!tenants.Any())
+{
+    <div class="empty-state">
+        <i class="bi bi-people"></i>
+        <h3>No tenants yet</h3>
+        <p>A lease needs a tenant. Add one first, then come back to create the lease.</p>
+        <a asp-controller="Tenants" asp-action="Create" class="btn btn-primary" style="margin-top:20px"><i class="bi bi-person-plus"></i> Add a tenant</a>
+    </div>
+}
+else if (!units.Any())
+{
+    <div class="empty-state">
+        <i class="bi bi-door-closed"></i>
+        <h3>No vacant units available</h3>
+        <p>All units are either occupied or none exist yet.</p>
+    </div>
+}
+else
+{
+    <div class="panel panel-accent panel-md">
+        <div class="panel-head">
+            <div>
+                <h3><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-file-earmark-plus"></i></span> New lease</h3>
+                <p>Assign a tenant to a vacant unit. The unit is marked occupied once the lease is saved.</p>
+            </div>
+        </div>
+
+        <form asp-action="Create" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+
+            <div class="form-section-label">Tenant &amp; unit</div>
+
+            <div class="form-group">
+                <label asp-for="TenantId" class="form-required">Tenant</label>
+                <select asp-for="TenantId" class="form-control">
+                    <option value="">-- Select tenant --</option>
+                    @foreach (var t in tenants)
+                    {
+                        <option value="@t.Id">@t.Name</option>
+                    }
+                </select>
+                <span asp-validation-for="TenantId" class="invalid-feedback"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="UnitId" class="form-required">Unit</label>
+                <select asp-for="UnitId" class="form-control">
+                    <option value="">-- Select unit --</option>
+                    @foreach (var u in units)
+                    {
+                        var rent = u.MonthlyRentOverride ?? u.UnitType.DefaultRent;
+                        <option value="@u.Id">@u.Property.Name — @u.UnitNumber (@u.UnitType.Name, KSh @rent.ToString("N0")/mo)</option>
+                    }
+                </select>
+                <span class="field-hint">Only vacant units are listed.</span>
+                <span asp-validation-for="UnitId" class="invalid-feedback"></span>
+            </div>
+
+            <div class="form-section-label">Term &amp; billing</div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label asp-for="StartDate" class="form-required">Start date</label>
+                    <input asp-for="StartDate" class="form-control" type="date" />
+                    <span asp-validation-for="StartDate" class="invalid-feedback"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="BillingDay" class="form-required">Billing day</label>
+                    <input asp-for="BillingDay" class="form-control" type="number" min="1" max="28" placeholder="1 - 28" />
+                    <span class="field-hint">Day of the month invoices are generated.</span>
+                    <span asp-validation-for="BillingDay" class="invalid-feedback"></span>
+                </div>
+            </div>
+
+            <div class="form-section-label">Deposit</div>
+
+            <div class="form-group">
+                <label asp-for="DepositAmount">Deposit amount (KSh)</label>
+                <input asp-for="DepositAmount" class="form-control" type="number" step="0.01" min="0" placeholder="e.g. 15000" />
+                <span asp-validation-for="DepositAmount" class="invalid-feedback"></span>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save lease</button>
+                <a asp-action="Index" class="btn btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+}

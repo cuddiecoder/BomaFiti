@@ -1,0 +1,19 @@
+@model BomaFiti.Areas.Boma.Controllers.RentRollViewModel
+@{
+    ViewData["Title"] = "Rent Roll";
+    var totalRent = Model.Rows.Sum(r => r.Rent);
+    var totalBalance = Model.Rows.Sum(r => r.Balance);
+}
+<a asp-action="Index" class="back-link">Back to reports</a>
+<div class="module-hero boma">
+    <div class="module-hero-text"><span class="tag">Boma Fiti portfolio</span><h1>Rent roll</h1><p>Units, current tenants, monthly rent and outstanding balance.</p></div>
+    <a asp-action="RentRollCsv" asp-route-propertyId="@Model.PropertyId" class="btn btn-light"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a>
+</div>
+<form method="get" asp-action="RentRoll" class="toolbar-row boma-filter-row">
+    <label>Property <select name="propertyId"><option value="">All properties</option>@foreach (var p in Model.Properties) { <option value="@p.Id" selected="@(Model.PropertyId == p.Id)">@p.Name</option> }</select></label>
+    <button class="btn btn-primary btn-sm">Filter</button><a asp-action="RentRoll" class="btn btn-outline btn-sm">Clear</a>
+</form>
+<div class="kpi-mini-row"><div class="kpi-card-mini"><b>@Model.Rows.Count</b><span>Units</span></div><div class="kpi-card-mini"><b>KSh @totalRent.ToString("N2")</b><span>Potential monthly rent</span></div><div class="kpi-card-mini"><b>KSh @totalBalance.ToString("N2")</b><span>Net outstanding</span></div></div>
+<div class="data-table-wrap data-table-wrap-accent"><table class="data-table"><thead><tr><th>Property / unit</th><th>House type</th><th>Occupancy</th><th>Tenant</th><th>Phone</th><th class="num">Monthly rent</th><th>Lease end</th><th class="num">Balance</th></tr></thead><tbody>
+@foreach (var r in Model.Rows) { <tr><td><b>@r.Property</b><span class="cell-sub">Unit @r.Unit</span></td><td>@r.UnitType</td><td>@r.Occupancy</td><td>@(r.Tenant ?? "—")</td><td>@(r.Phone ?? "—")</td><td class="num">KSh @r.Rent.ToString("N2")</td><td>@(r.LeaseEnd?.ToString("dd MMM yyyy") ?? "—")</td><td class="num">KSh @r.Balance.ToString("N2")</td></tr> }
+</tbody></table></div>

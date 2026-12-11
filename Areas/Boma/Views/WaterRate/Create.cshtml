@@ -1,0 +1,55 @@
+@model Trustline.Boma.Models.WaterRateSetting
+@{
+    ViewData["Title"] = "Set New Water Rate";
+}
+
+<a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to water rate</a>
+
+<div class="panel panel-accent panel-md">
+    <div class="panel-head">
+        <div>
+            <h3><span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-droplet-half"></i></span> Set new water rate</h3>
+            <p>The price charged per unit of water in future invoices.</p>
+        </div>
+    </div>
+
+    <div class="notice-info">
+        <i class="bi bi-info-circle-fill"></i>
+        <div>
+            Setting a new rate closes out the current one as of the effective date you choose below.
+            Invoices already issued are never affected. Only future billing periods use the new rate.
+        </div>
+    </div>
+
+    <form asp-action="Create" method="post">
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+
+        <div class="form-section-label">Rate details</div>
+
+        <div class="form-group">
+            <label asp-for="PropertyId">Property</label>
+            <select asp-for="PropertyId" class="form-control">
+                <option value="">Company default (legacy)</option>
+                @foreach (var p in (IEnumerable<Trustline.Boma.Models.Property>)ViewBag.Properties) { <option value="@p.Id">@p.Name</option> }
+            </select>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="RatePerUnit" class="form-required">Rate per unit (KSh)</label>
+                <input asp-for="RatePerUnit" class="form-control" type="number" step="0.01" min="0" />
+                <span asp-validation-for="RatePerUnit" class="invalid-feedback"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="EffectiveFrom" class="form-required">Effective from</label>
+                <input asp-for="EffectiveFrom" class="form-control" type="date" />
+                <span asp-validation-for="EffectiveFrom" class="invalid-feedback"></span>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save rate</button>
+            <a asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>

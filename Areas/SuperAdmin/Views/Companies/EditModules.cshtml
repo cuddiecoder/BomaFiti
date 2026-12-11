@@ -1,0 +1,40 @@
+@model BomaFiti.Models.EditCompanyModulesViewModel
+@{
+    ViewData["Title"] = "Edit Modules";
+}
+
+<div class="panel" style="max-width:520px;">
+    <h3 style="margin-bottom:6px;">Edit Modules - @Model.CompanyName</h3>
+    <p style="margin-bottom:18px;">Untick a module to remove it from this company. Anyone on their team with individual access to a removed module will lose that access too.</p>
+
+    <form asp-action="EditModules" asp-route-id="@Model.CompanyId" method="post">
+        @Html.AntiForgeryToken()
+
+        <div class="module-picker">
+            @foreach (var module in Model.AllModules)
+            {
+                var isChecked = Model.SelectedModuleIds.Contains(module.Id);
+                <label class="module-picker-item">
+                    @if (isChecked)
+                    {
+                        <input type="checkbox" name="SelectedModuleIds" value="@module.Id" checked="checked" />
+                    }
+                    else
+                    {
+                        <input type="checkbox" name="SelectedModuleIds" value="@module.Id" />
+                    }
+                    <div>
+                        <b>@module.Name</b>
+                        <small>@module.Description</small>
+                    </div>
+                </label>
+            }
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top:16px;">
+            <i class="bi bi-check-lg"></i> Save Modules
+        </button>
+    </form>
+
+<p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Companies</a></p>
+</div>
