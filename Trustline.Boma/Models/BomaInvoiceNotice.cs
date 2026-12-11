@@ -6,7 +6,8 @@ namespace Trustline.Boma.Models
     public enum BomaNoticeChannel
     {
         Sms = 0,
-        Email = 1
+        Email = 1,
+        WhatsApp = 2
     }
 
     public enum BomaNoticeStatus

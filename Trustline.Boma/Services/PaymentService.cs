@@ -27,6 +27,8 @@ namespace Trustline.Boma.Services
         public string? PayerPhone { get; set; }
         public string? Notes { get; set; }
 
+        public PaymentAllocationType AllocationType { get; set; } = PaymentAllocationType.Combined;
+
         /// <summary>Null when the payment arrives automatically.</summary>
         public string? UserId { get; set; }
     }
@@ -77,6 +79,8 @@ namespace Trustline.Boma.Services
             _db.ChangeTracker.Clear();
 
             PaymentRecordResult Reject(string why) => new(false, why);
+
+            if (!Enum.IsDefined(req.AllocationType)) return Reject("Choose whether this payment is for water, rent and other charges, or all outstanding bills.");
 
             var amount = Math.Round(req.Amount, 2, MidpointRounding.AwayFromZero);
             if (amount <= 0) return Reject("Enter an amount greater than zero.");
@@ -144,10 +148,18 @@ namespace Trustline.Boma.Services
             var openInvoices = (await _db.Invoices
                 .Where(i => i.CompanyId == req.CompanyId && i.LeaseId == lease.Id
                          && (i.Status == InvoiceStatus.Issued || i.Status == InvoiceStatus.PartiallyPaid))
+                .Include(i => i.Lines)
                 .OrderBy(i => i.DueDate).ThenBy(i => i.IssuedDate).ThenBy(i => i.Id)
                 .ToListAsync(ct))
                 .Where(i => i.BalanceDue > 0)
                 .ToList();
+            var existingAllocations = await _db.PaymentAllocations.Include(a => a.Payment)
+                .Where(a => a.InvoiceId != null && openInvoices.Select(i => i.Id).Contains(a.InvoiceId.Value)
+                    && a.Payment.Status == PaymentStatus.Posted).ToListAsync(ct);
+            var openWaterBills = await _db.WaterBills.Include(b => b.Allocations).ThenInclude(a => a.Payment)
+                .Where(b => b.CompanyId == req.CompanyId && b.LeaseId == lease.Id)
+                .OrderBy(b => b.UsageMonth).ThenBy(b => b.Id).ToListAsync(ct);
+            openWaterBills = openWaterBills.Where(b => b.Amount > b.Paid).ToList();
 
             var payment = new Payment
             {
@@ -170,22 +182,44 @@ namespace Trustline.Boma.Services
             var lines = new List<PaymentAllocationLine>();
             var remaining = amount;
 
+            var receivables = new List<(DateTime Date, Invoice? Invoice, WaterBill? WaterBill, decimal Due)>();
             foreach (var invoice in openInvoices)
             {
+                var allocs = existingAllocations.Where(a => a.InvoiceId == invoice.Id).ToList();
+                var waterPaid = allocs.Where(a => a.Type == PaymentAllocationType.Water).Sum(a => a.Amount);
+                var rentPaid = allocs.Where(a => a.Type == PaymentAllocationType.RentAndCharges).Sum(a => a.Amount);
+                var combined = allocs.Where(a => a.Type == PaymentAllocationType.Combined).Sum(a => a.Amount);
+                var nonWater = Math.Max(0, invoice.TotalAmount - invoice.WaterAmount);
+                var waterRemaining = Math.Max(0, invoice.WaterAmount - waterPaid - Math.Max(0, combined - nonWater));
+                var rentRemaining = Math.Max(0, nonWater - rentPaid - Math.Max(0, combined - invoice.WaterAmount));
+                if (req.AllocationType == PaymentAllocationType.Water && waterRemaining > 0)
+                    receivables.Add((invoice.DueDate, invoice, null, waterRemaining));
+                else if (req.AllocationType == PaymentAllocationType.RentAndCharges && rentRemaining > 0)
+                    receivables.Add((invoice.DueDate, invoice, null, rentRemaining));
+                else if (req.AllocationType == PaymentAllocationType.Combined && invoice.BalanceDue > 0)
+                    receivables.Add((invoice.DueDate, invoice, null, invoice.BalanceDue));
+            }
+
+            if (req.AllocationType is PaymentAllocationType.Water or PaymentAllocationType.Combined)
+                receivables.AddRange(openWaterBills.Select(b => (b.UsageMonth, (Invoice?)null, (WaterBill?)b, b.Amount - b.Paid)));
+
+            foreach (var item in receivables.OrderBy(r => r.Date).ThenBy(r => r.Invoice?.Id ?? r.WaterBill!.Id))
+            {
                 if (remaining <= 0) break;
-
-                var apply = Math.Min(remaining, invoice.BalanceDue);
-
-                payment.Allocations.Add(new PaymentAllocation { Invoice = invoice, Amount = apply });
-
-                invoice.AmountPaid += apply;
-                invoice.Status = invoice.AmountPaid >= invoice.TotalAmount
-                    ? InvoiceStatus.Paid
-                    : InvoiceStatus.PartiallyPaid;
-
-                lines.Add(new PaymentAllocationLine(
-                    invoice.InvoiceNumber, apply, invoice.Status == InvoiceStatus.Paid));
-
+                var apply = Math.Min(remaining, item.Due);
+                if (item.WaterBill != null)
+                {
+                    payment.Allocations.Add(new PaymentAllocation { WaterBill = item.WaterBill, Amount = apply, Type = PaymentAllocationType.Water });
+                    lines.Add(new PaymentAllocationLine($"Water {item.WaterBill.UsageMonth:MMM yyyy}", apply, item.Due <= apply));
+                }
+                else
+                {
+                    var invoice = item.Invoice!;
+                    payment.Allocations.Add(new PaymentAllocation { Invoice = invoice, Amount = apply, Type = req.AllocationType });
+                    invoice.AmountPaid += apply;
+                    invoice.Status = invoice.AmountPaid >= invoice.TotalAmount ? InvoiceStatus.Paid : InvoiceStatus.PartiallyPaid;
+                    lines.Add(new PaymentAllocationLine(invoice.InvoiceNumber, apply, invoice.Status == InvoiceStatus.Paid));
+                }
                 remaining -= apply;
             }
 
@@ -195,7 +229,8 @@ namespace Trustline.Boma.Services
                 .Select(p => p.Amount - (p.Allocations.Sum(a => (decimal?)a.Amount) ?? 0m))
                 .ToListAsync(ct);
             payment.BalanceAfterPayment = BomaPaymentBalanceRules.AfterPayment(
-                openInvoices.Select(i => i.TotalAmount - i.AmountPaid), existingCredits, remaining);
+                openInvoices.Select(i => i.TotalAmount - i.AmountPaid)
+                    .Concat(openWaterBills.Select(b => b.Amount - b.Paid)), existingCredits, remaining);
 
             _db.Payments.Add(payment);
 
@@ -286,12 +321,12 @@ namespace Trustline.Boma.Services
             payment.ReversalReason = why;
             payment.ReversedByUserId = userId;
 
-            foreach (var invoiceId in payment.Allocations.Select(a => a.InvoiceId).Distinct().ToList())
+            foreach (var invoiceId in payment.Allocations.Where(a => a.InvoiceId != null).Select(a => a.InvoiceId!.Value).Distinct().ToList())
             {
                 var invoice = await _db.Invoices.FirstAsync(i => i.Id == invoiceId && i.CompanyId == companyId, ct);
 
                 var stillPaid = await _db.PaymentAllocations
-                    .Where(a => a.InvoiceId == invoiceId && a.Invoice.CompanyId == companyId
+                    .Where(a => a.InvoiceId == invoiceId && a.Invoice != null && a.Invoice.CompanyId == companyId
                              && a.PaymentId != payment.Id
                              && a.Payment.Status == PaymentStatus.Posted)
                     .SumAsync(a => (decimal?)a.Amount, ct) ?? 0m;
@@ -304,6 +339,13 @@ namespace Trustline.Boma.Services
                         ? InvoiceStatus.Paid
                         : stillPaid > 0 ? InvoiceStatus.PartiallyPaid : InvoiceStatus.Issued;
                 }
+            }
+
+            foreach (var waterBillId in payment.Allocations.Where(a => a.WaterBillId != null).Select(a => a.WaterBillId!.Value).Distinct())
+            {
+                var bill = await _db.WaterBills.FirstOrDefaultAsync(b => b.Id == waterBillId && b.CompanyId == companyId, ct);
+                if (bill == null) continue;
+                // Water bill balances are derived from posted allocation rows; no cached total needs updating.
             }
 
             await _db.SaveChangesAsync(ct);

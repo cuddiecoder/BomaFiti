@@ -5,6 +5,9 @@
     var flaggedOnly = (bool)ViewBag.FlaggedOnly;
     var flaggedInList = Model.Count(r => r.IsFlagged);
     var totalUsed = Model.Sum(r => r.UnitsConsumed);
+    var availableMonths = (List<DateTime>)ViewBag.AvailableMonths;
+    var tenantLabels = (Dictionary<int, (string Name, string? Phone)>)ViewBag.TenantLabels;
+    var waterAmounts = (Dictionary<int, (decimal Charge, decimal Paid, decimal Due)>)ViewBag.WaterAmounts;
 }
 
 <a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to entering readings</a>
@@ -26,6 +29,16 @@
         <div>@TempData["StatusMessage"]</div>
     </div>
 }
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="auth-error-banner"><i class="bi bi-x-octagon-fill"></i><div>@TempData["ErrorMessage"]</div></div>
+}
+
+<div class="kpi-mini-row">
+    <div class="kpi-card-mini"><i class="bi bi-droplet-half"></i><div><b>@(((decimal)ViewBag.MonthUsageTotal).ToString("N2"))</b><span>Total water units @(ViewBag.Month == null ? "shown" : "for " + ((DateTime)ViewBag.Month).ToString("MMMM yyyy"))</span></div></div>
+    <div class="kpi-card-mini"><i class="bi bi-cash-coin"></i><div><b>KSh @(((decimal)ViewBag.MonthChargeTotal).ToString("N2"))</b><span>Water charges for selected readings</span></div></div>
+    <div class="kpi-card-mini"><i class="bi bi-arrow-return-left"></i><div><b>KSh @(((decimal)ViewBag.WaterArrearsTotal).ToString("N2"))</b><span>Water balance brought forward</span></div></div>
+</div>
 
 <div class="kpi-mini-row">
     <div class="kpi-card-mini">
@@ -49,13 +62,20 @@
     </div>
 </div>
 <form method="get" asp-action="Readings" class="toolbar-row boma-filter-row" style="flex-wrap:wrap;gap:8px">
-    <input type="month" name="month" value="@(ViewBag.Month == null ? "" : ((DateTime)ViewBag.Month).ToString("yyyy-MM"))" />
+    <select name="month" aria-label="Reading month">
+        <option value="">All months</option>
+        @foreach (var availableMonth in availableMonths)
+        {
+            <option value="@availableMonth.ToString("yyyy-MM-01")" selected="@(ViewBag.Month != null && ((DateTime)ViewBag.Month).Year == availableMonth.Year && ((DateTime)ViewBag.Month).Month == availableMonth.Month)">@availableMonth.ToString("MMMM yyyy")</option>
+        }
+    </select>
     <select name="propertyId"><option value="">All properties</option>@foreach (var p in (List<Trustline.Boma.Models.Property>)ViewBag.Properties) { <option value="@p.Id" selected="@(ViewBag.PropertyId == p.Id)">@p.Name</option> }</select>
     <select name="unitTypeId"><option value="">All house types</option>@foreach (var t in (List<Trustline.Boma.Models.UnitType>)ViewBag.UnitTypes) { <option value="@t.Id" selected="@(ViewBag.UnitTypeId == t.Id)">@t.Name</option> }</select>
     <select name="paymentStatus"><option value="">All payment states</option><option value="paid" selected="@(ViewBag.PaymentStatus == "paid")">Paid</option><option value="partial" selected="@(ViewBag.PaymentStatus == "partial")">Partially paid</option><option value="unpaid" selected="@(ViewBag.PaymentStatus == "unpaid")">Unpaid</option></select>
+    <input type="search" name="search" value="@ViewBag.Search" placeholder="Search house number, tenant or phone" aria-label="Search house number, tenant or phone" />
     <input type="hidden" name="flaggedOnly" value="@flaggedOnly.ToString().ToLower()" />
     <button class="btn btn-primary btn-sm">Filter</button>
-    <a asp-action="ExportCsv" asp-route-month="@(ViewBag.Month == null ? null : ((DateTime)ViewBag.Month).ToString("yyyy-MM"))" asp-route-propertyId="@ViewBag.PropertyId" asp-route-unitTypeId="@ViewBag.UnitTypeId" asp-route-paymentStatus="@ViewBag.PaymentStatus" asp-route-flaggedOnly="@flaggedOnly" class="btn btn-outline btn-sm"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a>
+    <a asp-action="ExportCsv" asp-route-month="@(ViewBag.Month == null ? null : ((DateTime)ViewBag.Month).ToString("yyyy-MM-dd"))" asp-route-propertyId="@ViewBag.PropertyId" asp-route-unitTypeId="@ViewBag.UnitTypeId" asp-route-paymentStatus="@ViewBag.PaymentStatus" asp-route-search="@ViewBag.Search" asp-route-flaggedOnly="@flaggedOnly" class="btn btn-outline btn-sm"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a>
 </form>
 
 @if (!Model.Any())
@@ -72,11 +92,16 @@ else
         <table class="data-table">
             <thead>
                 <tr>
+                    <th>Reading month</th>
                     <th>Date</th>
                     <th>Property / unit</th>
+                    <th>Tenant</th>
                     <th class="num">Previous</th>
                     <th class="num">Current</th>
                     <th class="num">Used</th>
+                    <th class="num">Water charge</th>
+                    <th class="num">Water paid</th>
+                    <th class="num">Water due</th>
                     <th>Note</th>
                     <th style="text-align:right">Actions</th>
                 </tr>
@@ -84,11 +109,18 @@ else
             <tbody>
                 @foreach (var r in Model)
                 {
+                    tenantLabels.TryGetValue(r.Id, out var tenantLabel);
+                    waterAmounts.TryGetValue(r.Id, out var waterAmount);
                     <tr class="@(r.IsFlagged ? "row-flagged" : "")">
+                        <td><span class="cell-mono">@((r.MonthStart ?? new DateTime(r.ReadingDate.Year, r.ReadingDate.Month, 1)).ToString("MMMM yyyy"))</span></td>
                         <td><span class="cell-mono">@r.ReadingDate.ToString("dd MMM yyyy")</span></td>
                         <td>
                             <span class="cell-strong">@r.Unit.Property.Name</span>
                             <span class="cell-sub">Unit @r.Unit.UnitNumber</span>
+                        </td>
+                        <td>
+                            <span class="cell-strong">@(tenantLabel.Name ?? "—")</span>
+                            @if (!string.IsNullOrWhiteSpace(tenantLabel.Phone)) { <span class="cell-sub">@tenantLabel.Phone</span> }
                         </td>
                         <td class="num"><span class="cell-mono">@r.PreviousReading.ToString("N2")</span></td>
                         <td class="num"><span class="cell-mono">@r.CurrentReading.ToString("N2")</span></td>
@@ -99,6 +131,9 @@ else
                                 <span class="cell-sub text-danger"><i class="bi bi-flag-fill"></i> Unusually high</span>
                             }
                         </td>
+                        <td class="num">KSh @waterAmount.Charge.ToString("N2")</td>
+                        <td class="num">KSh @waterAmount.Paid.ToString("N2")</td>
+                        <td class="num"><span class="cell-strong @(waterAmount.Due > 0 ? "text-danger" : "text-success")">KSh @waterAmount.Due.ToString("N2")</span></td>
                         <td class="cell-muted">@r.Notes</td>
                         <td>
                             <div class="table-actions">
@@ -120,6 +155,22 @@ else
                                         <button class="btn btn-primary btn-sm">Save correction</button>
                                     </form>
                                 </details>
+                                @if (!r.IsFlagged && r.InvoiceId == null)
+                                {
+                                    <details>
+                                        <summary class="btn btn-outline btn-sm">Send water bill</summary>
+                                        <div class="table-actions" style="padding:8px">
+                                            @foreach (var channel in new[] { Trustline.Boma.Models.BomaNoticeChannel.Sms, Trustline.Boma.Models.BomaNoticeChannel.Email, Trustline.Boma.Models.BomaNoticeChannel.WhatsApp })
+                                            {
+                                                <form asp-action="SendWaterBill" asp-route-id="@r.Id" method="post">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="channel" value="@channel" />
+                                                    <button class="btn btn-outline btn-sm">@channel</button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </details>
+                                }
                                 @if (latestIds.Contains(r.Id))
                                 {
                                     <form asp-action="Delete" asp-route-id="@r.Id" method="post">

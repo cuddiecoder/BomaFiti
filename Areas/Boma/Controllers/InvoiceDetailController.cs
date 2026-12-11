@@ -55,6 +55,7 @@ namespace BomaFiti.Areas.Boma.Controllers
                 .Include(i => i.Lease).ThenInclude(l => l.Tenant)
                 .Include(i => i.Lease).ThenInclude(l => l.Unit).ThenInclude(u => u.Property)
                 .Include(i => i.Lease).ThenInclude(l => l.Deposit)
+                .Include(i => i.WaterBill).ThenInclude(b => b!.Allocations).ThenInclude(a => a.Payment)
                 .FirstOrDefaultAsync(i => i.Id == id && i.CompanyId == companyId);
 
             if (invoice == null) return NotFound();
@@ -212,7 +213,7 @@ namespace BomaFiti.Areas.Boma.Controllers
                 .FirstOrDefaultAsync(i => i.Id == id && i.CompanyId == companyId, ct);
             if (invoice == null) return NotFound();
             var paid = await _boma.PaymentAllocations.AsNoTracking()
-                .Where(a => a.InvoiceId == id && a.Invoice.CompanyId == companyId && a.Payment.Status == PaymentStatus.Posted)
+                .Where(a => a.InvoiceId == id && a.Invoice != null && a.Invoice.CompanyId == companyId && a.Payment.Status == PaymentStatus.Posted)
                 .SumAsync(a => (decimal?)a.Amount, ct) ?? 0m;
             var settings = await _boma.CompanySettings.AsNoTracking()
                 .FirstOrDefaultAsync(s => s.CompanyId == companyId, ct);
@@ -257,11 +258,34 @@ namespace BomaFiti.Areas.Boma.Controllers
         public string PaymentInstructions { get; set; } = string.Empty;
         public string HelpPhone { get; set; } = string.Empty;
         public List<OptionalInvoiceChargeOption> OptionalChargeTypes { get; set; } = new();
-        public decimal TotalCurrentlyDue => BalanceForward.TotalDue(Invoice.BalanceDue);
+        public decimal TotalCurrentlyDue => BalanceForward.TotalDue(Invoice.BalanceDue + (Invoice.WaterBill?.BalanceDue ?? 0m));
 
         /// <summary>What the payments that are still posted add up to for this invoice.</summary>
         public decimal PostedPaid =>
             Allocations.Where(a => a.Payment.Status == PaymentStatus.Posted).Sum(a => a.Amount);
+
+        public decimal WaterPaid
+        {
+            get
+            {
+                if (Invoice.WaterBill != null) return Invoice.WaterBill.Paid;
+                var allocations = Allocations.Where(a => a.Payment.Status == PaymentStatus.Posted).ToList();
+                var explicitWater = allocations.Where(a => a.Type == PaymentAllocationType.Water).Sum(a => a.Amount);
+                var combined = allocations.Where(a => a.Type == PaymentAllocationType.Combined).Sum(a => a.Amount);
+                return Math.Min(Invoice.WaterAmount, explicitWater + Math.Max(0, combined - Math.Max(0, Invoice.TotalAmount - Invoice.WaterAmount)));
+            }
+        }
+
+        public decimal RentAndChargesPaid
+        {
+            get
+            {
+                var allocations = Allocations.Where(a => a.Payment.Status == PaymentStatus.Posted).ToList();
+                var explicitRent = allocations.Where(a => a.Type == PaymentAllocationType.RentAndCharges).Sum(a => a.Amount);
+                var combined = allocations.Where(a => a.Type == PaymentAllocationType.Combined).Sum(a => a.Amount);
+                return Math.Min(Math.Max(0, Invoice.TotalAmount - Invoice.WaterAmount), explicitRent + Math.Max(0, combined - Invoice.WaterAmount));
+            }
+        }
     }
 
     public class OptionalInvoiceChargeOption

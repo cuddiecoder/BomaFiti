@@ -8,6 +8,7 @@ using Trustline.Boma.Data;
 using Trustline.Boma.Models;
 using Trustline.Boma.Services;
 using BomaFiti.Services.Sms;
+using BomaFiti.Services.WhatsApp;
 
 namespace BomaFiti.Services.Boma;
 
@@ -16,7 +17,7 @@ public record BomaPaymentReceiptResult(int Sent, int Failed, int Skipped, string
 public interface IBomaPaymentReceiptNotifier
 {
     Task<BomaPaymentReceiptResult> SendAsync(int companyId, int paymentId, bool resend = false,
-        bool sendSms = true, bool sendEmail = true, CancellationToken ct = default);
+        bool sendSms = true, bool sendEmail = true, CancellationToken ct = default, bool sendWhatsApp = true);
 }
 
 public class BomaPaymentReceiptNotifier : IBomaPaymentReceiptNotifier
@@ -24,31 +25,37 @@ public class BomaPaymentReceiptNotifier : IBomaPaymentReceiptNotifier
     private readonly BomaDbContext _db;
     private readonly ISmsSendService _sms;
     private readonly IEmailSender _email;
+    private readonly IWhatsAppCloudApiClient _whatsApp;
+    private readonly WhatsAppCompanyOptionsProvider _whatsAppOptions;
     private readonly ILogger<BomaPaymentReceiptNotifier> _logger;
 
     public BomaPaymentReceiptNotifier(BomaDbContext db, ISmsSendService sms, IEmailSender email,
-        ILogger<BomaPaymentReceiptNotifier> logger)
+        ILogger<BomaPaymentReceiptNotifier> logger, IWhatsAppCloudApiClient whatsApp,
+        WhatsAppCompanyOptionsProvider whatsAppOptions)
     {
         _db = db;
         _sms = sms;
         _email = email;
+        _whatsApp = whatsApp;
+        _whatsAppOptions = whatsAppOptions;
         _logger = logger;
     }
 
     public async Task<BomaPaymentReceiptResult> SendAsync(int companyId, int paymentId, bool resend = false,
-        bool sendSms = true, bool sendEmail = true, CancellationToken ct = default)
+        bool sendSms = true, bool sendEmail = true, CancellationToken ct = default, bool sendWhatsApp = true)
     {
         var payment = await _db.Payments
             .Include(p => p.Lease).ThenInclude(l => l!.Tenant)
             .Include(p => p.Lease).ThenInclude(l => l!.Unit).ThenInclude(u => u.Property)
             .Include(p => p.Allocations).ThenInclude(a => a.Invoice)
+            .Include(p => p.Allocations).ThenInclude(a => a.WaterBill)
             .FirstOrDefaultAsync(p => p.Id == paymentId && p.CompanyId == companyId, ct);
         if (payment == null || payment.Lease == null)
             return new BomaPaymentReceiptResult(0, 0, 1, "The payment has no matched tenant; no receipt was sent.");
         if (payment.Status != PaymentStatus.Posted)
             return new BomaPaymentReceiptResult(0, 0, 1, "A reversed payment cannot receive a payment receipt.");
-        if (!sendSms && !sendEmail)
-            return new BomaPaymentReceiptResult(0, 0, 1, "Select SMS, email, or both.");
+        if (!sendSms && !sendEmail && !sendWhatsApp)
+            return new BomaPaymentReceiptResult(0, 0, 1, "Select SMS, email, WhatsApp, or any combination.");
 
         var settings = await _db.CompanySettings.AsNoTracking()
             .FirstOrDefaultAsync(s => s.CompanyId == companyId, ct)
@@ -66,13 +73,15 @@ public class BomaPaymentReceiptNotifier : IBomaPaymentReceiptNotifier
             await SendChannelAsync(BomaNoticeChannel.Email);
         else if (sendEmail) { skipped++; details.Add("Email receipt is disabled in billing settings."); }
 
+        if (sendWhatsApp && (resend || settings.SendPaymentReceiptWhatsApp))
+            await SendChannelAsync(BomaNoticeChannel.WhatsApp);
+        else if (sendWhatsApp) { skipped++; details.Add("WhatsApp receipt is disabled in billing settings."); }
+
         return new BomaPaymentReceiptResult(sent, failed, skipped, string.Join(" ", details));
 
         async Task SendChannelAsync(BomaNoticeChannel channel)
         {
-            var recipient = channel == BomaNoticeChannel.Sms
-                ? payment.Lease.Tenant.Phone
-                : payment.Lease.Tenant.Email;
+            var recipient = channel == BomaNoticeChannel.Email ? payment.Lease.Tenant.Email : payment.Lease.Tenant.Phone;
             var notice = await GetOrCreateNoticeAsync(payment, channel, recipient, ct);
             if (!resend && notice.Status == BomaNoticeStatus.Sent)
             {
@@ -102,11 +111,11 @@ public class BomaPaymentReceiptNotifier : IBomaPaymentReceiptNotifier
                     providerReference = result.Campaign?.Id.ToString();
                     if (!accepted) notice.Error = result.Error ?? "The SMS provider did not accept the receipt.";
                 }
-                else
+                else if (channel == BomaNoticeChannel.Email)
                 {
-                    var lines = payment.Allocations.OrderBy(a => a.Invoice.PeriodStart)
-                        .Select(a => new PaymentAllocationLine(a.Invoice.InvoiceNumber, a.Amount,
-                            a.Invoice.Status == InvoiceStatus.Paid)).ToList();
+                    var lines = payment.Allocations.OrderBy(a => a.Invoice?.PeriodStart ?? a.WaterBill?.UsageMonth)
+                        .Select(a => new PaymentAllocationLine(a.Invoice?.InvoiceNumber ?? $"Water {a.WaterBill?.UsageMonth:MMM yyyy}", a.Amount,
+                            a.Invoice?.Status == InvoiceStatus.Paid || (a.WaterBill != null && a.WaterBill.Amount <= a.WaterBill.Paid + a.Amount))).ToList();
                     var (subject, html, plain) = EmailTemplates.BomaPaymentReceipt(
                         BomaInvoicePresentation.TenantDisplayName(payment.Lease.Tenant.Name),
                         payment.Lease.Unit.Property.Name, payment.Lease.Unit.UnitNumber,
@@ -115,6 +124,21 @@ public class BomaPaymentReceiptNotifier : IBomaPaymentReceiptNotifier
                         payment.UnallocatedAmount, payment.BalanceAfterPayment, settings.InvoiceSenderName);
                     accepted = await _email.SendAsync(recipient, payment.Lease.Tenant.Name, subject, html, plain);
                     if (!accepted) notice.Error = "The email provider did not accept the receipt.";
+                }
+                else
+                {
+                    var waOptions = _whatsAppOptions.Resolve(settings);
+                    var result = await _whatsApp.SendTemplateAsync(waOptions.ReceiptTemplateName,
+                        waOptions.LanguageCode, recipient, new[]
+                        {
+                            BomaInvoicePresentation.TenantDisplayName(payment.Lease.Tenant.Name), payment.ReceiptNumber,
+                            payment.Amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
+                            payment.ReceivedDate.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture),
+                            (payment.BalanceAfterPayment ?? 0m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                        }, waOptions, ct);
+                    accepted = result.Accepted;
+                    providerReference = result.MessageId;
+                    if (!accepted) notice.Error = result.Error ?? "Meta did not accept the WhatsApp receipt.";
                 }
 
                 await MarkAsync(notice, accepted ? BomaNoticeStatus.Sent : BomaNoticeStatus.Failed,

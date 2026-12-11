@@ -1,0 +1,22 @@
+@model BomaFiti.Areas.Communications.Controllers.SmsProviderSettingsViewModel
+@{
+    ViewData["Title"] = "SMS Provider Settings";
+}
+<div class="module-hero boma">
+    <div class="module-hero-text"><span class="tag">Company communications</span><h1>SMS provider settings</h1><p>Configure the SMS gateway credentials and sender ID used by bulk SMS, invoice notices, and water bills for this company.</p></div>
+    <a asp-controller="Sms" asp-action="Index" class="btn btn-light">Back to SMS</a>
+</div>
+@if (TempData["StatusMessage"] != null) { <div class="auth-error-banner auth-error-banner-success">@TempData["StatusMessage"]</div> }
+<div class="panel panel-accent panel-md">
+    <form asp-action="Index" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+        <div class="form-group"><label asp-for="SenderId">Sender ID</label><input asp-for="SenderId" class="form-control" autocomplete="off" /><span class="field-hint">Use the sender ID registered with your SMS provider.</span></div>
+        <div class="form-group"><label asp-for="PartnerId">Partner ID</label><input asp-for="PartnerId" class="form-control" autocomplete="off" /></div>
+        <div class="form-group"><label asp-for="ApiKey">API key</label><input asp-for="ApiKey" class="form-control" autocomplete="new-password" placeholder="@(Model.HasApiKey ? "Saved. Leave blank to keep the existing key." : "Enter API key")" /><span class="field-hint">The saved API key is never displayed. Leave blank to keep it unchanged.</span></div>
+        @if (Model.HasApiKey) { <label class="form-check"><input asp-for="ClearApiKey" /><span>Remove the saved API key</span></label> }
+        <label class="form-check"><input asp-for="IsActive" /><span>Enable SMS sending for this company</span></label>
+        <div class="notice-info"><i class="bi bi-info-circle-fill"></i><div>Bulk SMS and Boma invoice/water notices use this company's credentials. Advanta Partner ID, API key, sender ID, and available gateway credit must be valid. WhatsApp channel settings are under Boma Billing Settings.</div></div>
+        <div class="form-actions"><button class="btn btn-primary">Save SMS settings</button><a asp-controller="Sms" asp-action="Index" class="btn btn-outline">Cancel</a></div>
+    </form>
+</div>

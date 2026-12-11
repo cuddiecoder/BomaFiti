@@ -10,6 +10,7 @@ using BomaFiti.Services.Boma;
 using Trustline.Boma.Data;
 using Trustline.Boma.Services;
 using Trustline.Audit;
+using BomaFiti.Services.WhatsApp;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -119,6 +120,13 @@ builder.Services.AddScoped<IInvoiceVoidService, InvoiceVoidService>();
 builder.Services.AddScoped<IBomaReportService, BomaReportService>();
 builder.Services.AddScoped<IBomaInvoiceNotifier, BomaInvoiceNotifier>();
 builder.Services.AddScoped<IBomaPaymentReceiptNotifier, BomaPaymentReceiptNotifier>();
+builder.Services.AddScoped<IBomaWaterBillNotifier, BomaWaterBillNotifier>();
+builder.Services.Configure<WhatsAppCloudApiOptions>(builder.Configuration.GetSection("WhatsApp"));
+builder.Services.AddSingleton<WhatsAppCompanyOptionsProvider>();
+builder.Services.AddHttpClient<IWhatsAppCloudApiClient, WhatsAppCloudApiClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 builder.Services.AddScoped<IBomaBillingRunService, BomaBillingRunService>();
 builder.Services.AddScoped<Trustline.Boma.Services.TenantDataRetentionService>();
 
@@ -233,6 +241,10 @@ builder.Services.AddHttpClient<BomaFiti.Services.Payments.IMpesaService,
     BomaFiti.Services.Payments.MpesaService>();
 builder.Services.AddHttpClient<BomaFiti.Services.Payments.IResellerCreditService,
     BomaFiti.Services.Payments.ResellerCreditService>();
+
+builder.Services.AddScoped<BomaFiti.Services.ICompanyBillingCycleProcessor,
+    BomaFiti.Services.CompanyBillingCycleProcessor>();
+builder.Services.AddHostedService<BomaFiti.Services.CompanyBillingCycleWorker>();
 
 var app = builder.Build();
 

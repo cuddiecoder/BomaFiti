@@ -17,13 +17,22 @@
             @Html.AntiForgeryToken()
             <input type="hidden" name="sendSms" value="true" />
             <input type="hidden" name="sendEmail" value="false" />
+            <input type="hidden" name="sendWhatsApp" value="false" />
             <button class="btn btn-outline">Resend SMS</button>
         </form>
         <form asp-action="ResendReceipt" asp-route-id="@payment.Id" method="post" style="display:flex;gap:6px">
             @Html.AntiForgeryToken()
             <input type="hidden" name="sendSms" value="false" />
             <input type="hidden" name="sendEmail" value="true" />
+            <input type="hidden" name="sendWhatsApp" value="false" />
             <button class="btn btn-outline">Resend email</button>
+        </form>
+        <form asp-action="ResendReceipt" asp-route-id="@payment.Id" method="post" style="display:flex;gap:6px">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="sendSms" value="false" />
+            <input type="hidden" name="sendEmail" value="false" />
+            <input type="hidden" name="sendWhatsApp" value="true" />
+            <button class="btn btn-outline">Resend WhatsApp</button>
         </form>
     }
 </div>
@@ -74,9 +83,9 @@
             else
             {
                 <ul>
-                    @foreach (var allocation in payment.Allocations.OrderBy(a => a.Invoice.PeriodStart))
+                    @foreach (var allocation in payment.Allocations.OrderBy(a => a.Invoice?.PeriodStart ?? a.WaterBill?.UsageMonth))
                     {
-                        <li>@allocation.Invoice.InvoiceNumber — KSh @allocation.Amount.ToString("N2")</li>
+                        <li>@(allocation.Invoice?.InvoiceNumber ?? $"Water {allocation.WaterBill?.UsageMonth:MMMM yyyy}") — KSh @allocation.Amount.ToString("N2") (@allocation.Type)</li>
                     }
                 </ul>
             }

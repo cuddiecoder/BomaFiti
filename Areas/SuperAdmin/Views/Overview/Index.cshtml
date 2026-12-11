@@ -1,7 +1,6 @@
 @model BomaFiti.Areas.SuperAdmin.Controllers.SuperAdminOverviewViewModel
 @{
     ViewData["Title"] = "Overview";
-    var activePct = Model.TotalCompanies > 0 ? (int)Math.Round(Model.ActiveCompanies * 100.0 / Model.TotalCompanies) : 0;
 }
 
 <div class="kpi-grid animate-stagger">
@@ -39,7 +38,7 @@
     <div class="panel-head">
         <div>
             <h3>Platform activity</h3>
-            <p>Boma Fiti and Communications totals for @DateTime.UtcNow.ToString("MMMM yyyy").</p>
+            <p>Property portfolio activity for @DateTime.UtcNow.ToString("MMMM yyyy").</p>
         </div>
     </div>
     <div class="kpi-grid">
@@ -67,98 +66,17 @@
             <div class="kpi-value">KES @Model.BomaCollectionsThisMonth.ToString("N0")</div>
             <div class="kpi-label">Boma Collections This Month</div>
         </div>
-        <div class="kpi-card">
-            <div class="kpi-value">@Model.SmsUnits.ToString("N0")</div>
-            <div class="kpi-label">SMS Units Across Companies</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-value">@Model.SmsMessagesThisMonth</div>
-            <div class="kpi-label">SMS Messages This Month</div>
-        </div>
     </div>
-</div>
-
-<div class="chart-grid" style="margin-top:28px;">
-
-    <div class="panel panel-chart animate-fade-up delay-1">
-        <div class="panel-head">
-            <div>
-                <h3>Module Adoption</h3>
-                <p>How many companies have each module enabled.</p>
-            </div>
-        </div>
-
-        @if (!Model.ModuleAdoption.Any())
-        {
-            <p style="color:var(--text-light);">No modules found.</p>
-        }
-        else
-        {
-            <div class="bar-chart">
-                @for (var i = 0; i < Model.ModuleAdoption.Count; i++)
-                {
-                    var item = Model.ModuleAdoption[i];
-
-                    <div class="bar-chart-col">
-                        <span class="bar-chart-value">@item.CompanyCount</span>
-                        <div class="bar-chart-track">
-                            <div class="bar-chart-fill" style="height:@(item.Percentage)%;animation-delay:@(i * 0.06)s;"></div>
-                        </div>
-                        <span class="bar-chart-label">@item.ModuleName</span>
-                        <span class="bar-chart-pct">@item.Percentage%</span>
-                    </div>
-                }
-            </div>
-        }
-    </div>
-
-    <div class="panel panel-chart animate-fade-up delay-2">
-        <div class="panel-head">
-            <div>
-                <h3>Active vs Inactive</h3>
-                <p>Company status across the platform.</p>
-            </div>
-        </div>
-
-        @if (Model.TotalCompanies == 0)
-        {
-            <p style="color:var(--text-light);">No companies yet.</p>
-        }
-        else
-        {
-            <div class="donut-chart-wrap">
-                <div class="donut-chart" style="background:conic-gradient(var(--chart-1) 0% @(activePct)%, var(--chart-neutral) @(activePct)% 100%);">
-                    <div class="donut-chart-hole">
-                        <b>@activePct%</b>
-                        <span>Active</span>
-                    </div>
-                </div>
-                <div class="donut-legend">
-                    <div class="donut-legend-item" style="color:var(--chart-1);">
-                        <span class="donut-legend-dot" style="background:var(--chart-1);"></span>
-                        <span style="color:var(--text);">Active</span>
-                        <b>@Model.ActiveCompanies</b>
-                    </div>
-                    <div class="donut-legend-item" style="color:var(--chart-neutral);">
-                        <span class="donut-legend-dot" style="background:var(--chart-neutral);"></span>
-                        <span style="color:var(--text);">Inactive</span>
-                        <b>@Model.InactiveCompanies</b>
-                    </div>
-                </div>
-            </div>
-        }
-    </div>
-
 </div>
 
 <div class="panel" style="margin-top:20px;">
     <div class="panel-head">
         <div>
-            <h3>Recently added companies</h3>
-            <p>Module access and team size for the newest company accounts.</p>
+            <h3>Landlord company performance</h3>
+            <p>Property activity and rental collection figures for each landlord account.</p>
         </div>
     </div>
-    @if (!Model.RecentCompanies.Any())
+    @if (!Model.CompanyPerformance.Any())
     {
         <p style="color:var(--text-light);">No companies found.</p>
     }
@@ -170,20 +88,24 @@
                     <tr>
                         <th>Company</th>
                         <th>Status</th>
-                        <th>Team</th>
-                        <th>Enabled modules</th>
-                        <th>Added</th>
+                        <th>Properties</th>
+                        <th>Units occupied</th>
+                        <th>Active leases</th>
+                        <th>Balance due</th>
+                        <th>Collected this month</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var company in Model.RecentCompanies)
+                    @foreach (var company in Model.CompanyPerformance)
                     {
                         <tr>
                             <td>@company.Name</td>
                             <td>@(company.IsActive ? "Active" : "Inactive")</td>
-                            <td>@company.TeamMembers</td>
-                            <td>@(company.Modules.Count == 0 ? "None" : string.Join(", ", company.Modules))</td>
-                            <td>@company.CreatedAtUtc.ToString("dd MMM yyyy")</td>
+                            <td>@company.ActiveProperties / @company.Properties active</td>
+                            <td>@company.OccupiedUnits / @company.Units</td>
+                            <td>@company.ActiveLeases</td>
+                            <td>KES @company.OutstandingBalance.ToString("N2")</td>
+                            <td>KES @company.CollectionsThisMonth.ToString("N2")</td>
                         </tr>
                     }
                 </tbody>
@@ -201,5 +123,8 @@
     </div>
     <a asp-controller="Companies" asp-action="Index" class="btn btn-primary">
         <i class="bi bi-building"></i> Manage Companies
+    </a>
+    <a asp-area="SuperAdmin" asp-controller="Billing" asp-action="Index" class="btn btn-outline" style="margin-left:8px;">
+        <i class="bi bi-currency-dollar"></i> Company Billing
     </a>
 </div>

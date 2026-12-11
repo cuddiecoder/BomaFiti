@@ -13,7 +13,7 @@
                 <span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-credit-card-fill"></i></span>
                 Record a payment
             </h3>
-            <p>The payment is applied to the tenant's oldest unpaid invoice first. Anything left over is kept as credit.</p>
+            <p>Choose whether this payment settles water bills or rent and other charges. Any amount left after that category is settled is kept as tenant credit.</p>
         </div>
     </div>
 
@@ -22,6 +22,16 @@
         <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
 
         <div class="form-section-label">Payment details</div>
+
+        <div class="form-group">
+            <label asp-for="AllocationType" class="form-required">Apply payment to</label>
+            <select asp-for="AllocationType" class="form-control">
+                <option value="Water">Water bills</option>
+                <option value="RentAndCharges">Rent and other charges</option>
+                <option value="Combined">All outstanding bills, oldest first</option>
+            </select>
+            <span asp-validation-for="AllocationType" class="invalid-feedback"></span>
+        </div>
 
         <div class="form-group">
             <label asp-for="LeaseId" class="form-required">Lease</label>

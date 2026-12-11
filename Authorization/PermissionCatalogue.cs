@@ -51,10 +51,7 @@ namespace BomaFiti.Authorization
         public static readonly PermissionModule Console = new(ConsoleKey, "Operator console", new PermissionArea[]
         {
             new("companies",    "Companies",    AccessLevels.Both),
-            new("sms-accounts", "SMS Accounts", AccessLevels.Both),
-            new("shop",         "Shop",         AccessLevels.Both),
-            new("orders",       "Orders",       AccessLevels.Both),
-            new("enquiries",    "Enquiries",    AccessLevels.Both),
+            new("billing",      "Company Billing", AccessLevels.Both),
         });
 
         public static readonly IReadOnlyList<PermissionModule> TenantModules = new List<PermissionModule>
@@ -65,6 +62,7 @@ namespace BomaFiti.Authorization
                 new("send-bulk",    "Send Bulk SMS",   AccessLevels.Write),
                 new("send-group",   "Send Group SMS",  AccessLevels.Write),
                 new("send-custom",  "Send Custom SMS", AccessLevels.Write),
+                new("settings",     "Communication Provider Settings", AccessLevels.Both),
                 new("outbox",       "Outbox",          AccessLevels.Read),
                 new("address-book", "Address Book",    AccessLevels.Both),
                 new("bulk-email",   "Bulk Email",      AccessLevels.Both),

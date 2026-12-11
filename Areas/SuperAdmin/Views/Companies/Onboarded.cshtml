@@ -1,33 +1,38 @@
-﻿@{
-    ViewData["Title"] = "Company Onboarded";
-    var emailSent = TempData["EmailSent"] as bool? ?? false;
+@{
+    ViewData["Title"] = "Landlord Login Created";
+    var password = TempData["OneTimePassword"]?.ToString() ?? string.Empty;
 }
 
-<div class="panel" style="max-width:480px;">
-    <h3 style="margin-bottom:6px;">@TempData.Peek("NewCompanyName") is set up</h3>
-
-    @if (emailSent)
-    {
-        <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
-            <i class="bi bi-envelope-check-fill"></i>
-            <span>A password setup invitation has been emailed to @TempData["NewAdminEmail"].</span>
-        </div>
-    }
-    else
-    {
-        <div class="auth-error-banner">
-            <i class="bi bi-exclamation-triangle-fill"></i>
-            <span>The landlord account was created, but the invitation could not be emailed. After email is working, ask the owner to use Forgot password on the sign-in page.</span>
-        </div>
-    }
-
-    <div class="credential-box">
-        <p><strong>Email:</strong> @TempData["NewAdminEmail"]</p>
+<div class="panel" style="max-width:620px;">
+    <div class="auth-error-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);color:#15803D;">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["NewCompanyName"] is set up. Save the temporary password before leaving this page.</span>
     </div>
-
-    <p style="margin-top:16px;font-size:12.5px;color:var(--text-light);">
-        The owner sets a private password from the invitation link and signs in at the Boma Fiti portal.
-    </p>
-
-   <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Companies</a></p>
+    <div class="credential-box" style="margin-top:16px;">
+        <p><strong>Owner login:</strong> @TempData["NewAdminEmail"]</p>
+        <label for="temporary-password"><strong>Temporary password</strong></label>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+            <input id="temporary-password" class="form-control" type="text" readonly value="@password" autocomplete="off" style="font-family:var(--font-mono);" />
+            <button id="copy-password" type="button" class="btn btn-primary"><i class="bi bi-clipboard"></i> Copy</button>
+        </div>
+        <span id="copy-status" class="field-hint" aria-live="polite">This password is shown only once. The landlord can change it after signing in.</span>
+    </div>
+    <p style="margin-top:18px;">Sign in at the Boma Fiti login page using the owner email and temporary password above.</p>
+    <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Companies</a></p>
 </div>
+
+@section Scripts {
+<script>
+document.getElementById('copy-password').addEventListener('click', async () => {
+    const input = document.getElementById('temporary-password');
+    try {
+        await navigator.clipboard.writeText(input.value);
+        document.getElementById('copy-status').textContent = 'Temporary password copied.';
+    } catch {
+        input.select();
+        document.execCommand('copy');
+        document.getElementById('copy-status').textContent = 'Temporary password copied.';
+    }
+});
+</script>
+}

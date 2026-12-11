@@ -28,6 +28,8 @@ namespace Trustline.Boma.Data
         public DbSet<DepositRefund> DepositRefunds => Set<DepositRefund>();
         public DbSet<LeaseCharge> LeaseCharges => Set<LeaseCharge>();
         public DbSet<WaterMeterReading> WaterMeterReadings => Set<WaterMeterReading>();
+        public DbSet<WaterBill> WaterBills => Set<WaterBill>();
+        public DbSet<BomaWaterBillNotice> WaterBillNotices => Set<BomaWaterBillNotice>();
         public DbSet<Invoice> Invoices => Set<Invoice>();
         public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
         public DbSet<BomaCompanySettings> CompanySettings => Set<BomaCompanySettings>();
@@ -229,11 +231,29 @@ namespace Trustline.Boma.Data
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<PaymentAllocation>()
-                .HasOne(a => a.Invoice).WithMany().HasForeignKey(a => a.InvoiceId)
+                .HasOne(a => a.Invoice).WithMany().HasForeignKey(a => a.InvoiceId).IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<PaymentAllocation>()
+                .HasOne(a => a.WaterBill).WithMany(b => b.Allocations).HasForeignKey(a => a.WaterBillId).IsRequired(false)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<PaymentAllocation>().HasIndex(a => a.InvoiceId);
-            modelBuilder.Entity<PaymentAllocation>().HasIndex(a => new { a.PaymentId, a.InvoiceId }).IsUnique();
+            modelBuilder.Entity<PaymentAllocation>().HasIndex(a => new { a.PaymentId, a.InvoiceId, a.Type }).IsUnique();
+            modelBuilder.Entity<PaymentAllocation>().HasIndex(a => new { a.PaymentId, a.WaterBillId }).IsUnique();
+            modelBuilder.Entity<PaymentAllocation>().ToTable(t => t.HasCheckConstraint("CK_PaymentAllocations_OneTarget", "(\"InvoiceId\" IS NOT NULL AND \"WaterBillId\" IS NULL) OR (\"InvoiceId\" IS NULL AND \"WaterBillId\" IS NOT NULL)"));
+
+            modelBuilder.Entity<WaterBill>().HasIndex(b => b.ReadingId).IsUnique();
+            modelBuilder.Entity<WaterBill>().HasIndex(b => new { b.CompanyId, b.UsageMonth });
+            modelBuilder.Entity<WaterBill>().HasOne(b => b.Reading).WithOne(r => r.WaterBill)
+                .HasForeignKey<WaterBill>(b => b.ReadingId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<WaterBill>().HasOne(b => b.Lease).WithMany().HasForeignKey(b => b.LeaseId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<BomaWaterBillNotice>().HasOne(n => n.WaterBill).WithMany().HasForeignKey(n => n.WaterBillId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<BomaWaterBillNotice>().HasIndex(n => new { n.WaterBillId, n.Channel }).IsUnique();
+            modelBuilder.Entity<Invoice>().HasOne(i => i.WaterBill).WithMany().HasForeignKey(i => i.WaterBillId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Unit>()
                 .HasIndex(u => new { u.PropertyId, u.AccountReference })

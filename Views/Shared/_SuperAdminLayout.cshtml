@@ -6,10 +6,7 @@
     // The sidebar shows a console section only if the person can open it.
     // SuperAdmin short-circuits, so only platform admins cost a lookup.
     var canCompanies   = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "companies", readLevel);
-    var canSmsAccounts = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "sms-accounts", readLevel);
-    var canShop        = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "shop", readLevel);
-    var canOrders      = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "orders", readLevel);
-    var canEnquiries   = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "enquiries", readLevel);
+    var canBilling     = isSuperAdmin || await Permissions.HasAccessAsync(User, "console", "billing", readLevel);
 
     var roleLabel = isSuperAdmin ? "SuperAdmin" : "Platform admin";
 }
@@ -48,39 +45,12 @@
                         <i class="bi bi-building"></i> Companies
                     </a>
                 }
-                @if (canSmsAccounts)
+                @if (canBilling)
                 {
-                    <a asp-area="SuperAdmin" asp-controller="SmsAccounts" asp-action="Index"
-                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "SmsAccounts" ? "active" : "")">
-                        <i class="bi bi-chat-square-text-fill"></i> SMS Accounts
+                    <a asp-area="SuperAdmin" asp-controller="Billing" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Billing" ? "active" : "")">
+                        <i class="bi bi-currency-dollar"></i> Company Billing
                     </a>
-                }
-
-                @if (canShop || canOrders || canEnquiries)
-                {
-                    <span class="sidebar-section-label">Catalogue &amp; Sales</span>
-
-                    if (canShop)
-                    {
-                        <a asp-area="SuperAdmin" asp-controller="Shop" asp-action="Index"
-                           class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Shop" ? "active" : "")">
-                            <i class="bi bi-shop"></i> Shop
-                        </a>
-                    }
-                    if (canOrders)
-                    {
-                        <a asp-area="SuperAdmin" asp-controller="Orders" asp-action="Index"
-                           class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Orders" ? "active" : "")">
-                            <i class="bi bi-receipt"></i> Orders
-                        </a>
-                    }
-                    if (canEnquiries)
-                    {
-                        <a asp-area="SuperAdmin" asp-controller="Enquiries" asp-action="Index"
-                           class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Enquiries" ? "active" : "")">
-                            <i class="bi bi-envelope-fill"></i> Enquiries
-                        </a>
-                    }
                 }
 
                 @* These stay SuperAdmin-only in code, not behind a toggle. *@
@@ -91,10 +61,6 @@
                        class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Settings" ? "active" : "")">
                         <i class="bi bi-sliders"></i> Platform Settings
                     </a>
-                    <a asp-area="SuperAdmin" asp-controller="Airtime" asp-action="Index"
-                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Airtime" ? "active" : "")">
-                        <i class="bi bi-phone-fill"></i> Airtime (Own Account)
-                    </a>
                     <a asp-area="SuperAdmin" asp-controller="MpesaReconciliation" asp-action="Index"
                        class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "MpesaReconciliation" ? "active" : "")">
                         <i class="bi bi-exclamation-diamond-fill"></i> M-Pesa Reconciliation
@@ -102,9 +68,6 @@
                     <a asp-area="SuperAdmin" asp-controller="Staff" asp-action="Index"
                        class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Staff" ? "active" : "")">
                         <i class="bi bi-person-badge-fill"></i> Staff
-                    </a>
-                    <a asp-area="Dashboard" asp-controller="Overview" asp-action="Index" class="sidebar-link">
-                        <i class="bi bi-briefcase-fill"></i> My Company
                     </a>
                 }
 

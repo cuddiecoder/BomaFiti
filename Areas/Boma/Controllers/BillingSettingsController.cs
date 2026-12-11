@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,15 +20,18 @@ namespace BomaFiti.Areas.Boma.Controllers
         private readonly BomaDbContext _boma;
         private readonly ICurrentCompanyContext _companyContext;
         private readonly IBomaBillingRunService _runs;
+        private readonly IDataProtector _whatsAppProtector;
 
         public BillingSettingsController(
             BomaDbContext boma,
             ICurrentCompanyContext companyContext,
-            IBomaBillingRunService runs)
+            IBomaBillingRunService runs,
+            IDataProtectionProvider protection)
         {
             _boma = boma;
             _companyContext = companyContext;
             _runs = runs;
+            _whatsAppProtector = protection.CreateProtector("BomaFiti.CompanyWhatsAppAccessToken.v1");
         }
 
         [HttpGet]
@@ -45,13 +49,15 @@ namespace BomaFiti.Areas.Boma.Controllers
                 .OrderByDescending(r => r.PeriodStart)
                 .FirstOrDefaultAsync();
 
-            return View(row ?? new BomaCompanySettings { CompanyId = companyId.Value });
+            row ??= new BomaCompanySettings { CompanyId = companyId.Value };
+            row.HasWhatsAppAccessToken = !string.IsNullOrWhiteSpace(row.WhatsAppAccessTokenProtected);
+            return View(row);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Index(
-            [Bind("RentDueDay,MinimumDaysToPay,BillingRunTime,SendInvoiceSms,SendInvoiceEmail,SendPaymentReceiptSms,SendPaymentReceiptEmail,EnableMpesaRentReconciliation,InvoiceSenderName,PaymentInstructions,SmsPaymentLine,HelpPhone,FinancialRecordRetentionYears")]
+            [Bind("RentDueDay,MinimumDaysToPay,BillingRunTime,SendInvoiceSms,SendInvoiceEmail,SendPaymentReceiptSms,SendPaymentReceiptEmail,SendInvoiceWhatsApp,SendPaymentReceiptWhatsApp,SendWaterBillSms,SendWaterBillEmail,SendWaterBillWhatsApp,WhatsAppAccessToken,HasWhatsAppAccessToken,ClearWhatsAppAccessToken,WhatsAppPhoneNumberId,WhatsAppGraphApiVersion,WhatsAppInvoiceTemplateName,WhatsAppReceiptTemplateName,WhatsAppWaterBillTemplateName,WhatsAppLanguageCode,EnableMpesaRentReconciliation,InvoiceSenderName,PaymentInstructions,SmsPaymentLine,HelpPhone,FinancialRecordRetentionYears")]
             BomaCompanySettings model)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
@@ -80,6 +86,20 @@ namespace BomaFiti.Areas.Boma.Controllers
             row.SendInvoiceEmail = model.SendInvoiceEmail;
             row.SendPaymentReceiptSms = model.SendPaymentReceiptSms;
             row.SendPaymentReceiptEmail = model.SendPaymentReceiptEmail;
+            row.SendInvoiceWhatsApp = model.SendInvoiceWhatsApp;
+            row.SendPaymentReceiptWhatsApp = model.SendPaymentReceiptWhatsApp;
+            row.SendWaterBillSms = model.SendWaterBillSms;
+            row.SendWaterBillEmail = model.SendWaterBillEmail;
+            row.SendWaterBillWhatsApp = model.SendWaterBillWhatsApp;
+            row.WhatsAppPhoneNumberId = model.WhatsAppPhoneNumberId?.Trim();
+            row.WhatsAppGraphApiVersion = string.IsNullOrWhiteSpace(model.WhatsAppGraphApiVersion) ? "v27.0" : model.WhatsAppGraphApiVersion.Trim();
+            row.WhatsAppInvoiceTemplateName = model.WhatsAppInvoiceTemplateName?.Trim();
+            row.WhatsAppReceiptTemplateName = model.WhatsAppReceiptTemplateName?.Trim();
+            row.WhatsAppWaterBillTemplateName = model.WhatsAppWaterBillTemplateName?.Trim();
+            row.WhatsAppLanguageCode = string.IsNullOrWhiteSpace(model.WhatsAppLanguageCode) ? "en" : model.WhatsAppLanguageCode.Trim();
+            if (!string.IsNullOrWhiteSpace(model.WhatsAppAccessToken))
+                row.WhatsAppAccessTokenProtected = _whatsAppProtector.Protect(model.WhatsAppAccessToken.Trim());
+            if (model.ClearWhatsAppAccessToken) row.WhatsAppAccessTokenProtected = null;
             row.EnableMpesaRentReconciliation = model.EnableMpesaRentReconciliation;
             row.InvoiceSenderName = string.IsNullOrWhiteSpace(model.InvoiceSenderName)
                 ? "Boma Fiti"

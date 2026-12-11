@@ -1,0 +1,81 @@
+﻿@model CompanyBillingIndexViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Company Billing";
+    var culture = CultureInfo.GetCultureInfo("en-KE");
+}
+
+@if (TempData["StatusMessage"] is string status)
+{
+    <div class="auth-error-banner" style="background:rgba(10,77,140,.06);border-color:rgba(10,77,140,.2);color:var(--primary-dark);">
+        <i class="bi bi-check-circle-fill"></i><span>@status</span>
+    </div>
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>Company subscriptions</h3>
+        <p>Set a separate billing mode and rate for every landlord company. Figures below use @Model.PeriodStartUtc.ToString("MMMM yyyy") collections.</p>
+    </div>
+    <a asp-controller="Companies" asp-action="Index" class="btn btn-outline"><i class="bi bi-building"></i> Manage companies</a>
+</div>
+
+<div class="kpi-grid animate-stagger">
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-buildings-fill"></i></div></div><div class="kpi-value">@Model.TotalCompanies</div><div class="kpi-label">Landlord companies</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-check2-circle"></i></div></div><div class="kpi-value">@Model.ConfiguredCompanies</div><div class="kpi-label">With billing configured</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-cash-stack"></i></div></div><div class="kpi-value">KES @Model.SubscriptionBalanceDue.ToString("N2", culture)</div><div class="kpi-label">Subscription balance due</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-check-circle"></i></div></div><div class="kpi-value">@Model.PaidCompanies</div><div class="kpi-label">Latest invoice paid</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-hourglass-split"></i></div></div><div class="kpi-value">@Model.PartiallyPaidCompanies</div><div class="kpi-label">Partially paid</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-clock"></i></div></div><div class="kpi-value">@Model.UnpaidCompanies</div><div class="kpi-label">Unpaid</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-exclamation-circle"></i></div></div><div class="kpi-value">@Model.OverdueCompanies</div><div class="kpi-label">Overdue</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-slash-circle"></i></div></div><div class="kpi-value">@Model.DisconnectedCompanies</div><div class="kpi-label">Disconnected for non-payment</div></div>
+</div>
+
+<div class="panel" style="margin-top:22px;">
+    <div class="panel-head">
+        <div><h3>Landlord company billing</h3><p>Invoice status reflects the latest generated subscription invoice. Automatic billing generates invoices; payment recording is manual.</p></div>
+    </div>
+    <div class="data-table-wrap">
+        <table class="data-table">
+            <thead><tr><th>Company</th><th>Portfolio</th><th>Invoice status</th><th>Outstanding</th><th>Cycle / next invoice</th><th>Pricing</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var company in Model.Companies)
+            {
+                var mode = company.BillingMode switch
+                {
+                    SubscriptionBillingMode.FixedMonthly => "Fixed monthly",
+                    SubscriptionBillingMode.PerProperty => "Per property",
+                    SubscriptionBillingMode.PerUnit => "Per unit",
+                    SubscriptionBillingMode.PercentageOfCollectedRent => "% of collected rent",
+                    _ => "Not configured"
+                };
+                var rate = company.BillingMode == SubscriptionBillingMode.PercentageOfCollectedRent
+                    ? $"{company.Rate:N2}%"
+                    : $"KES {company.Rate:N2}";
+                <tr>
+                    <td><b>@company.CompanyName</b><br /><span class="text-muted">@(company.CompanyIsActive ? "Active company" : "Inactive company")</span></td>
+                    <td>@company.ActiveProperties properties<br /><span class="text-muted">@company.Units units · @company.OccupiedUnits occupied</span></td>
+                    <td>
+                        <span class="badge @(company.IsDisconnected || company.InvoiceStatus == "Overdue" ? "danger" : company.InvoiceStatus == "Paid" ? "success" : company.InvoiceStatus == "Partially paid" ? "warning" : "neutral")">@(company.IsDisconnected ? "Disconnected" : company.InvoiceStatus)</span>
+                        @if (company.HasSubscription && !company.SubscriptionIsActive) { <span class="badge neutral">Billing paused</span> }
+                    </td>
+                    <td>KES @company.OutstandingSubscriptionBalance.ToString("N2", culture)</td>
+                    <td>@company.BillingCycleMonths month(s)<br /><span class="text-muted">@(company.AutomaticBillingEnabled ? company.NextBillingAtUtc?.ToString("dd MMM yyyy") : "Auto billing off")</span></td>
+                    <td>@mode<br /><span class="text-muted">@(company.HasSubscription ? rate : "Not configured")</span></td>
+                    <td>
+                        <a asp-action="Edit" asp-route-companyId="@company.CompanyId" class="btn btn-outline btn-sm">@(company.HasSubscription ? "Billing settings" : "Set billing")</a>
+                        @if (company.LatestInvoiceId.HasValue && company.OutstandingSubscriptionBalance > 0)
+                        {
+                            <a asp-action="RecordPayment" asp-route-invoiceId="@company.LatestInvoiceId" class="btn btn-primary btn-sm">Record payment</a>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    @if (!Model.Companies.Any())
+    {
+        <div class="empty-state"><i class="bi bi-building"></i><h3>No landlord companies yet</h3><p>Onboard a company to set its subscription pricing.</p></div>
+    }
+</div>

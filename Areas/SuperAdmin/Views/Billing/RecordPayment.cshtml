@@ -1,0 +1,40 @@
+@model RecordSubscriptionPaymentViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Record Subscription Payment";
+    var culture = CultureInfo.GetCultureInfo("en-KE");
+    var balance = Model.InvoiceAmount - Model.AmountPaid;
+}
+
+<div class="panel" style="max-width:680px;">
+    <div class="panel-head">
+        <div><h3>Record payment · @Model.CompanyName</h3><p>Record money received for this BomaFiti subscription invoice.</p></div>
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+        <div class="kpi-card"><div class="kpi-value">KES @Model.InvoiceAmount.ToString("N2", culture)</div><div class="kpi-label">Invoice total</div></div>
+        <div class="kpi-card"><div class="kpi-value">KES @Model.AmountPaid.ToString("N2", culture)</div><div class="kpi-label">Already paid</div></div>
+        <div class="kpi-card"><div class="kpi-value">KES @balance.ToString("N2", culture)</div><div class="kpi-label">Balance due</div></div>
+    </div>
+    <form asp-action="RecordPayment" method="post" style="margin-top:20px;">
+        @Html.AntiForgeryToken()
+        <input asp-for="InvoiceId" type="hidden" />
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+        <div class="form-group">
+            <label asp-for="Amount" class="form-label">Amount received (KES)</label>
+            <input asp-for="Amount" class="form-control" type="number" min="0.01" max="@balance.ToString(CultureInfo.InvariantCulture)" step="0.01" />
+            <span asp-validation-for="Amount" class="text-danger"></span>
+        </div>
+        <div class="form-group">
+            <label asp-for="Reference" class="form-label">Payment reference</label>
+            <input asp-for="Reference" class="form-control" placeholder="M-Pesa receipt, bank reference or cash receipt" />
+        </div>
+        <div class="form-group">
+            <label asp-for="Notes" class="form-label">Notes</label>
+            <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
+        </div>
+        <div style="display:flex;gap:10px;">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save payment</button>
+            <a asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>

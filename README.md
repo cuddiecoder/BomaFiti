@@ -1,63 +1,78 @@
-﻿# BomaFiti
+# BomaFiti
 
-BomaFiti is a standalone property management SaaS website and application for `boma.trustlinecyber.co.ke`. The BomaFiti platform owner controls the product and onboards landlord companies. Each landlord company manages its own properties, staff, and renters. The public website, account sign-in, owner portal, and renter portal run in this application with their own Identity store, database, cookie, and Data Protection keys.
+BomaFiti is a standalone property management SaaS platform for landlords and property managers in Kenya. The BomaFiti platform owner onboards landlord companies; each company manages its own properties, staff, tenants, leases, billing and communications.
 
-## Local database and credentials
+This repository contains the application and the source libraries it needs to build. It does not contain the TrustlineApp web project. The public Trustline website can link to the standalone BomaFiti site.
 
-The local Docker PostgreSQL database is `bomafiti_dev`; its application role is `bomafiti_app`. The role and database have been created in the existing `trustline-postgres` container. The role intentionally has no password yet. Set one interactively before starting the app:
+## Requirements
+
+- .NET SDK 10.0
+- Docker Desktop with the PostgreSQL container used for local development running
+- PostgreSQL database `bomafiti_dev` and login role `bomafiti_app`
+
+The local database and role are separate from the Trustline application database. Create or reset the role password interactively in PostgreSQL; do not commit credentials:
 
 ```powershell
 docker exec -it trustline-postgres psql -U trustline_app -d trustline_db
 ```
 
-At the `psql` prompt, run:
+At the `psql` prompt:
 
 ```sql
 ALTER ROLE bomafiti_app LOGIN;
 \password bomafiti_app
+\q
 ```
 
-Enter and confirm the password when prompted, then `\q`. Do not put the password in this README or a committed file.
+## Local configuration
 
-Configure the app's local secrets from this directory. Replace the connection string password placeholder with the password you set. Set a private initial password for the BomaFiti platform owner account; this is a separate password from the database password.
+Run these commands from the repository root. Enter the password you set for `bomafiti_app` and a private platform-owner password. These values are stored in the .NET user-secrets store, not in Git:
 
 ```powershell
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=bomafiti_dev;Username=bomafiti_app;Password=YOUR_DATABASE_PASSWORD"
-dotnet user-secrets set "SuperAdminSeed:Email" "owner@bomafiti.co.ke"
-dotnet user-secrets set "SuperAdminSeed:Password" "YOUR_PLATFORM_OWNER_PASSWORD"
+$dbSecure = Read-Host "BomaFiti database password" -AsSecureString
+$dbPassword = [System.Net.NetworkCredential]::new("", $dbSecure).Password
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=bomafiti_dev;Username=bomafiti_app;Password=$dbPassword" --project BomaFiti.csproj
+Remove-Variable dbPassword, dbSecure
+
+$ownerSecure = Read-Host "BomaFiti platform owner password" -AsSecureString
+$ownerPassword = [System.Net.NetworkCredential]::new("", $ownerSecure).Password
+dotnet user-secrets set "SuperAdminSeed:Email" "owner@bomafiti.co.ke" --project BomaFiti.csproj
+dotnet user-secrets set "SuperAdminSeed:Password" $ownerPassword --project BomaFiti.csproj
+Remove-Variable ownerPassword, ownerSecure
 ```
 
-## Run locally
+The first platform owner signs in at `/account/login` with the configured email and password. The owner can create landlord companies, set or reset their initial passwords, view platform activity, and configure each company's subscription billing mode and billing cycle.
 
-From `BomaFiti/`:
+## Build and run
 
 ```powershell
-dotnet tool install --global dotnet-ef --version 10.0.16
+dotnet tool update --global dotnet-ef --version 10.0.16
 dotnet restore BomaFiti.slnx
-dotnet ef database update --context BomaPlatformDbContext --project . --startup-project .
-dotnet ef database update --context BomaDbContext --project . --startup-project .
-dotnet ef database update --context ShopDbContext --project . --startup-project .
+dotnet build BomaFiti.csproj -c Preview
+dotnet ef database update --context BomaPlatformDbContext --project . --startup-project . --configuration Preview
+dotnet ef database update --context BomaDbContext --project . --startup-project . --configuration Preview
+dotnet ef database update --context ShopDbContext --project . --startup-project . --configuration Preview
 dotnet run --project BomaFiti.csproj --launch-profile http
 ```
 
-The site is at `http://localhost:5188`, with sign-in at `/account/login`. Port 5188 is fixed in the `http` launch profile. The HTTPS profile also uses HTTP port 5188 and HTTPS port 7018.
+Open `http://localhost:5188`. The `http` launch profile pins the local HTTP port to 5188. The HTTPS profile uses HTTP port 5188 and HTTPS port 7018.
 
-The three EF contexts use only the BomaFiti database. Their migrations live in this repository; `ShopDbContext` maintains a distinct migration history table. The application seeds roles and the platform owner after Identity migrations have been applied.
+## Company communications setup
 
-## Production database
+Communication provider details belong to each landlord company.
 
-Use a dedicated production database named `bomafiti_prod` and application role `bomafiti_prod_app`. Do not reuse Trustline's database or credentials. Create the role and database in the production PostgreSQL server, set the role password through the database provider's secure password prompt/secret manager, then configure these application settings in IIS environment variables or the deployment secret store:
+- **SMS:** Open the company's SMS provider settings from Communications or Boma Billing Settings. Configure the Advanta Partner ID, Sender ID, and API key. The same company SMS account is used for bulk SMS, rent invoices, receipts, reminders and separately sent water bills. SMS sending also requires a funded/active provider account.
+- **Email:** Configure the platform SMTP sender in the deployment's secret configuration. Company billing settings choose which invoice, receipt and water-bill email notices are enabled.
+- **WhatsApp:** In the company's Boma Billing Settings, configure its WhatsApp Cloud API access token, Phone Number ID, approved invoice/receipt/water-bill template names, and language. Set the template channel toggles there as well. The access token is stored protected in the database. WhatsApp template messages require approved templates and a valid recipient opt-in.
 
-- `ConnectionStrings__DefaultConnection` with the production host, database, username, and password.
-- `SuperAdminSeed__Email` and `SuperAdminSeed__Password` for the first platform owner only. Remove/rotate the seed password after the first successful initialization.
-- SMTP, Advanta SMS, M-Pesa, billing callback, `AppBaseUrl`, and `SiteBaseUrl` settings for production.
+Water readings are recorded and billed by usage month. Water bills can be sent by SMS, email, or WhatsApp before being included in the following rent invoice. The rent invoice shows the water charge and allocations already paid. Payments can be allocated to water, rent and other charges, or all outstanding bills. Reading history supports month selection, search, monthly totals, and editing readings where needed.
 
-Never store production credentials in `appsettings.json` or Git. The production IIS deployment and domain cutover will happen after local verification.
+## Production configuration
 
-## Communications status
+Use a separate production database (suggested name `bomafiti_prod`) and application role `bomafiti_prod_app`. Store `ConnectionStrings__DefaultConnection`, initial owner seed credentials, SMTP, SMS, M-Pesa, and site URL settings in IIS environment variables or a secret manager. Do not place secrets in `appsettings.json`, source control, or deployment logs. Persist ASP.NET Core Data Protection keys across restarts and deployments so protected company credentials and authentication cookies remain usable.
 
-Bulk SMS uses the configured Advanta integration. Email is used for transactional notices such as invitations, invoices, and payment receipts through the configured SMTP sender. Bulk email campaigns and WhatsApp messaging are not implemented yet; WhatsApp needs an agreed provider/API and credentials before it can send real messages.
+Production deployment and domain cutover are not part of the local setup. Review the deployment settings and run the local workflows before publishing to IIS.
 
-## Standalone repository
+## License
 
-This repository contains the BomaFiti web application and its required Boma, Audit, Shop, and Boma test libraries. These are source projects included here so the solution can build without sibling Trustline projects; it has no reference to the TrustlineApp web project. Trustline's public-site Boma link redirects to this website. The old Boma module remains in TrustlineApp until this standalone app has been verified locally.
+See [LICENSE](LICENSE).

@@ -34,6 +34,7 @@ namespace BomaFiti.Areas.Boma.ViewModels
         public List<Property> Properties { get; set; } = new();
         public Property? Property { get; set; }
         public DateTime ReadingDate { get; set; }
+        public List<DateTime> AvailableMonths { get; set; } = new();
         public decimal? RatePerUnit { get; set; }
         public int FlaggedCount { get; set; }
         public List<MeterReadingGridRow> Rows { get; set; } = new();

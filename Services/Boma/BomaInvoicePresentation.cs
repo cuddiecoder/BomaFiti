@@ -25,9 +25,17 @@ namespace BomaFiti.Services.Boma
                 .Where(p => p.CompanyId == invoice.CompanyId && p.LeaseId == invoice.LeaseId
                          && p.Status == PaymentStatus.Posted)
                 .Select(p => p.Amount - (p.Allocations
-                    .Where(a => a.Invoice.CompanyId == invoice.CompanyId && a.Invoice.LeaseId == invoice.LeaseId)
+                    .Where(a => (a.Invoice != null && a.Invoice.CompanyId == invoice.CompanyId && a.Invoice.LeaseId == invoice.LeaseId)
+                        || (a.WaterBill != null && a.WaterBill.CompanyId == invoice.CompanyId && a.WaterBill.LeaseId == invoice.LeaseId))
                     .Sum(a => (decimal?)a.Amount) ?? 0m))
                 .ToListAsync(ct);
+
+            var waterMonth = invoice.WaterUsageMonth ?? invoice.PeriodStart.AddMonths(-1);
+            var priorWaterBalances = await db.WaterBills.AsNoTracking()
+                .Where(b => b.CompanyId == invoice.CompanyId && b.LeaseId == invoice.LeaseId && b.UsageMonth < waterMonth)
+                .Select(b => (decimal?)(b.Amount - b.Allocations.Where(a => a.Payment.Status == PaymentStatus.Posted)
+                    .Sum(a => (decimal?)a.Amount))).ToListAsync(ct);
+            previousInvoiceBalances.AddRange(priorWaterBalances.Select(balance => Math.Max(0, balance ?? 0)));
 
             return BomaBalanceForwardRules.Calculate(previousInvoiceBalances, unappliedPostedPayments);
         }

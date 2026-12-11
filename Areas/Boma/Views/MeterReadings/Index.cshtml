@@ -62,7 +62,12 @@
                 }
             </select>
             <label for="readingMonth" style="margin-top:10px">Reading month</label>
-            <input id="readingMonth" type="month" name="month" class="form-control" value="@Model.ReadingDate.ToString("yyyy-MM")" onchange="this.form.submit()" />
+            <select id="readingMonth" name="month" class="form-control" onchange="this.form.submit()">
+                @foreach (var month in Model.AvailableMonths)
+                {
+                    <option value="@month.ToString("yyyy-MM-01")" selected="@(month.Year == Model.ReadingDate.Year && month.Month == Model.ReadingDate.Month)">@month.ToString("MMMM yyyy")</option>
+                }
+            </select>
         </div>
     </form>
 </div>
@@ -83,7 +88,7 @@
         </div>
         <div class="kpi-card-mini">
             <i class="bi bi-calendar-event"></i>
-            <div><b>@Model.ReadingDate.ToString("dd MMM yyyy")</b><span>Reading date</span></div>
+            <div><b>@Model.ReadingDate.ToString("MMMM yyyy")</b><span>Selected reading month</span></div>
         </div>
     </div>
 
@@ -111,6 +116,8 @@
         <div class="notice-info">
             <i class="bi bi-info-circle-fill"></i>
             <div>
+                Save one reading per unit for each calendar month. To change a saved reading, open <a asp-action="Readings" asp-route-month="@Model.ReadingDate.ToString("yyyy-MM-dd")" asp-route-propertyId="@Model.Property.Id" class="auth-link">All readings</a> and use Edit reading; corrections update the linked invoice and keep an audit record.
+                Water use recorded for @Model.ReadingDate.ToString("MMMM yyyy") is billed on the following month’s rent invoice by default.
                 Leave a unit blank to skip it. The first reading for a unit is normally an opening reading and is not charged. If the
                 meter already has a previous reading, enter it and the consumption is billed. First readings over 100 units are held for review.
             </div>
@@ -130,6 +137,7 @@
             <div class="form-group" style="max-width:220px">
                 <label for="readingDate">Reading date</label>
                 <input id="readingDate" type="date" name="readingDate" class="form-control" value="@Model.ReadingDate.ToString("yyyy-MM-dd")" />
+                <small class="form-text">This is water usage for @Model.ReadingDate.ToString("MMMM yyyy"). It goes on the following month’s rent invoice by default.</small>
             </div>
 
             <div class="data-table-wrap data-table-wrap-accent">

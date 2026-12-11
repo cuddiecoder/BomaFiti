@@ -2,6 +2,7 @@
 @model BomaFiti.Areas.Boma.Controllers.InvoiceDetailViewModel
 @{
     var inv = Model.Invoice;
+    var waterUsageMonth = inv.WaterUsageMonth ?? inv.PeriodStart.AddMonths(-1);
     var isVoid = inv.Status == BomaModels.InvoiceStatus.Void;
     var today = DateTime.UtcNow.Date;
     var overdue = !isVoid && inv.BalanceDue > 0 && inv.DueDate.Date < today;
@@ -91,7 +92,17 @@
     <p>@(netBroughtForward < 0 ? "Net brought-forward credit" : "Net balance brought forward"): <b>@(netBroughtForward < 0 ? "Credit " : "")KSh @Math.Abs(netBroughtForward).ToString("N2")</b></p>
     <p>@(totalCurrentlyDue < 0 ? "Credit after this invoice" : "Total currently due"): <b>KSh @Math.Abs(totalCurrentlyDue).ToString("N2")</b></p>
     @if (inv.WaterEstimated) { <p class="notice-warning">Water charge is estimated from recent average use and will be corrected when the reading is entered.</p> }
-    else { <p>Water: previous @inv.WaterPreviousReading.ToString("N2"), current @inv.WaterCurrentReading.ToString("N2"), @inv.WaterUnits.ToString("N2") units × KSh @inv.WaterRate.ToString("N2") = KSh @inv.WaterAmount.ToString("N2").</p> }
+    else if (inv.WaterBill != null)
+    {
+        <p>Water bill for @inv.WaterBill.UsageMonth.ToString("MMMM yyyy"): @inv.WaterBill.Units.ToString("N2") units × KSh @inv.WaterBill.Rate.ToString("N2") = <b>KSh @inv.WaterBill.Amount.ToString("N2")</b>.</p>
+        <p>Water bill paid: <b>KSh @inv.WaterBill.Paid.ToString("N2")</b> · Water balance due: <b>KSh @inv.WaterBill.BalanceDue.ToString("N2")</b></p>
+    }
+    else { <p>Water for @waterUsageMonth.ToString("MMMM yyyy"): previous @inv.WaterPreviousReading.ToString("N2"), current @inv.WaterCurrentReading.ToString("N2"), @inv.WaterUnits.ToString("N2") units × KSh @inv.WaterRate.ToString("N2") = KSh @inv.WaterAmount.ToString("N2").</p> }
+    @if (inv.WaterBill == null)
+    {
+        <p>Water on this invoice: billed <b>KSh @inv.WaterAmount.ToString("N2")</b>, paid <b>KSh @Model.WaterPaid.ToString("N2")</b>, balance <b>KSh @Math.Max(0, inv.WaterAmount - Model.WaterPaid).ToString("N2")</b>.</p>
+        <p>Rent and other charges: billed <b>KSh @Math.Max(0, inv.TotalAmount - inv.WaterAmount).ToString("N2")</b>, paid <b>KSh @Model.RentAndChargesPaid.ToString("N2")</b>.</p>
+    }
 </div>
 
 <div class="kpi-mini-row">
@@ -174,8 +185,8 @@
                     {
                         waterRowShown = true;
                         var waterDescription = inv.WaterEstimated
-                            ? $"Estimated water for {inv.PeriodStart.AddMonths(-1):MMMM yyyy}"
-                            : $"Water for {inv.PeriodStart.AddMonths(-1):MMMM yyyy}: {inv.WaterPreviousReading:N2} to {inv.WaterCurrentReading:N2}";
+                            ? $"Estimated water for {waterUsageMonth:MMMM yyyy}"
+                            : $"Water for {waterUsageMonth:MMMM yyyy}: {inv.WaterPreviousReading:N2} to {inv.WaterCurrentReading:N2}";
                         <tr>
                             <td>@waterDescription</td>
                             <td class="num"><span class="cell-mono">@inv.WaterUnits.ToString("0.##")</span></td>
@@ -202,10 +213,19 @@
             @if (!waterRowShown && inv.WaterAmount != 0)
             {
                 <tr>
-                    <td>@(inv.WaterEstimated ? $"Estimated water for {inv.PeriodStart.AddMonths(-1):MMMM yyyy}" : $"Water for {inv.PeriodStart.AddMonths(-1):MMMM yyyy}: {inv.WaterPreviousReading:N2} to {inv.WaterCurrentReading:N2}")</td>
+                    <td>@(inv.WaterEstimated ? $"Estimated water for {waterUsageMonth:MMMM yyyy}" : $"Water for {waterUsageMonth:MMMM yyyy}: {inv.WaterPreviousReading:N2} to {inv.WaterCurrentReading:N2}")</td>
                     <td class="num"><span class="cell-mono">@inv.WaterUnits.ToString("0.##")</span></td>
                     <td class="num"><span class="cell-mono">@inv.WaterRate.ToString("N2")</span></td>
                     <td class="num"><span class="cell-mono cell-strong">KSh @inv.WaterAmount.ToString("N2")</span></td>
+                </tr>
+            }
+            @if (inv.WaterBill != null)
+            {
+                <tr>
+                    <td>Separate water bill for @inv.WaterBill.UsageMonth.ToString("MMMM yyyy") (paid KSh @inv.WaterBill.Paid.ToString("N2"), balance KSh @inv.WaterBill.BalanceDue.ToString("N2"))</td>
+                    <td class="num"><span class="cell-mono">@inv.WaterBill.Units.ToString("0.##")</span></td>
+                    <td class="num"><span class="cell-mono">@inv.WaterBill.Rate.ToString("N2")</span></td>
+                    <td class="num"><span class="cell-mono cell-strong">KSh @inv.WaterBill.Amount.ToString("N2")</span></td>
                 </tr>
             }
             <tr>

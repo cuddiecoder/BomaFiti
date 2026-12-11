@@ -208,6 +208,7 @@ namespace BomaFiti.Areas.Boma.Controllers
                     CompanyId = companyId.Value,
                     LeaseId = vm.LeaseId,
                     Amount = vm.Amount,
+                    AllocationType = vm.AllocationType,
                     Method = vm.Method,
                     ReceivedDate = vm.ReceivedDate,
                     ExternalReference = vm.ExternalReference,
@@ -276,13 +277,13 @@ namespace BomaFiti.Areas.Boma.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ResendReceipt(int id, bool sendSms, bool sendEmail, CancellationToken ct)
+        public async Task<IActionResult> ResendReceipt(int id, bool sendSms, bool sendEmail, bool sendWhatsApp, CancellationToken ct)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
             if (companyId == null) return Forbid();
             if (!await _boma.Payments.AnyAsync(p => p.Id == id && p.CompanyId == companyId, ct)) return NotFound();
             var result = await _receipts.SendAsync(companyId.Value, id, resend: true, sendSms: sendSms,
-                sendEmail: sendEmail, ct: ct);
+                sendEmail: sendEmail, ct: ct, sendWhatsApp: sendWhatsApp);
             TempData[result.Failed > 0 ? "ErrorMessage" : "StatusMessage"] =
                 $"Receipt resend: {result.Sent} sent, {result.Failed} failed, {result.Skipped} skipped. {result.Details}";
             return RedirectToAction(nameof(Receipt), new { id });
@@ -293,6 +294,7 @@ namespace BomaFiti.Areas.Boma.Controllers
                 .Include(p => p.Lease).ThenInclude(l => l!.Tenant)
                 .Include(p => p.Lease).ThenInclude(l => l!.Unit).ThenInclude(u => u.Property)
                 .Include(p => p.Allocations).ThenInclude(a => a.Invoice)
+                .Include(p => p.Allocations).ThenInclude(a => a.WaterBill)
                 .Where(p => p.Id == paymentId && p.CompanyId == companyId);
 
         // ==================== REVERSE ====================
@@ -335,7 +337,13 @@ namespace BomaFiti.Areas.Boma.Controllers
                 .Select(g => new { LeaseId = g.Key, Balance = g.Sum(i => i.TotalAmount - i.AmountPaid) })
                 .ToListAsync();
 
-            var owingIds = owing.Select(o => o.LeaseId).ToList();
+            var waterBills = await _boma.WaterBills.AsNoTracking().Include(b => b.Allocations).ThenInclude(a => a.Payment)
+                .Where(b => b.CompanyId == companyId).ToListAsync();
+            var waterOwing = waterBills.GroupBy(b => b.LeaseId).ToDictionary(g => g.Key,
+                g => g.Sum(b => Math.Max(0, b.Amount - b.Allocations.Where(a => a.Payment.Status == PaymentStatus.Posted).Sum(a => a.Amount))));
+            var invoiceOwing = owing.ToDictionary(o => o.LeaseId, o => o.Balance);
+
+            var owingIds = invoiceOwing.Keys.Concat(waterOwing.Where(b => b.Value > 0).Select(b => b.Key)).Distinct().ToList();
 
             var leases = await _boma.Leases
                 .Include(l => l.Tenant)
@@ -348,7 +356,7 @@ namespace BomaFiti.Areas.Boma.Controllers
                 .Select(l => new LeaseOption(
                     l.Id,
                     $"{l.Tenant.Name} - {l.Unit.Property.Name}, unit {l.Unit.UnitNumber}" + (l.IsActive ? "" : " (ended)"),
-                    owing.FirstOrDefault(o => o.LeaseId == l.Id)?.Balance ?? 0m))
+                    invoiceOwing.GetValueOrDefault(l.Id) + waterOwing.GetValueOrDefault(l.Id)))
                 .ToList();
         }
 
@@ -368,6 +376,8 @@ namespace BomaFiti.Areas.Boma.Controllers
 
         [Range(0.01, 50000000, ErrorMessage = "Enter an amount greater than zero.")]
         public decimal Amount { get; set; }
+
+        public PaymentAllocationType AllocationType { get; set; } = PaymentAllocationType.RentAndCharges;
 
         public PaymentMethod Method { get; set; } = PaymentMethod.Mpesa;
 

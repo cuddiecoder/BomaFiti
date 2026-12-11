@@ -16,6 +16,9 @@ namespace BomaFiti.Data
         }
 
         public DbSet<Company> Companies => Set<Company>();
+        public DbSet<CompanySubscription> CompanySubscriptions => Set<CompanySubscription>();
+        public DbSet<CompanySubscriptionInvoice> CompanySubscriptionInvoices => Set<CompanySubscriptionInvoice>();
+        public DbSet<CompanySubscriptionPayment> CompanySubscriptionPayments => Set<CompanySubscriptionPayment>();
         public DbSet<AppModule> Modules => Set<AppModule>();
         public DbSet<CompanyModule> CompanyModules => Set<CompanyModule>();
         public DbSet<UserModuleAccess> UserModuleAccess => Set<UserModuleAccess>();
@@ -58,6 +61,43 @@ namespace BomaFiti.Data
             builder.Entity<Company>()
                 .HasIndex(c => c.Slug)
                 .IsUnique();
+
+            builder.Entity<CompanySubscription>()
+                .HasIndex(subscription => subscription.CompanyId)
+                .IsUnique();
+
+            builder.Entity<CompanySubscription>()
+                .HasOne(subscription => subscription.Company)
+                .WithOne(company => company.Subscription)
+                .HasForeignKey<CompanySubscription>(subscription => subscription.CompanyId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<CompanySubscription>()
+                .Property(subscription => subscription.Rate)
+                .HasPrecision(12, 4);
+            builder.Entity<CompanySubscription>()
+                .Property(subscription => subscription.BillingCycleMonths)
+                .HasDefaultValue(1);
+            builder.Entity<CompanySubscription>()
+                .Property(subscription => subscription.DisconnectAfterUnpaidMonths)
+                .HasDefaultValue(2);
+
+            builder.Entity<CompanySubscriptionInvoice>()
+                .HasIndex(invoice => new { invoice.CompanySubscriptionId, invoice.PeriodStartUtc })
+                .IsUnique();
+            builder.Entity<CompanySubscriptionInvoice>().Property(invoice => invoice.Amount).HasPrecision(12, 2);
+            builder.Entity<CompanySubscriptionInvoice>().Property(invoice => invoice.AmountPaid).HasPrecision(12, 2);
+            builder.Entity<CompanySubscriptionInvoice>()
+                .HasOne(invoice => invoice.Subscription)
+                .WithMany()
+                .HasForeignKey(invoice => invoice.CompanySubscriptionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<CompanySubscriptionPayment>().Property(payment => payment.Amount).HasPrecision(12, 2);
+            builder.Entity<CompanySubscriptionPayment>()
+                .HasOne(payment => payment.Invoice)
+                .WithMany(invoice => invoice.Payments)
+                .HasForeignKey(payment => payment.InvoiceId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             builder.Entity<AppModule>()
                 .HasIndex(m => m.Key)

@@ -22,5 +22,6 @@ namespace BomaFiti.Models
 
         public ICollection<CompanyModule> CompanyModules { get; set; } = new List<CompanyModule>();
         public ICollection<ApplicationUser> Users { get; set; } = new List<ApplicationUser>();
+        public CompanySubscription? Subscription { get; set; }
     }
 }

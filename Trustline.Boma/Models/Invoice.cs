@@ -50,6 +50,12 @@ namespace Trustline.Boma.Models
         [Column(TypeName = "decimal(12,2)")]
         public decimal WaterRate { get; set; }
 
+        /// <summary>Usage month charged on this invoice; normally the month before PeriodStart.</summary>
+        public DateTime? WaterUsageMonth { get; set; }
+
+        public int? WaterBillId { get; set; }
+        public WaterBill? WaterBill { get; set; }
+
         public bool WaterEstimated { get; set; }
 
         [Column(TypeName = "decimal(12,2)")]

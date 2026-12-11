@@ -7,7 +7,7 @@
 
     var isSuperAdmin = User.IsInRole(BomaFiti.Models.AppRoles.SuperAdmin);
 
-    // Write is needed to onboard a company or change its modules. Deactivate
+    // Write is needed to onboard a landlord company. Deactivate
     // and Reactivate are SuperAdmin only, whatever a platform admin is granted.
     var canWrite = isSuperAdmin
         || await Permissions.HasAccessAsync(User, PermissionCatalogue.ConsoleKey, "companies", AccessLevels.Write);
@@ -24,7 +24,7 @@
 <div class="panel-head" style="margin-bottom:20px;">
     <div>
         <h3>Companies @if (!canWrite) { <span class="badge neutral" style="margin-left:8px;">View only</span> }</h3>
-        <p>Every tenant on the platform, and what they have access to.</p>
+        <p>Landlord companies, their owner accounts and subscription settings.</p>
     </div>
     @if (canWrite)
     {
@@ -39,7 +39,6 @@
         <thead>
             <tr>
                 <th>Company</th>
-                <th>Modules</th>
                 <th>Status</th>
                 <th>Users</th>
                 <th style="text-align:right;">Actions</th>
@@ -54,12 +53,6 @@
                 <td>
                     <b>@c.Name</b><br />
                     <span style="color:var(--text-light);font-size:12px;">@c.Slug</span>
-                </td>
-                <td>
-                    @foreach (var cm in c.CompanyModules)
-                    {
-                        <span class="badge info" style="margin:2px;">@cm.Module.Name</span>
-                    }
                 </td>
                 <td>
                     @if (c.IsActive)
@@ -81,15 +74,23 @@
                             </button>
                         </form>
 
-                        @if (canWrite)
+                        @if (isSuperAdmin)
                         {
-                            <a asp-action="EditModules" asp-route-id="@c.Id" class="btn btn-outline btn-sm">
-                                <i class="bi bi-grid-3x3-gap-fill"></i> Edit Modules
+                            <a asp-area="SuperAdmin" asp-controller="Billing" asp-action="Edit" asp-route-companyId="@c.Id" class="btn btn-outline btn-sm">
+                                <i class="bi bi-currency-dollar"></i> Billing
                             </a>
                         }
 
                         @if (isSuperAdmin)
                         {
+                            <form asp-action="ResetPassword" asp-route-companyId="@c.Id" method="post"
+                                  onsubmit="return confirm('Set a new temporary owner password for @c.Name? The current password will stop working immediately.');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-outline btn-sm">
+                                    <i class="bi bi-key-fill"></i> Reset Owner Password
+                                </button>
+                            </form>
+
                             if (c.IsActive)
                             {
                                 <form asp-action="Deactivate" asp-route-id="@c.Id" method="post"

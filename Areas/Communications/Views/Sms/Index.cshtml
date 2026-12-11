@@ -14,6 +14,10 @@
     var lowBalance = balance < 100;
 }
 
+<div style="display:flex;justify-content:flex-end;margin-bottom:12px">
+    <a asp-controller="SmsSettings" asp-action="Index" class="btn btn-outline"><i class="bi bi-gear"></i> Company SMS settings</a>
+</div>
+
 @if (TempData["StatusMessage"] != null)
 {
     var failed = TempData["RefreshFailed"] as bool? ?? false;

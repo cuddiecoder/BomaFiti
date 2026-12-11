@@ -1,0 +1,121 @@
+﻿@model CompanyBillingSettingsViewModel
+@{
+    ViewData["Title"] = "Company Billing Settings";
+}
+
+<div class="panel" style="max-width:760px;">
+    <div class="panel-head">
+        <div><h3>Subscription billing · @Model.CompanyName</h3><p>Choose the pricing mode and rate for this landlord company only.</p></div>
+    </div>
+
+    <form asp-action="Edit" method="post">
+        @Html.AntiForgeryToken()
+        <input asp-for="CompanyId" type="hidden" />
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+        <div class="form-group">
+            <label asp-for="BillingMode" class="form-label"></label>
+            <select asp-for="BillingMode" class="form-control" id="billing-mode">
+                <option value="FixedMonthly">Fixed monthly fee for the company</option>
+                <option value="PerProperty">Fixed fee per active property</option>
+                <option value="PerUnit">Fixed fee per unit</option>
+                <option value="PercentageOfCollectedRent">Percentage of rent actually collected</option>
+            </select>
+            <span asp-validation-for="BillingMode" class="text-danger"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Rate" class="form-label" id="rate-label">Monthly fee (KES)</label>
+            <div class="input-group"><span class="input-group-text" id="rate-prefix">KES</span><input asp-for="Rate" class="form-control" type="number" min="0" step="0.01" inputmode="decimal" /></div>
+            <small id="rate-help" class="form-text">One flat subscription fee billed each month.</small>
+            <span asp-validation-for="Rate" class="text-danger"></span>
+        </div>
+
+        <div class="form-check form-switch" style="margin:18px 0;">
+            <input asp-for="IsActive" class="form-check-input" />
+            <label asp-for="IsActive" class="form-check-label">Subscription billing is active</label>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="BillingCycleMonths" class="form-label"></label>
+            <select asp-for="BillingCycleMonths" class="form-control">
+                <option value="1">Monthly</option>
+                <option value="2">Every 2 months</option>
+                <option value="3">Quarterly</option>
+                <option value="6">Every 6 months</option>
+                <option value="12">Annually</option>
+            </select>
+            <span asp-validation-for="BillingCycleMonths" class="text-danger"></span>
+        </div>
+
+        <div class="form-check form-switch" style="margin:18px 0;">
+            <input asp-for="AutomaticBillingEnabled" class="form-check-input" />
+            <label asp-for="AutomaticBillingEnabled" class="form-check-label">Automatically generate subscription invoices</label>
+            <small class="form-text" style="display:block;">Invoices are generated on this cycle. This setting does not automatically debit a bank or M-Pesa account.</small>
+        </div>
+
+        <div class="form-check form-switch" style="margin:18px 0;">
+            <input asp-for="AutoDisconnectEnabled" class="form-check-input" id="auto-disconnect" />
+            <label asp-for="AutoDisconnectEnabled" class="form-check-label">Automatically disconnect for non-payment</label>
+        </div>
+        <div class="form-group" id="disconnect-delay-row">
+            <label asp-for="DisconnectAfterUnpaidMonths" class="form-label"></label>
+            <select asp-for="DisconnectAfterUnpaidMonths" class="form-control">
+                @for (var month = 1; month <= 12; month++)
+                {
+                    <option value="@month">@month @(month == 1 ? "month" : "months") overdue</option>
+                }
+            </select>
+            <span asp-validation-for="DisconnectAfterUnpaidMonths" class="text-danger"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Notes" class="form-label"></label>
+            <textarea asp-for="Notes" class="form-control" rows="3" placeholder="Optional billing notes"></textarea>
+            <span asp-validation-for="Notes" class="text-danger"></span>
+        </div>
+
+        <div class="panel" style="background:var(--light);margin:20px 0;padding:16px;">
+            <b>Calculation rules</b>
+            <ul style="margin:8px 0 0;padding-left:20px;color:var(--text-light);">
+                <li>Per-unit pricing counts all units in active properties, including vacant and maintenance units.</li>
+                <li>Rent percentage uses rent allocated to invoices during the completed billing period.</li>
+                <li>Automatic disconnection applies only to unpaid invoices after the selected grace period. A recorded full payment restores an automatically disconnected company once all invoices are paid.</li>
+            </ul>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save billing settings</button>
+            <a asp-action="Index" class="btn btn-outline">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+    const mode = document.getElementById('billing-mode');
+    const label = document.getElementById('rate-label');
+    const prefix = document.getElementById('rate-prefix');
+    const help = document.getElementById('rate-help');
+    const disconnectToggle = document.getElementById('auto-disconnect');
+    const disconnectDelay = document.getElementById('disconnect-delay-row');
+    const choices = {
+        FixedMonthly: ['Monthly fee (KES)', 'KES', 'One fixed subscription fee for the company each month.'],
+        PerProperty: ['Fee per active property (KES)', 'KES', 'Monthly fee multiplied by this company’s active properties.'],
+        PerUnit: ['Fee per unit (KES)', 'KES', 'Monthly fee multiplied by all units in this company’s active properties.'],
+        PercentageOfCollectedRent: ['Share of collected rent (%)', '%', 'Percentage applied to posted rent payments received this month.']
+    };
+    const update = () => {
+        const selected = choices[mode.value] || choices.FixedMonthly;
+        label.textContent = selected[0];
+        prefix.textContent = selected[1];
+        help.textContent = selected[2];
+    };
+    mode.addEventListener('change', update);
+    disconnectToggle.addEventListener('change', () => { disconnectDelay.hidden = !disconnectToggle.checked; });
+    disconnectDelay.hidden = !disconnectToggle.checked;
+    update();
+})();
+</script>
+}

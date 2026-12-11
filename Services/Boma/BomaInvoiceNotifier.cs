@@ -9,6 +9,7 @@ using Trustline.Boma.Data;
 using Trustline.Boma.Models;
 using BomaFiti.Services;
 using BomaFiti.Services.Sms;
+using BomaFiti.Services.WhatsApp;
 using Trustline.Boma.Services;
 
 namespace BomaFiti.Services.Boma
@@ -20,6 +21,7 @@ namespace BomaFiti.Services.Boma
         Task<BomaNoticeResult> NotifyAsync(int companyId, int invoiceId, CancellationToken ct = default);
         Task<BomaNoticeResult> ResendAsync(int companyId, int invoiceId, CancellationToken ct = default);
         Task<BomaNoticeResult> ResendChannelsAsync(int companyId, int invoiceId, bool sendSms, bool sendEmail, CancellationToken ct = default);
+        Task<BomaNoticeResult> ResendChannelsAsync(int companyId, int invoiceId, bool sendSms, bool sendEmail, bool sendWhatsApp, CancellationToken ct = default);
     }
 
     /// <summary>
@@ -32,31 +34,39 @@ namespace BomaFiti.Services.Boma
         private readonly BomaDbContext _db;
         private readonly ISmsSendService _sms;
         private readonly IEmailSender _email;
+        private readonly IWhatsAppCloudApiClient _whatsApp;
         private readonly ILogger<BomaInvoiceNotifier> _logger;
 
         public BomaInvoiceNotifier(
             BomaDbContext db,
             ISmsSendService sms,
             IEmailSender email,
+            IWhatsAppCloudApiClient whatsApp,
+            WhatsAppCompanyOptionsProvider whatsAppOptions,
             ILogger<BomaInvoiceNotifier> logger)
         {
             _db = db;
             _sms = sms;
             _email = email;
+            _whatsApp = whatsApp;
+            _whatsAppOptions = whatsAppOptions;
             _logger = logger;
         }
 
-        public Task<BomaNoticeResult> NotifyAsync(int companyId, int invoiceId, CancellationToken ct = default) => NotifyCoreAsync(companyId, invoiceId, false, true, true, ct);
+        public Task<BomaNoticeResult> NotifyAsync(int companyId, int invoiceId, CancellationToken ct = default) => NotifyCoreAsync(companyId, invoiceId, false, true, true, true, ct);
 
-        public Task<BomaNoticeResult> ResendAsync(int companyId, int invoiceId, CancellationToken ct = default) => NotifyCoreAsync(companyId, invoiceId, true, true, true, ct);
+        public Task<BomaNoticeResult> ResendAsync(int companyId, int invoiceId, CancellationToken ct = default) => NotifyCoreAsync(companyId, invoiceId, true, true, true, true, ct);
 
         public Task<BomaNoticeResult> ResendChannelsAsync(int companyId, int invoiceId, bool sendSms, bool sendEmail, CancellationToken ct = default) =>
-            NotifyCoreAsync(companyId, invoiceId, true, sendSms, sendEmail, ct);
+            NotifyCoreAsync(companyId, invoiceId, true, sendSms, sendEmail, false, ct);
 
-        private async Task<BomaNoticeResult> NotifyCoreAsync(int companyId, int invoiceId, bool resend, bool includeSms, bool includeEmail, CancellationToken ct)
+        public Task<BomaNoticeResult> ResendChannelsAsync(int companyId, int invoiceId, bool sendSms, bool sendEmail, bool sendWhatsApp, CancellationToken ct = default) =>
+            NotifyCoreAsync(companyId, invoiceId, true, sendSms, sendEmail, sendWhatsApp, ct);
+
+        private async Task<BomaNoticeResult> NotifyCoreAsync(int companyId, int invoiceId, bool resend, bool includeSms, bool includeEmail, bool includeWhatsApp, CancellationToken ct)
         {
-            if (!includeSms && !includeEmail)
-                return new BomaNoticeResult(0, 0, 1, "Select SMS, email, or both.");
+            if (!includeSms && !includeEmail && !includeWhatsApp)
+                return new BomaNoticeResult(0, 0, 1, "Select SMS, email, WhatsApp, or any combination.");
             var invoice = await _db.Invoices
                 .Include(i => i.Lines)
                 .Include(i => i.Lease).ThenInclude(l => l.Tenant)
@@ -101,7 +111,39 @@ namespace BomaFiti.Services.Boma
             }
             else if (includeEmail) { skipped++; details.Add("Email skipped: sending is disabled in Billing settings."); }
 
+            if (includeWhatsApp && settings.SendInvoiceWhatsApp)
+            {
+                var recipient = invoice.Lease.Tenant.Phone;
+                var notice = await GetOrCreateNoticeAsync(companyId, invoice.Id, BomaNoticeChannel.WhatsApp, recipient, ct);
+                if (!resend && (notice.Status == BomaNoticeStatus.Sent || notice.Status == BomaNoticeStatus.Skipped)) skipped++;
+                else
+                {
+                    var due = invoice.BalanceDue.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                    var companyWaOptions = _whatsAppOptions.Resolve(settings);
+                    var outcome = await NotifyWhatsAppAsync(notice, recipient, new[]
+                    {
+                        BomaInvoicePresentation.TenantDisplayName(invoice.Lease.Tenant.Name), invoice.InvoiceNumber,
+                        invoice.Lease.Unit.UnitNumber, due, invoice.DueDate.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)
+                    }, companyWaOptions.InvoiceTemplateName, companyWaOptions, ct);
+                    if (outcome == BomaNoticeStatus.Sent) sent++; else if (outcome == BomaNoticeStatus.Failed) failed++; else skipped++;
+                }
+                details.Add(await DescribeNoticeAsync(companyId, invoiceId, BomaNoticeChannel.WhatsApp, "WhatsApp", ct));
+            }
+            else if (includeWhatsApp) { skipped++; details.Add("WhatsApp invoice sending is disabled in Billing settings."); }
+
             return new BomaNoticeResult(sent, failed, skipped, string.Join(" ", details));
+        }
+
+        private readonly WhatsAppCompanyOptionsProvider _whatsAppOptions;
+
+        private async Task<BomaNoticeStatus> NotifyWhatsAppAsync(BomaInvoiceNotice notice, string? recipient,
+            IReadOnlyCollection<string> parameters, string? templateName, WhatsAppCloudApiOptions companyOptions, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(recipient))
+                return await MarkAsync(notice, BomaNoticeStatus.Skipped, null, "Tenant has no phone number.", ct);
+            var result = await _whatsApp.SendTemplateAsync(templateName, companyOptions.LanguageCode, recipient, parameters, companyOptions, ct);
+            return await MarkAsync(notice, result.Accepted ? BomaNoticeStatus.Sent : BomaNoticeStatus.Failed,
+                result.MessageId, result.Error, ct);
         }
 
         private async Task<BomaNoticeStatus> NotifySmsAsync(
@@ -265,6 +307,7 @@ namespace BomaFiti.Services.Boma
             return notice.Status switch
             {
                 BomaNoticeStatus.Sent when channel == BomaNoticeChannel.Sms => "SMS accepted by Advanta; check the SMS delivery log for final delivery status.",
+                BomaNoticeStatus.Sent when channel == BomaNoticeChannel.WhatsApp => "WhatsApp message accepted by Meta; this is not a delivery confirmation.",
                 BomaNoticeStatus.Sent => "Email accepted by the mail provider.",
                 BomaNoticeStatus.Skipped => $"{label} skipped: {notice.Error ?? "no recipient was available"}.",
                 BomaNoticeStatus.Failed => $"{label} failed: {notice.Error ?? "provider did not accept it"}.",

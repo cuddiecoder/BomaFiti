@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Trustline.Boma.Models
 {
@@ -37,6 +38,26 @@ namespace Trustline.Boma.Models
         public bool SendPaymentReceiptSms { get; set; } = true;
 
         public bool SendPaymentReceiptEmail { get; set; } = true;
+
+        public bool SendInvoiceWhatsApp { get; set; }
+
+        public bool SendPaymentReceiptWhatsApp { get; set; }
+
+        public bool SendWaterBillSms { get; set; } = true;
+        public bool SendWaterBillEmail { get; set; } = true;
+        public bool SendWaterBillWhatsApp { get; set; } = true;
+
+        [MaxLength(1500)] public string? WhatsAppAccessTokenProtected { get; set; }
+        [MaxLength(100)] public string? WhatsAppPhoneNumberId { get; set; }
+        [MaxLength(20)] public string WhatsAppGraphApiVersion { get; set; } = "v27.0";
+        [MaxLength(100)] public string? WhatsAppInvoiceTemplateName { get; set; }
+        [MaxLength(100)] public string? WhatsAppReceiptTemplateName { get; set; }
+        [MaxLength(100)] public string? WhatsAppWaterBillTemplateName { get; set; }
+        [MaxLength(20)] public string WhatsAppLanguageCode { get; set; } = "en";
+
+        [NotMapped, DataType(DataType.Password)] public string? WhatsAppAccessToken { get; set; }
+        [NotMapped] public bool HasWhatsAppAccessToken { get; set; }
+        [NotMapped] public bool ClearWhatsAppAccessToken { get; set; }
 
         /// <summary>Accept C2B rent payments only for properties with an explicit PayBill mapping.</summary>
         public bool EnableMpesaRentReconciliation { get; set; }

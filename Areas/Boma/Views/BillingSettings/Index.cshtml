@@ -60,6 +60,7 @@
         </div>
 
         <div class="form-section-label">Payment receipts</div>
+        <p class="field-hint">Configure this company's SMS Partner ID, sender ID and API key from <a asp-area="Communications" asp-controller="SmsSettings" asp-action="Index" class="auth-link">Company SMS provider settings</a>. Bulk SMS and tenant invoice notices use those same settings.</p>
         <div class="form-check">
             <input asp-for="SendPaymentReceiptSms" class="form-check-input" />
             <label asp-for="SendPaymentReceiptSms" class="form-check-label">Send a receipt by SMS when a payment is posted</label>
@@ -68,6 +69,37 @@
             <input asp-for="SendPaymentReceiptEmail" class="form-check-input" />
             <label asp-for="SendPaymentReceiptEmail" class="form-check-label">Send a receipt by email when a payment is posted</label>
         </div>
+        <div class="form-check">
+            <input asp-for="SendPaymentReceiptWhatsApp" class="form-check-input" />
+            <label asp-for="SendPaymentReceiptWhatsApp" class="form-check-label">Send a receipt by WhatsApp when a payment is posted</label>
+        </div>
+        <div class="form-check">
+            <input asp-for="SendWaterBillSms" class="form-check-input" />
+            <label asp-for="SendWaterBillSms" class="form-check-label">Allow sending monthly water bills by SMS</label>
+        </div>
+        <div class="form-check">
+            <input asp-for="SendWaterBillEmail" class="form-check-input" />
+            <label asp-for="SendWaterBillEmail" class="form-check-label">Allow sending monthly water bills by email</label>
+        </div>
+        <div class="form-check">
+            <input asp-for="SendWaterBillWhatsApp" class="form-check-input" />
+            <label asp-for="SendWaterBillWhatsApp" class="form-check-label">Allow sending monthly water bills by WhatsApp</label>
+        </div>
+        <div class="form-section-label">This company's WhatsApp Cloud API</div>
+        <input asp-for="HasWhatsAppAccessToken" type="hidden" />
+        <div class="form-row">
+            <div class="form-group"><label asp-for="WhatsAppPhoneNumberId">Meta Phone Number ID</label><input asp-for="WhatsAppPhoneNumberId" class="form-control" autocomplete="off" /></div>
+            <div class="form-group"><label asp-for="WhatsAppGraphApiVersion">Graph API version</label><input asp-for="WhatsAppGraphApiVersion" class="form-control" placeholder="v27.0" /></div>
+        </div>
+        <div class="form-group"><label asp-for="WhatsAppAccessToken">Permanent access token</label><input asp-for="WhatsAppAccessToken" class="form-control" autocomplete="new-password" placeholder="@(Model.HasWhatsAppAccessToken ? "Saved securely; leave blank to keep it." : "Paste the company's system-user token")" /><span class="field-hint">Stored encrypted using ASP.NET Data Protection. The token is never displayed after saving.</span></div>
+        @if (Model.HasWhatsAppAccessToken) { <label class="form-check"><input asp-for="ClearWhatsAppAccessToken" /><span>Remove this company's WhatsApp token</span></label> }
+        <div class="form-row">
+            <div class="form-group"><label asp-for="WhatsAppInvoiceTemplateName">Approved invoice template</label><input asp-for="WhatsAppInvoiceTemplateName" class="form-control" /></div>
+            <div class="form-group"><label asp-for="WhatsAppReceiptTemplateName">Approved receipt template</label><input asp-for="WhatsAppReceiptTemplateName" class="form-control" /></div>
+            <div class="form-group"><label asp-for="WhatsAppWaterBillTemplateName">Approved water bill template</label><input asp-for="WhatsAppWaterBillTemplateName" class="form-control" /></div>
+        </div>
+        <div class="form-group"><label asp-for="WhatsAppLanguageCode">Template language code</label><input asp-for="WhatsAppLanguageCode" class="form-control" placeholder="en" /></div>
+        <p class="field-hint">Templates use five positional body parameters. Invoice: tenant, invoice number, house number, balance due, due date. Receipt: tenant, receipt number, amount received, payment date, balance after payment. Water bill: tenant, usage month, house number, current charge, total water due. Enable the channel after these exact templates are approved in WhatsApp Manager.</p>
         <div class="form-check">
             <input asp-for="EnableMpesaRentReconciliation" class="form-check-input" />
             <label asp-for="EnableMpesaRentReconciliation" class="form-check-label">Automatically reconcile M-Pesa PayBill rent payments</label>
@@ -107,6 +139,14 @@
                 <span>Send the invoice by email automatically</span>
             </label>
             <span class="field-hint">Uses the tenant's email address. A tenant with no email is skipped and logged.</span>
+        </div>
+
+        <div class="form-group">
+            <label class="form-check">
+                <input asp-for="SendInvoiceWhatsApp" />
+                <span>Send the invoice by WhatsApp automatically</span>
+            </label>
+            <span class="field-hint">Requires a configured Meta WhatsApp Cloud API number and an approved invoice template. Each tenant must have an opted-in WhatsApp number.</span>
         </div>
 
         <div class="form-group">

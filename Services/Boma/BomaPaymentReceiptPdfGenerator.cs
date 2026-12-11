@@ -13,7 +13,7 @@ public static class BomaPaymentReceiptPdfGenerator
     {
         var lease = payment.Lease ?? throw new InvalidOperationException("Payment is not matched to a tenant.");
         var property = lease.Unit.Property;
-        var allocations = payment.Allocations.OrderBy(a => a.Invoice.PeriodStart).ToList();
+        var allocations = payment.Allocations.OrderBy(a => a.Invoice?.PeriodStart ?? a.WaterBill?.UsageMonth).ToList();
         return Document.Create(document => document.Page(page =>
         {
             page.Size(PageSizes.A4);
@@ -41,7 +41,7 @@ public static class BomaPaymentReceiptPdfGenerator
                     content.Item().Text("No invoice balance was outstanding. The payment is held as account credit.");
                 else
                     foreach (var allocation in allocations)
-                        content.Item().Text($"{allocation.Invoice.InvoiceNumber}: KSh {allocation.Amount:N2}");
+                        content.Item().Text($"{allocation.Invoice?.InvoiceNumber ?? $"Water {allocation.WaterBill?.UsageMonth:MMM yyyy}"}: KSh {allocation.Amount:N2}");
                 content.Item().Text($"Unallocated credit from this payment: KSh {payment.UnallocatedAmount:N2}");
                 var balance = payment.BalanceAfterPayment;
                 var balanceLine = balance is null ? "Balance at receipt not recorded for this historical payment."

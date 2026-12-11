@@ -6,7 +6,7 @@
 <div class="panel-head" style="margin-bottom:24px;">
     <div>
         <h3>Onboard a New Company</h3>
-        <p>Create a tenant, its first administrator, and choose which modules they can access.</p>
+        <p>Create a landlord company and its first owner login. Boma Fiti access is enabled automatically.</p>
     </div>
 </div>
 
@@ -52,35 +52,35 @@
             <div class="form-group">
                 <label asp-for="AdminEmail"></label>
                 <input asp-for="AdminEmail" class="form-control" placeholder="e.g. jane@acmecorp.com" type="email" />
-                <span class="field-hint">Login credentials are generated and sent to this address.</span>
+                <span class="field-hint">The owner login email is also the sign-in username.</span>
                 <span asp-validation-for="AdminEmail" class="invalid-feedback"></span>
             </div>
         </div>
 
-        <div class="form-section-label">Module access</div>
-        <p class="onboard-modules-sub">Choose which parts of the platform this company can use. You can change this later from Edit Modules.</p>
-
-        <div class="module-picker">
-            @foreach (var module in Model.AvailableModules!)
-            {
-                var iconClass = ModuleIcon(module.Name);
-                var themeClass = ModuleTheme(module.Name);
-
-                <label class="module-option @themeClass">
-                    <input type="checkbox" name="SelectedModuleIds" value="@module.Id" />
-                    <span class="module-option-icon"><i class="bi @iconClass"></i></span>
-                    <span class="module-option-body">
-                        <span class="module-option-name">@module.Name</span>
-                        <span class="module-option-desc">@module.Description</span>
-                    </span>
-                    <span class="module-option-check"><i class="bi bi-check-lg"></i></span>
-                </label>
-            }
+        <div class="form-section-label">Initial login password</div>
+        <div class="form-group" style="margin:12px 0 20px;">
+            <label style="display:flex;align-items:center;gap:10px;">
+                <input asp-for="GenerateTemporaryPassword" id="generate-password" />
+                Generate a secure temporary password and show it once after creation
+            </label>
+        </div>
+        <div id="manual-password-fields" class="form-row" hidden>
+            <div class="form-group">
+                <label asp-for="Password"></label>
+                <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                <span class="field-hint">Use at least 12 characters, including uppercase, lowercase, a number and a symbol.</span>
+                <span asp-validation-for="Password" class="invalid-feedback"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="ConfirmPassword"></label>
+                <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="ConfirmPassword" class="invalid-feedback"></span>
+            </div>
         </div>
 
         <div class="onboard-actions">
             <button type="submit" class="btn btn-primary">
-                <i class="bi bi-check2-circle"></i> Create Company &amp; Generate Login
+                <i class="bi bi-check2-circle"></i> Create Landlord Login
             </button>
             <a asp-action="Index" class="btn btn-outline">Cancel</a>
         </div>
@@ -92,27 +92,14 @@
     <a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Companies</a>
 </p>
 
-@functions {
-    // Same lookup-with-fallback pattern used for the shop's category icons -
-    // presentation only, so a new module name never breaks the picker, it
-    // just falls back to a neutral icon/theme instead of throwing.
-    string ModuleIcon(string name)
-    {
-        var n = name.ToLowerInvariant();
-        if (n.Contains("comm")) return "bi-chat-dots-fill";
-        if (n.Contains("erp")) return "bi-diagram-3-fill";
-        if (n.Contains("academy") || n.Contains("training")) return "bi-mortarboard-fill";
-        if (n.Contains("ids") || n.Contains("intrusion") || n.Contains("security")) return "bi-shield-lock-fill";
-        return "bi-grid-fill";
-    }
-
-    string ModuleTheme(string name)
-    {
-        var n = name.ToLowerInvariant();
-        if (n.Contains("comm")) return "theme-comms";
-        if (n.Contains("erp")) return "theme-erp";
-        if (n.Contains("academy") || n.Contains("training")) return "theme-academy";
-        if (n.Contains("ids") || n.Contains("intrusion") || n.Contains("security")) return "theme-ids";
-        return "theme-comms";
-    }
+@section Scripts {
+<script>
+(() => {
+    const toggle = document.getElementById('generate-password');
+    const fields = document.getElementById('manual-password-fields');
+    const sync = () => { fields.hidden = toggle.checked; };
+    toggle.addEventListener('change', sync);
+    sync();
+})();
+</script>
 }

@@ -30,77 +30,76 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
             var now = DateTime.UtcNow;
             var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             var nextMonth = monthStart.AddMonths(1);
-            var totalCompanies = await _db.Companies.CountAsync();
-            var activeCompanies = await _db.Companies.CountAsync(company => company.IsActive);
-            var modules = await _db.Modules.AsNoTracking().OrderBy(module => module.Name).ToListAsync();
-            var moduleCounts = await _db.CompanyModules.AsNoTracking()
-                .GroupBy(link => link.ModuleId)
-                .Select(group => new { ModuleId = group.Key, Count = group.Count() })
-                .ToDictionaryAsync(item => item.ModuleId, item => item.Count);
-
-            var moduleAdoption = modules.Select(module =>
-            {
-                var companyCount = moduleCounts.GetValueOrDefault(module.Id);
-                return new ModuleAdoptionItem
-                {
-                    ModuleName = module.Name,
-                    CompanyCount = companyCount,
-                    Percentage = totalCompanies > 0 ? (int)Math.Round(companyCount * 100.0 / totalCompanies) : 0
-                };
-            }).ToList();
-
-            var recentCompanies = await _db.Companies.AsNoTracking()
+            var landlordCompanies = _db.Companies.Where(company => company.Slug != BomaFiti.Data.Seed.DbSeeder.BomaPlatformCompanySlug);
+            var totalCompanies = await landlordCompanies.CountAsync();
+            var activeCompanies = await landlordCompanies.CountAsync(company => company.IsActive);
+            var companies = await landlordCompanies.AsNoTracking()
                 .OrderByDescending(company => company.CreatedAtUtc)
-                .Take(6)
                 .Select(company => new RecentCompanyItem
                 {
                     Id = company.Id,
                     Name = company.Name,
                     IsActive = company.IsActive,
                     CreatedAtUtc = company.CreatedAtUtc,
-                    TeamMembers = company.Users.Count()
+                    TeamMembers = company.Users.Count(user => user.TenantId == null)
                 })
                 .ToListAsync();
+            var companyIds = companies.Select(company => company.Id).ToArray();
 
-            var recentCompanyIds = recentCompanies.Select(company => company.Id).ToList();
-            var recentModuleLinks = await _db.CompanyModules.AsNoTracking()
-                .Where(link => recentCompanyIds.Contains(link.CompanyId))
-                .Include(link => link.Module)
-                .ToListAsync();
+            var propertyStats = await _bomaDb.Properties.AsNoTracking()
+                .Where(property => companyIds.Contains(property.CompanyId))
+                .GroupBy(property => property.CompanyId)
+                .Select(group => new { CompanyId = group.Key, Total = group.Count(), Active = group.Count(property => property.IsActive) })
+                .ToDictionaryAsync(item => item.CompanyId);
+            var unitStats = await _bomaDb.Units.AsNoTracking()
+                .Where(unit => companyIds.Contains(unit.Property.CompanyId) && unit.Property.IsActive)
+                .GroupBy(unit => unit.Property.CompanyId)
+                .Select(group => new { CompanyId = group.Key, Total = group.Count(), Occupied = group.Count(unit => unit.Status == UnitStatus.Occupied) })
+                .ToDictionaryAsync(item => item.CompanyId);
+            var leaseCounts = await _bomaDb.Leases.AsNoTracking()
+                .Where(lease => lease.IsActive && companyIds.Contains(lease.Unit.Property.CompanyId))
+                .GroupBy(lease => lease.Unit.Property.CompanyId)
+                .Select(group => new { CompanyId = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(item => item.CompanyId, item => item.Count);
+            var balances = await _bomaDb.Invoices.AsNoTracking()
+                .Where(invoice => invoice.Status != InvoiceStatus.Void && companyIds.Contains(invoice.CompanyId) && invoice.TotalAmount > invoice.AmountPaid)
+                .GroupBy(invoice => invoice.CompanyId)
+                .Select(group => new { CompanyId = group.Key, Amount = group.Sum(invoice => invoice.TotalAmount - invoice.AmountPaid) })
+                .ToDictionaryAsync(item => item.CompanyId, item => item.Amount);
+            var collections = await _bomaDb.Payments.AsNoTracking()
+                .Where(payment => payment.Status == PaymentStatus.Posted && payment.ReceivedDate >= monthStart &&
+                    payment.ReceivedDate < nextMonth && companyIds.Contains(payment.CompanyId))
+                .GroupBy(payment => payment.CompanyId)
+                .Select(group => new { CompanyId = group.Key, Amount = group.Sum(payment => payment.Amount) })
+                .ToDictionaryAsync(item => item.CompanyId, item => item.Amount);
 
-            foreach (var company in recentCompanies)
+            foreach (var company in companies)
             {
-                company.Modules = recentModuleLinks
-                    .Where(link => link.CompanyId == company.Id)
-                    .Select(link => link.Module.Name)
-                    .OrderBy(name => name)
-                    .ToList();
+                propertyStats.TryGetValue(company.Id, out var properties);
+                unitStats.TryGetValue(company.Id, out var units);
+                company.Properties = properties?.Total ?? 0;
+                company.ActiveProperties = properties?.Active ?? 0;
+                company.Units = units?.Total ?? 0;
+                company.OccupiedUnits = units?.Occupied ?? 0;
+                company.ActiveLeases = leaseCounts.GetValueOrDefault(company.Id);
+                company.OutstandingBalance = balances.GetValueOrDefault(company.Id);
+                company.CollectionsThisMonth = collections.GetValueOrDefault(company.Id);
             }
 
-            var allUnits = _bomaDb.Units.AsNoTracking();
             var model = new SuperAdminOverviewViewModel
             {
                 TotalCompanies = totalCompanies,
                 ActiveCompanies = activeCompanies,
                 InactiveCompanies = totalCompanies - activeCompanies,
-                TotalUsers = await _db.Users.CountAsync(),
-                ModuleAdoption = moduleAdoption,
-                RecentCompanies = recentCompanies,
-                BomaProperties = await _bomaDb.Properties.CountAsync(),
-                BomaUnits = await allUnits.CountAsync(),
-                OccupiedBomaUnits = await allUnits.CountAsync(unit => unit.Status == UnitStatus.Occupied),
-                ActiveBomaLeases = await _bomaDb.Leases.CountAsync(lease => lease.IsActive),
-                BomaOutstandingBalance = await _bomaDb.Invoices.AsNoTracking()
-                    .Where(invoice => invoice.Status != InvoiceStatus.Void && invoice.TotalAmount > invoice.AmountPaid)
-                    .SumAsync(invoice => invoice.TotalAmount - invoice.AmountPaid),
-                BomaCollectionsThisMonth = await _bomaDb.Payments.AsNoTracking()
-                    .Where(payment => payment.Status == PaymentStatus.Posted &&
-                        payment.ReceivedDate >= monthStart && payment.ReceivedDate < nextMonth)
-                    .SumAsync(payment => payment.Amount),
-                SmsUnits = await _db.SmsAccounts.AsNoTracking()
-                    .SumAsync(account => (decimal?)account.UnitBalance) ?? 0,
-                SmsMessagesThisMonth = await _db.SmsMessages.AsNoTracking()
-                    .CountAsync(message => message.CreatedAtUtc >= monthStart)
+                TotalUsers = companies.Sum(company => company.TeamMembers),
+                RecentCompanies = companies.Take(6).ToList(),
+                BomaProperties = companies.Sum(company => company.Properties),
+                BomaUnits = companies.Sum(company => company.Units),
+                OccupiedBomaUnits = companies.Sum(company => company.OccupiedUnits),
+                ActiveBomaLeases = companies.Sum(company => company.ActiveLeases),
+                BomaOutstandingBalance = companies.Sum(company => company.OutstandingBalance),
+                BomaCollectionsThisMonth = companies.Sum(company => company.CollectionsThisMonth),
+                CompanyPerformance = companies
             };
 
             return View(model);
@@ -119,17 +118,8 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         public int ActiveBomaLeases { get; set; }
         public decimal BomaOutstandingBalance { get; set; }
         public decimal BomaCollectionsThisMonth { get; set; }
-        public decimal SmsUnits { get; set; }
-        public int SmsMessagesThisMonth { get; set; }
-        public List<ModuleAdoptionItem> ModuleAdoption { get; set; } = new();
         public List<RecentCompanyItem> RecentCompanies { get; set; } = new();
-    }
-
-    public class ModuleAdoptionItem
-    {
-        public string ModuleName { get; set; } = string.Empty;
-        public int CompanyCount { get; set; }
-        public int Percentage { get; set; }
+        public List<RecentCompanyItem> CompanyPerformance { get; set; } = new();
     }
 
     public class RecentCompanyItem
@@ -139,6 +129,12 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         public bool IsActive { get; set; }
         public DateTime CreatedAtUtc { get; set; }
         public int TeamMembers { get; set; }
-        public List<string> Modules { get; set; } = new();
+        public int Properties { get; set; }
+        public int ActiveProperties { get; set; }
+        public int Units { get; set; }
+        public int OccupiedUnits { get; set; }
+        public int ActiveLeases { get; set; }
+        public decimal OutstandingBalance { get; set; }
+        public decimal CollectionsThisMonth { get; set; }
     }
 }

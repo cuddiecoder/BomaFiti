@@ -1,9 +1,7 @@
 ﻿@{
     ViewData["Title"] = "Boma Fiti Property Management";
-    ViewData["Description"] = "Boma Fiti is a property management portal for Kenyan landlords and managing agents: properties and units, tenants and leases, monthly water meter readings with the bill worked out as you type, and deposit refunds with every deduction shown. Built by Trustline Cyber & Cloud Group.";
+    ViewData["Description"] = "Manage rental properties, units, tenants, leases, rent invoices, payments, M-Pesa reconciliation, water billing and arrears from one Kenyan property management platform.";
 }
-
-<link rel="stylesheet" href="~/css/boma-fiti.min.css" asp-append-version="true" />
 
 <script type="application/ld+json">
 {
@@ -12,7 +10,7 @@
   "name": "Boma Fiti",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Web",
-  "description": "Property management portal for Kenyan landlords and managing agents, covering properties, units, tenants, leases, water meter billing, recurring charges and deposit refunds.",
+  "description": "A multi-company property management platform for Kenyan landlords, covering properties, tenants, leases, invoices, payments, M-Pesa reconciliation, water billing, arrears and reports.",
   "areaServed": { "@@type": "Country", "name": "Kenya" },
   "provider": { "@@type": "Organization", "name": "Trustline Cyber & Cloud Group", "url": "https://trustlinecyber.co.ke" }
 }
@@ -48,21 +46,22 @@ lifts, a matatu drives past and rent payments float up.
     <div class="bf-hero-copy">
       <span class="eyebrow bf-rise" style="--d:0s">Property Management &middot; Kenya</span>
       <div class="bf-flagline bf-rise" style="--d:.05s" aria-hidden="true"><i></i><i></i><i></i></div>
-      <h1 class="bf-rise" style="--d:.1s">Every unit, tenant and water bill, <span>in good order.</span></h1>
+      <h1 class="bf-rise" style="--d:.1s">One property platform for <span>rent, people and operations.</span></h1>
       <p class="bf-lead bf-rise" style="--d:.2s">
-        Boma Fiti is a property management portal for landlords, caretakers and
-        managing agents across Kenya. Set up your properties once, put tenants
-        on leases, record the month's water readings with the bill worked out
-        as you type, and close out deposits with every deduction on record.
+        Manage properties, units, tenants, leases, rent invoices, payments and
+        water billing in one place. Boma Fiti is built for Kenyan landlords and
+        property teams, from a single building to a multi-property portfolio.
+        The BomaFiti platform owner onboards landlord companies; each company
+        manages its own properties, staff and renters.
       </p>
       <div class="bf-hero-actions bf-rise" style="--d:.3s">
         <a href="/account/login" class="btn btn-accent">Sign In</a>
         <a href="#how" class="btn btn-outline-light">See How It Works</a>
       </div>
       <ul class="bf-facts bf-rise" style="--d:.4s">
-        <li><i class="bi bi-cash-coin"></i> Rent in KSh</li>
-        <li><i class="bi bi-droplet-half"></i> Water by meter</li>
-        <li><i class="bi bi-people-fill"></i> Tenants on record</li>
+        <li><i class="bi bi-cash-coin"></i> Invoices &amp; receipts</li>
+        <li><i class="bi bi-phone"></i> M-Pesa reconciliation</li>
+        <li><i class="bi bi-people-fill"></i> Owner &amp; tenant portals</li>
       </ul>
     </div>
 
@@ -635,10 +634,12 @@ WHY BOMA FITI
     </div>
 
     <div class="bf-soon" data-aos="fade-up">
-      <span>On the roadmap</span>
-      <div class="bf-soon-item"><i class="bi bi-file-earmark-text"></i> Invoices <em>Soon</em></div>
-      <div class="bf-soon-item"><i class="bi bi-credit-card-2-front"></i> Payments <em>Soon</em></div>
-      <div class="bf-soon-item"><i class="bi bi-bar-chart-line"></i> Reports <em>Soon</em></div>
+      <span>Included in Boma Fiti</span>
+      <div class="bf-soon-item"><i class="bi bi-file-earmark-text"></i> Bulk invoice runs <em>Available</em></div>
+      <div class="bf-soon-item"><i class="bi bi-phone"></i> M-Pesa payment reconciliation <em>Available</em></div>
+      <div class="bf-soon-item"><i class="bi bi-receipt"></i> Invoices &amp; receipts <em>Available</em></div>
+      <div class="bf-soon-item"><i class="bi bi-person-badge"></i> Tenant account portal <em>Available</em></div>
+      <div class="bf-soon-item"><i class="bi bi-bar-chart-line"></i> Occupancy &amp; arrears reports <em>Available</em></div>
     </div>
 
   </div>
@@ -660,6 +661,11 @@ FAQ
       <div class="bf-faq-item" data-aos="fade-up">
         <button class="bf-faq-q" type="button">Who is Boma Fiti for? <i class="bi bi-plus-lg"></i></button>
         <div class="bf-faq-body"><div><p>Landlords, caretakers, property managers and managing agents who bill rent, water and other charges across many units and want one record instead of spreadsheets.</p></div></div>
+      </div>
+
+      <div class="bf-faq-item" data-aos="fade-up">
+        <button class="bf-faq-q" type="button">Can tenants sign in too? <i class="bi bi-plus-lg"></i></button>
+        <div class="bf-faq-body"><div><p>Yes. A property owner can invite a tenant to a separate account portal. Tenants sign in through the same Boma Fiti login page and see their own tenancy invoices and payment history.</p></div></div>
       </div>
 
       <div class="bf-faq-item" data-aos="fade-up">

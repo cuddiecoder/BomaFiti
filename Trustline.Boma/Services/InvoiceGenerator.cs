@@ -26,7 +26,8 @@ namespace Trustline.Boma.Services
         Task<BomaCompanySettings> GetSettingsAsync(int companyId, CancellationToken ct = default);
 
         Task<InvoiceBuildResult> GenerateForLeaseAsync(
-            int companyId, int leaseId, DateTime period, string? userId, CancellationToken ct = default);
+            int companyId, int leaseId, DateTime period, string? userId, CancellationToken ct = default,
+            DateTime? waterUsageMonth = null);
     }
 
     /// <summary>
@@ -57,7 +58,8 @@ namespace Trustline.Boma.Services
         }
 
         public async Task<InvoiceBuildResult> GenerateForLeaseAsync(
-            int companyId, int leaseId, DateTime period, string? userId, CancellationToken ct = default)
+            int companyId, int leaseId, DateTime period, string? userId, CancellationToken ct = default,
+            DateTime? waterUsageMonth = null)
         {
             // A clean slate: nothing left tracked from an earlier lease or a failed save.
             _db.ChangeTracker.Clear();
@@ -127,11 +129,18 @@ namespace Trustline.Boma.Services
             // January usage is billed on February's rent invoice. We use one
             // month key, one property rate, and retain the calculation snapshot.
             var unitId = lease.UnitId;
-            var usageMonth = WaterBillingRules.UsageMonth(periodStart);
+            var usageMonth = waterUsageMonth == null
+                ? WaterBillingRules.UsageMonth(periodStart)
+                : FirstOfMonth(waterUsageMonth.Value);
             var reading = await _db.WaterMeterReadings
                 .Where(r => r.UnitId == unitId && (r.MonthStart == usageMonth
                     || (r.MonthStart == null && r.ReadingDate >= usageMonth && r.ReadingDate < periodStart)))
                 .OrderByDescending(r => r.ReadingDate).ThenByDescending(r => r.Id).FirstOrDefaultAsync(ct);
+            if (reading?.InvoiceId != null)
+                return Skip($"The {usageMonth:MMMM yyyy} water reading has already been billed on another invoice.");
+            var separateWaterBill = reading == null ? null : await _db.WaterBills
+                .Include(b => b.Allocations).ThenInclude(a => a.Payment)
+                .FirstOrDefaultAsync(b => b.ReadingId == reading.Id && b.CompanyId == companyId, ct);
             var estimated = reading == null;
             decimal used;
             decimal previousReading;
@@ -158,7 +167,7 @@ namespace Trustline.Boma.Services
                 currentReading = used;
             }
 
-            var rate = await _db.WaterRateSettings.AsNoTracking()
+            var rate = separateWaterBill?.Rate ?? await _db.WaterRateSettings.AsNoTracking()
                 .Where(w => w.CompanyId == companyId
                          && (w.PropertyId == lease.Unit.PropertyId || w.PropertyId == null)
                          && w.EffectiveFrom <= usageMonth.AddMonths(1).AddTicks(-1)
@@ -167,15 +176,18 @@ namespace Trustline.Boma.Services
                 .ThenByDescending(w => w.EffectiveFrom)
                 .Select(w => (decimal?)w.RatePerUnit).FirstOrDefaultAsync(ct);
             if (rate == null) return Fail($"No water rate is set for {lease.Unit.Property.Name} in {usageMonth:MMMM yyyy}.");
-            water = WaterBillingRules.Charge(used, rate.Value);
-            lines.Add(new InvoiceLine
+            if (separateWaterBill == null)
             {
-                LineType = InvoiceLineType.Water,
-                Description = estimated
-                    ? $"Water estimate for {usageMonth:MMMM yyyy} (average of recent use)"
-                    : $"Water {previousReading:N2} to {currentReading:N2} for {usageMonth:MMMM yyyy}",
-                Quantity = used, UnitPrice = rate.Value, Amount = water, SortOrder = sort++
-            });
+                water = WaterBillingRules.Charge(used, rate.Value);
+                lines.Add(new InvoiceLine
+                {
+                    LineType = InvoiceLineType.Water,
+                    Description = estimated
+                        ? $"Water estimate for {usageMonth:MMMM yyyy} (average of recent use)"
+                        : $"Water {previousReading:N2} to {currentReading:N2} for {usageMonth:MMMM yyyy}",
+                    Quantity = used, UnitPrice = rate.Value, Amount = water, SortOrder = sort++
+                });
+            }
             // --- RECURRING CHARGES: active assignments for this tenant or company.
             // Monthly assignments bill every invoice. Quarterly assignments bill
             // on the first month of each calendar quarter (Jan/Apr/Jul/Oct); a
@@ -269,6 +281,8 @@ namespace Trustline.Boma.Services
                 WaterCurrentReading = currentReading,
                 WaterUnits = used,
                 WaterRate = rate.Value,
+                WaterUsageMonth = usageMonth,
+                WaterBill = separateWaterBill,
                 WaterEstimated = estimated,
                 ChargesAmount = extras,
                 TotalAmount = total,
@@ -287,7 +301,7 @@ namespace Trustline.Boma.Services
 
             // Every reading this invoice covered, including an opening or zero-use
             // reading, is marked billed so it is never picked up again.
-            if (reading != null) reading.Invoice = invoice;
+            if (reading != null && separateWaterBill == null) reading.Invoice = invoice;
 
             // The mid-month charges are now on this invoice. Voiding the invoice
             // must clear these again and put them back to Pending.

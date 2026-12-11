@@ -44,6 +44,8 @@ namespace Trustline.Boma.Models
         public int? InvoiceId { get; set; }
         public Invoice? Invoice { get; set; }
 
+        public WaterBill? WaterBill { get; set; }
+
         public ICollection<WaterMeterReadingAudit> AuditEntries { get; set; } = new System.Collections.Generic.List<WaterMeterReadingAudit>();
     }
 }

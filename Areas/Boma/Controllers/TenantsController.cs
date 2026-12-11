@@ -66,8 +66,10 @@ namespace BomaFiti.Areas.Boma.Controllers
             if (allocated == "yes") query = query.Where(t => _boma.Leases.Any(l => l.TenantId == t.Id && l.IsActive));
             if (allocated == "no") query = query.Where(t => !_boma.Leases.Any(l => l.TenantId == t.Id && l.IsActive));
             var owing = _boma.Invoices.Where(i => i.CompanyId == companyId && i.Status != InvoiceStatus.Void && i.TotalAmount > i.AmountPaid);
-            if (arrears == "yes") query = query.Where(t => owing.Any(i => i.Lease.TenantId == t.Id));
-            if (arrears == "no") query = query.Where(t => !owing.Any(i => i.Lease.TenantId == t.Id));
+            var waterOwing = _boma.WaterBills.Where(b => b.CompanyId == companyId && b.Amount >
+                (b.Allocations.Where(a => a.Payment.Status == PaymentStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m));
+            if (arrears == "yes") query = query.Where(t => owing.Any(i => i.Lease.TenantId == t.Id) || waterOwing.Any(b => b.Lease.TenantId == t.Id));
+            if (arrears == "no") query = query.Where(t => !owing.Any(i => i.Lease.TenantId == t.Id) && !waterOwing.Any(b => b.Lease.TenantId == t.Id));
             if (endFrom != null) query = query.Where(t => _boma.Leases.Any(l => l.TenantId == t.Id && l.EndDate >= endFrom));
             if (endTo != null) query = query.Where(t => _boma.Leases.Any(l => l.TenantId == t.Id && l.EndDate < endTo.Value.Date.AddDays(1)));
             var total = await query.CountAsync();
@@ -112,8 +114,10 @@ namespace BomaFiti.Areas.Boma.Controllers
             if (allocated == "yes") query = query.Where(t => _boma.Leases.Any(l => l.TenantId == t.Id && l.Unit.Property.CompanyId == companyId && l.IsActive));
             if (allocated == "no") query = query.Where(t => !_boma.Leases.Any(l => l.TenantId == t.Id && l.Unit.Property.CompanyId == companyId && l.IsActive));
             var owing = _boma.Invoices.Where(i => i.CompanyId == companyId && i.Status != InvoiceStatus.Void && i.TotalAmount > i.AmountPaid);
-            if (arrears == "yes") query = query.Where(t => owing.Any(i => i.Lease.TenantId == t.Id));
-            if (arrears == "no") query = query.Where(t => !owing.Any(i => i.Lease.TenantId == t.Id));
+            var waterOwing = _boma.WaterBills.Where(b => b.CompanyId == companyId && b.Amount >
+                (b.Allocations.Where(a => a.Payment.Status == PaymentStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m));
+            if (arrears == "yes") query = query.Where(t => owing.Any(i => i.Lease.TenantId == t.Id) || waterOwing.Any(b => b.Lease.TenantId == t.Id));
+            if (arrears == "no") query = query.Where(t => !owing.Any(i => i.Lease.TenantId == t.Id) && !waterOwing.Any(b => b.Lease.TenantId == t.Id));
             if (endFrom != null) query = query.Where(t => _boma.Leases.Any(l => l.TenantId == t.Id && l.Unit.Property.CompanyId == companyId && l.EndDate >= endFrom));
             if (endTo != null) query = query.Where(t => _boma.Leases.Any(l => l.TenantId == t.Id && l.Unit.Property.CompanyId == companyId && l.EndDate < endTo.Value.Date.AddDays(1)));
             var tenants = await (sort == "desc" ? query.OrderByDescending(t => t.Name) : query.OrderBy(t => t.Name)).ToListAsync(ct);

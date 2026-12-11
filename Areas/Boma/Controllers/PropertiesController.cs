@@ -31,7 +31,7 @@ namespace BomaFiti.Areas.Boma.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> IssueInvoices(int id, DateTime? month, CancellationToken ct)
+        public async Task<IActionResult> IssueInvoices(int id, DateTime? month, DateTime? waterMonth, CancellationToken ct)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
             if (companyId == null) return Forbid();
@@ -43,14 +43,17 @@ namespace BomaFiti.Areas.Boma.Controllers
                 .Where(l => l.IsActive && l.Unit.PropertyId == id).OrderBy(l => l.Unit.UnitNumber).ToListAsync(ct);
             var invoiceUnitIds = await _boma.Invoices.Where(i => i.CompanyId == companyId && i.PeriodStart == period && i.Status != InvoiceStatus.Void)
                 .Select(i => i.Lease.UnitId).ToListAsync(ct);
-            var readingMonth = period.AddMonths(-1);
-            var readingUnitIds = await _boma.WaterMeterReadings.Where(r => r.Unit.PropertyId == id && r.MonthStart == readingMonth)
+            var readingMonth = InvoiceGenerator.FirstOfMonth(waterMonth ?? period.AddMonths(-1));
+            var readingUnitIds = await _boma.WaterMeterReadings.Where(r => r.Unit.PropertyId == id &&
+                    (r.MonthStart == readingMonth || (r.MonthStart == null && r.ReadingDate >= readingMonth && r.ReadingDate < readingMonth.AddMonths(1))))
                 .Select(r => r.UnitId).ToListAsync(ct);
-            var historyUnitIds = await _boma.WaterMeterReadings.Where(r => r.Unit.PropertyId == id && r.UnitsConsumed > 0 && (r.MonthStart == null || r.MonthStart < readingMonth))
+            var historyUnitIds = await _boma.WaterMeterReadings.Where(r => r.Unit.PropertyId == id && r.UnitsConsumed > 0 &&
+                    (r.MonthStart == null ? r.ReadingDate < readingMonth : r.MonthStart < readingMonth))
                 .Select(r => r.UnitId).Distinct().ToListAsync(ct);
             ViewBag.EstimatedUnitIds = leases.Where(l => !invoiceUnitIds.Contains(l.UnitId) && !readingUnitIds.Contains(l.UnitId) && historyUnitIds.Contains(l.UnitId)).Select(l => l.UnitId).ToHashSet();
             ViewBag.Property = property;
             ViewBag.Month = period;
+            ViewBag.WaterMonth = readingMonth;
             ViewBag.Ready = leases.Count(l => !invoiceUnitIds.Contains(l.UnitId) && readingUnitIds.Contains(l.UnitId));
             ViewBag.Estimated = leases.Count(l => !invoiceUnitIds.Contains(l.UnitId) && !readingUnitIds.Contains(l.UnitId) && historyUnitIds.Contains(l.UnitId));
             ViewBag.Already = invoiceUnitIds.Count;
@@ -62,39 +65,41 @@ namespace BomaFiti.Areas.Boma.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> IssueAll(int id, DateTime month, CancellationToken ct)
+        public async Task<IActionResult> IssueAll(int id, DateTime month, DateTime? waterMonth, CancellationToken ct)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
             if (companyId == null) return Forbid();
             var owned = await _boma.Properties.AnyAsync(p => p.Id == id && p.CompanyId == companyId, ct);
             if (!owned) return NotFound();
             var period = InvoiceGenerator.FirstOfMonth(month);
+            var selectedWaterMonth = InvoiceGenerator.FirstOfMonth(waterMonth ?? period.AddMonths(-1));
             var leaseIds = await _boma.Leases.Where(l => l.IsActive && l.Unit.PropertyId == id && l.Unit.Property.CompanyId == companyId)
                 .Select(l => l.Id).ToListAsync(ct);
             var created = 0;
             foreach (var leaseId in leaseIds)
             {
                 var result = await _invoiceGenerator.GenerateForLeaseAsync(companyId.Value, leaseId, period,
-                    User.FindFirstValue(ClaimTypes.NameIdentifier), ct);
+                    User.FindFirstValue(ClaimTypes.NameIdentifier), ct, selectedWaterMonth);
                 if (result.Status == InvoiceBuildStatus.Created) created++;
             }
             TempData["StatusMessage"] = $"Issued {created} invoice(s) for {period:MMMM yyyy}.";
-            return RedirectToAction(nameof(IssueInvoices), new { id, month = period });
+            return RedirectToAction(nameof(IssueInvoices), new { id, month = period, waterMonth = selectedWaterMonth });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> IssueUnitInvoice(int id, int leaseId, DateTime month, CancellationToken ct)
+        public async Task<IActionResult> IssueUnitInvoice(int id, int leaseId, DateTime month, DateTime? waterMonth, CancellationToken ct)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
             if (companyId == null) return Forbid();
             var leaseOwned = await _boma.Leases.AnyAsync(l => l.Id == leaseId && l.IsActive && l.Unit.PropertyId == id && l.Unit.Property.CompanyId == companyId, ct);
             if (!leaseOwned) return NotFound();
             var period = InvoiceGenerator.FirstOfMonth(month);
+            var selectedWaterMonth = InvoiceGenerator.FirstOfMonth(waterMonth ?? period.AddMonths(-1));
             var result = await _invoiceGenerator.GenerateForLeaseAsync(companyId.Value, leaseId, period,
-                User.FindFirstValue(ClaimTypes.NameIdentifier), ct);
+                User.FindFirstValue(ClaimTypes.NameIdentifier), ct, selectedWaterMonth);
             TempData["StatusMessage"] = result.Message;
-            return RedirectToAction(nameof(IssueInvoices), new { id, month = period });
+            return RedirectToAction(nameof(IssueInvoices), new { id, month = period, waterMonth = selectedWaterMonth });
         }
 
         public async Task<IActionResult> Index()

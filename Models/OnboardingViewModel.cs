@@ -22,9 +22,20 @@ namespace BomaFiti.Models
         [Display(Name = "Admin email")]
         public string AdminEmail { get; set; } = string.Empty;
 
-        public List<int> SelectedModuleIds { get; set; } = new();
+        [Display(Name = "Generate a temporary password")]
+        public bool GenerateTemporaryPassword { get; set; } = true;
+
+        [MinLength(12, ErrorMessage = "Use at least 12 characters.")]
+        [MaxLength(128)]
+        [DataType(DataType.Password)]
+        [Display(Name = "Initial password")]
+        public string? Password { get; set; }
+
+        [DataType(DataType.Password)]
+        [Compare(nameof(Password), ErrorMessage = "The passwords do not match.")]
+        [Display(Name = "Confirm password")]
+        public string? ConfirmPassword { get; set; }
 
         // Populated by the controller when showing the form — not submitted by the user
-        public List<AppModule>? AvailableModules { get; set; }
     }
 }

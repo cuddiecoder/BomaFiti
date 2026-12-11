@@ -8,7 +8,6 @@ using System.Text;
 using System.Threading.Tasks;
 using BomaFiti.Data;
 using BomaFiti.Models;
-using BomaFiti.Services;
 
 namespace BomaFiti.Areas.SuperAdmin.Controllers
 {
@@ -18,30 +17,18 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
     {
         private readonly BomaPlatformDbContext _db;
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly IEmailSender _emailSender;
-        private readonly IConfiguration _configuration;
-
         public CompaniesController(
             BomaPlatformDbContext db,
-            UserManager<ApplicationUser> userManager,
-            IEmailSender emailSender,
-            IConfiguration configuration)
+            UserManager<ApplicationUser> userManager)
         {
             _db = db;
             _userManager = userManager;
-            _emailSender = emailSender;
-            _configuration = configuration;
-        }
-
-        private string PasswordSetupUrl(ApplicationUser user, string token)
-        {
-            var baseUrl = (_configuration["AppBaseUrl"] ?? $"{Request.Scheme}://{Request.Host}").TrimEnd('/');
-            return $"{baseUrl}/account/reset-password?userId={Uri.EscapeDataString(user.Id)}&token={Uri.EscapeDataString(token)}";
         }
 
         public async Task<IActionResult> Index()
         {
             var companies = await _db.Companies
+                .Where(c => c.Slug != BomaFiti.Data.Seed.DbSeeder.BomaPlatformCompanySlug)
                 .Include(c => c.CompanyModules)
                 .ThenInclude(cm => cm.Module)
                 .OrderByDescending(c => c.CreatedAtUtc)
@@ -61,21 +48,24 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
 
         [HttpGet]
         [Authorize(Policy = "AreaAccess:console:companies:write")]
-        public async Task<IActionResult> Create()
+        public IActionResult Create()
         {
-            var model = new OnboardingViewModel
-            {
-                AvailableModules = await _db.Modules.OrderBy(m => m.Name).ToListAsync()
-            };
-            return View(model);
+            return View(new OnboardingViewModel());
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(OnboardingViewModel model)
         {
-            var allModules = await _db.Modules.OrderBy(m => m.Name).ToListAsync();
-            model.AvailableModules = allModules;
+            if (model.GenerateTemporaryPassword)
+            {
+                ModelState.Remove(nameof(model.Password));
+                ModelState.Remove(nameof(model.ConfirmPassword));
+            }
+            else if (string.IsNullOrWhiteSpace(model.Password))
+            {
+                ModelState.AddModelError(nameof(model.Password), "Enter an initial password or choose to generate one.");
+            }
 
             if (!ModelState.IsValid)
             {
@@ -94,18 +84,10 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
                 return View(model);
             }
 
-            if (model.SelectedModuleIds == null || !model.SelectedModuleIds.Any())
+            var bomaModule = await _db.Modules.SingleOrDefaultAsync(module => module.Key == "boma");
+            if (bomaModule == null)
             {
-                ModelState.AddModelError(string.Empty, "Tick at least one module for this company.");
-                return View(model);
-            }
-
-            var validModuleIds = allModules.Select(m => m.Id).ToHashSet();
-            var selectedModuleIds = model.SelectedModuleIds.Where(id => validModuleIds.Contains(id)).ToList();
-
-            if (!selectedModuleIds.Any())
-            {
-                ModelState.AddModelError(string.Empty, "None of the selected modules are valid. Please try again.");
+                ModelState.AddModelError(string.Empty, "The Boma Fiti access module is missing. Restart the application to initialize platform data.");
                 return View(model);
             }
 
@@ -120,17 +102,10 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
             _db.Companies.Add(company);
             await _db.SaveChangesAsync();
 
-            foreach (var moduleId in selectedModuleIds)
-            {
-                _db.CompanyModules.Add(new CompanyModule
-                {
-                    CompanyId = company.Id,
-                    ModuleId = moduleId
-                });
-            }
+            _db.CompanyModules.Add(new CompanyModule { CompanyId = company.Id, ModuleId = bomaModule.Id });
             await _db.SaveChangesAsync();
 
-            var tempPassword = GenerateTempPassword();
+            var tempPassword = model.GenerateTemporaryPassword ? GenerateTempPassword() : model.Password!;
 
             var user = new ApplicationUser
             {
@@ -154,31 +129,73 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
                 return View(model);
             }
 
-            await _userManager.AddToRoleAsync(user, AppRoles.Owner);
+            var roleResult = await _userManager.AddToRoleAsync(user, AppRoles.Owner);
+            if (!roleResult.Succeeded)
+            {
+                await transaction.RollbackAsync();
+                foreach (var error in roleResult.Errors)
+                    ModelState.AddModelError(string.Empty, error.Description);
+                return View(model);
+            }
 
             await transaction.CommitAsync();
 
-            // Sent after commit - emailing credentials for an account that
-            // could still get rolled back would be worse than not sending.
-            var setupToken = await _userManager.GeneratePasswordResetTokenAsync(user);
-            var template = EmailTemplates.NewAccount(
-                model.AdminFullName, company.Name, model.AdminEmail, PasswordSetupUrl(user, setupToken));
-            var emailed = await _emailSender.SendAsync(
-                model.AdminEmail, model.AdminFullName, template.Subject, template.Html, template.PlainText);
-
             TempData["NewCompanyName"] = company.Name;
             TempData["NewAdminEmail"] = model.AdminEmail;
-            TempData["EmailSent"] = emailed;
+            TempData["OneTimePassword"] = tempPassword;
 
             return RedirectToAction(nameof(Onboarded));
         }
 
         public IActionResult Onboarded()
         {
-            if (TempData.Peek("NewAdminEmail") == null)
+            if (TempData.Peek("NewAdminEmail") == null || TempData.Peek("OneTimePassword") == null)
             {
                 return RedirectToAction(nameof(Index));
             }
+            return View();
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = AppRoles.SuperAdmin)]
+        public async Task<IActionResult> ResetPassword(int companyId)
+        {
+            var company = await _db.Companies
+                .Where(item => item.Id == companyId && item.Slug != BomaFiti.Data.Seed.DbSeeder.BomaPlatformCompanySlug)
+                .Select(item => new { item.Id, item.Name })
+                .SingleOrDefaultAsync();
+            if (company == null) return NotFound();
+
+            var owners = await _userManager.GetUsersInRoleAsync(AppRoles.Owner);
+            var owner = owners.FirstOrDefault(user => user.CompanyId == companyId && user.TenantId == null);
+            if (owner == null)
+            {
+                TempData["StatusMessage"] = $"No landlord owner login was found for {company.Name}.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var temporaryPassword = GenerateTempPassword();
+            var token = await _userManager.GeneratePasswordResetTokenAsync(owner);
+            var reset = await _userManager.ResetPasswordAsync(owner, token, temporaryPassword);
+            if (!reset.Succeeded)
+            {
+                TempData["StatusMessage"] = "Password reset failed: " + string.Join(" ", reset.Errors.Select(error => error.Description));
+                return RedirectToAction(nameof(Index));
+            }
+
+            TempData["ResetCompanyName"] = company.Name;
+            TempData["ResetAdminEmail"] = owner.Email;
+            TempData["OneTimePassword"] = temporaryPassword;
+            return RedirectToAction(nameof(PasswordResetComplete));
+        }
+
+        [HttpGet]
+        [Authorize(Roles = AppRoles.SuperAdmin)]
+        public IActionResult PasswordResetComplete()
+        {
+            if (TempData.Peek("OneTimePassword") == null || TempData.Peek("ResetAdminEmail") == null)
+                return RedirectToAction(nameof(Index));
             return View();
         }
 
