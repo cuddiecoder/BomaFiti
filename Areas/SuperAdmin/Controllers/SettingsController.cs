@@ -212,6 +212,7 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
                 _db.SmsAccounts.Add(account);
             }
 
+            account.AdvantaBaseUrl = settings.AdvantaBaseUrl;
             account.AdvantaApiKey = settings.AdvantaApiKey;
             account.AdvantaPartnerId = settings.AdvantaPartnerId;
             account.AdvantaChildId = settings.AdvantaSenderId;

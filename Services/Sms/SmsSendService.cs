@@ -326,7 +326,8 @@ namespace BomaFiti.Services.Sms
             // the credentials belonging to the company being billed for it.
             var credentials = new AdvantaCredentials(
                 account.AdvantaApiKey ?? string.Empty,
-                account.AdvantaPartnerId ?? string.Empty);
+                account.AdvantaPartnerId ?? string.Empty,
+                account.AdvantaBaseUrl);
 
             var gatewayResult = await _gateway.SendAsync(
                 credentials,
@@ -547,7 +548,8 @@ namespace BomaFiti.Services.Sms
 
             var credentials = new AdvantaCredentials(
                 account.AdvantaApiKey ?? string.Empty,
-                account.AdvantaPartnerId ?? string.Empty);
+                account.AdvantaPartnerId ?? string.Empty,
+                account.AdvantaBaseUrl);
 
             // clientsmsid is the campaign's message index, so a gateway result
             // can be traced back to the spreadsheet row that produced it.

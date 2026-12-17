@@ -65,6 +65,13 @@ namespace BomaFiti.Models
         public string? AdvantaPartnerId { get; set; }
 
         /// <summary>
+        /// This company's own Advanta gateway URL. It is independent of the
+        /// platform owner's reseller URL in PlatformSettings.AdvantaBaseUrl.
+        /// </summary>
+        [MaxLength(200)]
+        public string? AdvantaBaseUrl { get; set; }
+
+        /// <summary>
         /// This tenant's Airtime App Key.
         ///
         /// Airtime uses a completely different credential scheme from SMS:

@@ -496,7 +496,8 @@ namespace BomaFiti.Areas.Communications.Controllers
                 return RedirectToAction(nameof(Campaign), new { id });
             }
 
-            var credentials = new AdvantaCredentials(account.AdvantaApiKey, account.AdvantaPartnerId);
+            var credentials = new AdvantaCredentials(account.AdvantaApiKey, account.AdvantaPartnerId,
+                account.AdvantaBaseUrl);
 
             var updated = 0;
             var stillWaiting = 0;

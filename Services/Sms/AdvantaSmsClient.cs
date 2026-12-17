@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -33,7 +33,6 @@ namespace BomaFiti.Services.Sms
     {
         private readonly HttpClient _httpClient;
         private readonly AdvantaSettings _settings;
-        private readonly IPlatformSettingsService _platformSettings;
         private readonly ILogger<AdvantaSmsClient> _logger;
 
         private const int SuccessResponseCode = 200;
@@ -41,12 +40,10 @@ namespace BomaFiti.Services.Sms
         public AdvantaSmsClient(
             HttpClient httpClient,
             IOptions<AdvantaSettings> settings,
-            IPlatformSettingsService platformSettings,
             ILogger<AdvantaSmsClient> logger)
         {
             _httpClient = httpClient;
             _settings = settings.Value;
-            _platformSettings = platformSettings;
             _logger = logger;
         }
 
@@ -122,7 +119,7 @@ namespace BomaFiti.Services.Sms
                 payload["timeToSend"] = scheduledFor.Value.ToString("yyyy-MM-dd HH:mm");
             }
 
-            var body = await PostAsync("sendsms", payload, cancellationToken);
+            var body = await PostAsync("sendsms", payload, credentials.BaseUrl, cancellationToken);
 
             if (!body.Success)
             {
@@ -200,7 +197,7 @@ namespace BomaFiti.Services.Sms
                 ["smslist"] = smslist
             };
 
-            var body = await PostAsync("sendbulk", payload, cancellationToken);
+            var body = await PostAsync("sendbulk", payload, credentials.BaseUrl, cancellationToken);
 
             if (!body.Success)
             {
@@ -244,7 +241,7 @@ namespace BomaFiti.Services.Sms
                 ["partnerID"] = credentials.PartnerId
             };
 
-            var result = await PostAsync("getbalance", payload, cancellationToken);
+            var result = await PostAsync("getbalance", payload, credentials.BaseUrl, cancellationToken);
 
             if (!result.Success)
             {
@@ -327,7 +324,7 @@ namespace BomaFiti.Services.Sms
                 ["messageID"] = messageId
             };
 
-            var result = await PostAsync("getdlr", payload, cancellationToken);
+            var result = await PostAsync("getdlr", payload, credentials.BaseUrl, cancellationToken);
 
             if (!result.Success)
             {
@@ -440,7 +437,7 @@ namespace BomaFiti.Services.Sms
                 ["amount"] = amountKes.ToString("0.##", CultureInfo.InvariantCulture)
             };
 
-            var result = await PostAsync("credit", payload, cancellationToken);
+            var result = await PostAsync("credit", payload, resellerCredentials.BaseUrl, cancellationToken);
 
             if (!result.Success)
             {
@@ -490,18 +487,21 @@ namespace BomaFiti.Services.Sms
         /// timeout and network handling is identical across all endpoints.
         /// </summary>
         private async Task<(bool Success, string? Raw, string? Error)> PostAsync(
-            string endpoint, Dictionary<string, object> payload, CancellationToken cancellationToken)
+            string endpoint, Dictionary<string, object> payload, string? baseUrl,
+            CancellationToken cancellationToken)
         {
-            var platformSettings = await _platformSettings.GetAsync(cancellationToken);
-            var configuredBaseUrl = string.IsNullOrWhiteSpace(platformSettings.AdvantaBaseUrl)
+            // Company-specific gateway URLs override the platform default. This
+            // keeps existing accounts working when they have credentials but no
+            // per-company URL configured yet.
+            var effectiveBaseUrl = string.IsNullOrWhiteSpace(baseUrl)
                 ? _settings.BaseUrl
-                : platformSettings.AdvantaBaseUrl;
+                : baseUrl;
 
-            if (!Uri.TryCreate(configuredBaseUrl, UriKind.Absolute, out var baseUri) ||
+            if (!Uri.TryCreate(effectiveBaseUrl, UriKind.Absolute, out var baseUri) ||
                 (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
             {
                 return (false, null,
-                    "The Advanta base URL is missing or invalid. Set an absolute HTTP or HTTPS URL in Super Admin > Platform Settings.");
+                    "The Advanta base URL is missing or invalid. Set a gateway URL for this company or configure the platform default.");
             }
 
             var url = new Uri(baseUri.ToString().TrimEnd('/') + $"/api/services/{endpoint}");

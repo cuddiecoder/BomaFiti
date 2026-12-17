@@ -67,7 +67,8 @@ namespace BomaFiti.Services.Sms
                 return null;
             }
 
-            return new AdvantaCredentials(settings.AdvantaApiKey, settings.AdvantaPartnerId);
+            return new AdvantaCredentials(settings.AdvantaApiKey, settings.AdvantaPartnerId,
+                settings.AdvantaBaseUrl);
         }
     }
 }

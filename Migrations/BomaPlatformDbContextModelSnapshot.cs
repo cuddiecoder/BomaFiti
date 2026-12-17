@@ -743,6 +743,10 @@ namespace BomaFiti.Migrations
                     b.Property<DateTime?>("AdvantaBalanceCheckedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("AdvantaBaseUrl")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("AdvantaChildId")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");

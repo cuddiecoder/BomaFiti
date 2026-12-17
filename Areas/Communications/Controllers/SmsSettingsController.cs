@@ -21,6 +21,7 @@ public sealed class SmsSettingsController(BomaPlatformDbContext db, ICurrentComp
         var account = await db.SmsAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.CompanyId == companyId, ct);
         return View(new SmsProviderSettingsViewModel
         {
+            BaseUrl = account?.AdvantaBaseUrl ?? string.Empty,
             SenderId = account?.SenderId,
             PartnerId = account?.AdvantaPartnerId,
             HasApiKey = !string.IsNullOrWhiteSpace(account?.AdvantaApiKey),
@@ -34,13 +35,19 @@ public sealed class SmsSettingsController(BomaPlatformDbContext db, ICurrentComp
     {
         var companyId = await companyContext.GetEffectiveCompanyIdAsync();
         if (companyId == null) return Forbid();
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid || !Uri.TryCreate(model.BaseUrl, UriKind.Absolute, out var baseUri) ||
+            (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
+        {
+            ModelState.AddModelError(nameof(model.BaseUrl), "Enter a full HTTP or HTTPS gateway URL.");
+            return View(model);
+        }
         var account = await db.SmsAccounts.FirstOrDefaultAsync(a => a.CompanyId == companyId, ct);
         if (account == null)
         {
             account = new SmsAccount { CompanyId = companyId.Value, SellRatePerUnit = 0.80m };
             db.SmsAccounts.Add(account);
         }
+        account.AdvantaBaseUrl = baseUri.ToString().TrimEnd('/');
         account.SenderId = Clean(model.SenderId, 20);
         account.AdvantaPartnerId = Clean(model.PartnerId, 100);
         if (!string.IsNullOrWhiteSpace(model.ApiKey)) account.AdvantaApiKey = model.ApiKey.Trim();
@@ -57,14 +64,4 @@ public sealed class SmsSettingsController(BomaPlatformDbContext db, ICurrentComp
         value = value.Trim();
         return value[..Math.Min(value.Length, max)];
     }
-}
-
-public sealed class SmsProviderSettingsViewModel
-{
-    [MaxLength(20)] public string? SenderId { get; set; }
-    [MaxLength(100)] public string? PartnerId { get; set; }
-    [MaxLength(500), DataType(DataType.Password)] public string? ApiKey { get; set; }
-    public bool HasApiKey { get; set; }
-    public bool ClearApiKey { get; set; }
-    public bool IsActive { get; set; } = true;
 }

@@ -1,4 +1,4 @@
-@model BomaFiti.Areas.Communications.Controllers.SmsProviderSettingsViewModel
+@model BomaFiti.Models.SmsProviderSettingsViewModel
 @{
     ViewData["Title"] = "SMS Provider Settings";
 }
@@ -11,6 +11,7 @@
     <form asp-action="Index" method="post">
         @Html.AntiForgeryToken()
         <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+        <div class="form-group"><label asp-for="BaseUrl"></label><input asp-for="BaseUrl" class="form-control" placeholder="https://sms.your-provider.example" autocomplete="url" /><span class="field-hint">This is this company's gateway URL. It is independent of Boma Fiti's platform owner gateway.</span><span asp-validation-for="BaseUrl" class="invalid-feedback"></span></div>
         <div class="form-group"><label asp-for="SenderId">Sender ID</label><input asp-for="SenderId" class="form-control" autocomplete="off" /><span class="field-hint">Use the sender ID registered with your SMS provider.</span></div>
         <div class="form-group"><label asp-for="PartnerId">Partner ID</label><input asp-for="PartnerId" class="form-control" autocomplete="off" /></div>
         <div class="form-group"><label asp-for="ApiKey">API key</label><input asp-for="ApiKey" class="form-control" autocomplete="new-password" placeholder="@(Model.HasApiKey ? "Saved. Leave blank to keep the existing key." : "Enter API key")" /><span class="field-hint">The saved API key is never displayed. Leave blank to keep it unchanged.</span></div>

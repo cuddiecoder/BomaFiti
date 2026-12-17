@@ -2,6 +2,8 @@
 @{
     ViewData["Title"] = "Billing Settings";
     var lastRun = ViewBag.LastRun as Trustline.Boma.Models.BomaBillingRun;
+    var smsSettings = ViewBag.SmsSettings as BomaFiti.Models.SmsProviderSettingsViewModel
+        ?? new BomaFiti.Models.SmsProviderSettingsViewModel();
 }
 
 <div class="module-hero boma">
@@ -19,6 +21,8 @@
         <div>@TempData["StatusMessage"]</div>
     </div>
 }
+
+@await Html.PartialAsync("_SmsSettings", smsSettings)
 
 <div class="panel panel-accent panel-md">
     <div class="panel-head">
@@ -60,7 +64,6 @@
         </div>
 
         <div class="form-section-label">Payment receipts</div>
-        <p class="field-hint">Configure this company's SMS Partner ID, sender ID and API key from <a asp-area="Communications" asp-controller="SmsSettings" asp-action="Index" class="auth-link">Company SMS provider settings</a>. Bulk SMS and tenant invoice notices use those same settings.</p>
         <div class="form-check">
             <input asp-for="SendPaymentReceiptSms" class="form-check-input" />
             <label asp-for="SendPaymentReceiptSms" class="form-check-label">Send a receipt by SMS when a payment is posted</label>

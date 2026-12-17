@@ -117,7 +117,8 @@ namespace BomaFiti.Services.Sms
                     "This company's Advanta credentials have not been configured yet.");
             }
 
-            var credentials = new AdvantaCredentials(account.AdvantaApiKey, account.AdvantaPartnerId);
+            var credentials = new AdvantaCredentials(account.AdvantaApiKey, account.AdvantaPartnerId,
+                account.AdvantaBaseUrl);
             var result = await _gateway.GetBalanceAsync(credentials, cancellationToken);
 
             if (!result.Success)

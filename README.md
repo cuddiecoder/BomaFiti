@@ -56,6 +56,8 @@ dotnet run --project BomaFiti.csproj --launch-profile http
 
 Open `http://localhost:5188`. The `http` launch profile pins the local HTTP port to 5188. The HTTPS profile uses HTTP port 5188 and HTTPS port 7018.
 
+Apply both database migrations against each target environment before launching a release, including production. For real SMS delivery, set `Advanta__UseSandbox=false` in the host environment; when it is true, sends are simulated and no provider request is made.
+
 ## Company communications setup
 
 Communication provider details belong to each landlord company.
