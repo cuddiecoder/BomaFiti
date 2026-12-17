@@ -10,7 +10,7 @@ namespace BomaFiti.Services.Sms
     /// from global configuration, because each tenant is a separate Partner
     /// on Boma Fiti's white-label Advanta platform with their own key.
     /// </summary>
-    public record AdvantaCredentials(string ApiKey, string PartnerId);
+    public record AdvantaCredentials(string ApiKey, string PartnerId, string? BaseUrl = null);
 
     /// <summary>
     /// The outcome for ONE recipient within a send request. Advanta returns
@@ -104,7 +104,7 @@ namespace BomaFiti.Services.Sms
     {
         /// <summary>
         /// Sends one message body to one or more recipients, using the
-        /// supplied tenant's credentials and sender ID.
+        /// supplied account's credentials, gateway URL, and sender ID.
         /// </summary>
         Task<AdvantaSendResult> SendAsync(
             AdvantaCredentials credentials,
