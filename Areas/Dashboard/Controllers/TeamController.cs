@@ -11,7 +11,9 @@ using System.Threading.Tasks;
 using BomaFiti.Authorization;
 using BomaFiti.Data;
 using BomaFiti.Models;
+using BomaFiti.Services.Sms;
 using BomaFiti.Services;
+using Trustline.Boma.Data;
 
 namespace BomaFiti.Areas.Dashboard.Controllers
 {
@@ -25,6 +27,7 @@ namespace BomaFiti.Areas.Dashboard.Controllers
         private readonly IEmailSender _emailSender;
         private readonly IConfiguration _configuration;
         private readonly IPermissionMatrixService _matrix;
+        private readonly BomaDbContext _bomaDb;
 
         public TeamController(
             UserManager<ApplicationUser> userManager,
@@ -32,7 +35,8 @@ namespace BomaFiti.Areas.Dashboard.Controllers
             ICurrentCompanyContext companyContext,
             IEmailSender emailSender,
             IConfiguration configuration,
-            IPermissionMatrixService matrix)
+            IPermissionMatrixService matrix,
+            BomaDbContext bomaDb)
         {
             _userManager = userManager;
             _db = db;
@@ -40,6 +44,53 @@ namespace BomaFiti.Areas.Dashboard.Controllers
             _emailSender = emailSender;
             _configuration = configuration;
             _matrix = matrix;
+            _bomaDb = bomaDb;
+        }
+
+        private async Task PopulatePropertiesAsync(AddTeamMemberViewModel model, int companyId)
+        {
+            model.AvailableProperties = await _bomaDb.Properties.AsNoTracking()
+                .Where(p => p.CompanyId == companyId)
+                .OrderBy(p => p.Name)
+                .Select(p => new StaffPropertyOption { Id = p.Id, Name = p.Name })
+                .ToListAsync();
+        }
+
+        private async Task PopulatePropertiesAsync(EditTeamMemberViewModel model, int companyId)
+        {
+            model.AvailableProperties = await _bomaDb.Properties.AsNoTracking()
+                .Where(p => p.CompanyId == companyId)
+                .OrderBy(p => p.Name)
+                .Select(p => new StaffPropertyOption { Id = p.Id, Name = p.Name })
+                .ToListAsync();
+        }
+
+        private async Task ValidatePropertyAccessAsync(int companyId, bool allProperties, List<int> selectedIds)
+        {
+            var validIds = await _bomaDb.Properties.AsNoTracking()
+                .Where(p => p.CompanyId == companyId)
+                .Select(p => p.Id).ToListAsync();
+            var selected = (selectedIds ?? new()).Distinct().ToList();
+            if (!allProperties && selected.Count == 0)
+                ModelState.AddModelError(nameof(AddTeamMemberViewModel.SelectedPropertyIds), "Select at least one property or choose all company properties.");
+            if (selected.Except(validIds).Any())
+                ModelState.AddModelError(nameof(AddTeamMemberViewModel.SelectedPropertyIds), "One or more selected properties are not available to this company.");
+        }
+
+        private async Task SavePropertyAccessAsync(string userId, bool allProperties, IEnumerable<int>? selectedIds)
+        {
+            var existing = await _bomaDb.UserPropertyAccess.Where(a => a.UserId == userId).ToListAsync();
+            _bomaDb.UserPropertyAccess.RemoveRange(existing);
+            if (allProperties)
+            {
+                _bomaDb.UserPropertyAccess.Add(new Trustline.Boma.Models.UserPropertyAccess { UserId = userId, PropertyId = 0 });
+            }
+            else
+            {
+                _bomaDb.UserPropertyAccess.AddRange((selectedIds ?? Enumerable.Empty<int>()).Distinct().Select(propertyId =>
+                    new Trustline.Boma.Models.UserPropertyAccess { UserId = userId, PropertyId = propertyId }));
+            }
+            await _bomaDb.SaveChangesAsync();
         }
 
         private string PasswordSetupUrl(ApplicationUser user, string token)
@@ -120,6 +171,21 @@ namespace BomaFiti.Areas.Dashboard.Controllers
             ViewBag.AccessByUser = accessByUser
                 .GroupBy(a => a.UserId)
                 .ToDictionary(g => g.Key, g => g.Select(a => a.Module.Name).ToList());
+            var propertyAccess = await _bomaDb.UserPropertyAccess.AsNoTracking()
+                .Where(a => memberIds.Contains(a.UserId))
+                .ToListAsync();
+            var assignedPropertyIds = propertyAccess.Where(a => a.PropertyId != 0).Select(a => a.PropertyId).Distinct().ToArray();
+            var propertyNames = await _bomaDb.Properties.AsNoTracking()
+                .Where(p => assignedPropertyIds.Contains(p.Id))
+                .ToDictionaryAsync(p => p.Id, p => p.Name);
+            ViewBag.PropertyAccessByUser = propertyAccess.GroupBy(a => a.UserId)
+                .ToDictionary(g => g.Key, g =>
+                {
+                    if (g.Any(a => a.PropertyId == 0)) return new List<string> { "All company properties" };
+                    var names = g.Where(a => propertyNames.ContainsKey(a.PropertyId))
+                        .Select(a => propertyNames[a.PropertyId]).OrderBy(n => n).ToList();
+                    return names.Count > 0 ? names : new List<string> { "No available properties" };
+                });
 
             ViewBag.RoleByUser = roleByUser;
 
@@ -140,7 +206,9 @@ namespace BomaFiti.Areas.Dashboard.Controllers
             if (companyId == null) return Forbid();
 
             await PrepareMatrixAsync(companyId.Value, null);
-            return View(new AddTeamMemberViewModel());
+            var model = new AddTeamMemberViewModel();
+            await PopulatePropertiesAsync(model, companyId.Value);
+            return View(model);
         }
 
         [HttpPost]
@@ -151,9 +219,18 @@ namespace BomaFiti.Areas.Dashboard.Controllers
             if (companyId == null) return Forbid();
 
             await PrepareMatrixAsync(companyId.Value, model.Grants);
+            await PopulatePropertiesAsync(model, companyId.Value);
+            await ValidatePropertyAccessAsync(companyId.Value, model.AllPropertiesAccess, model.SelectedPropertyIds);
 
             if (!ModelState.IsValid)
             {
+                return View(model);
+            }
+
+            var normalizedPhone = PhoneNumberNormalizer.Normalize(model.PhoneNumber);
+            if (!normalizedPhone.IsValid)
+            {
+                ModelState.AddModelError(nameof(model.PhoneNumber), normalizedPhone.Error ?? "Enter a valid Kenyan mobile number.");
                 return View(model);
             }
 
@@ -175,7 +252,8 @@ namespace BomaFiti.Areas.Dashboard.Controllers
                 UserName = model.Email,
                 Email = model.Email,
                 FullName = model.FullName,
-                PhoneNumber = model.PhoneNumber,
+                PhoneNumber = normalizedPhone.Normalized,
+                JobTitle = string.IsNullOrWhiteSpace(model.JobTitle) ? null : model.JobTitle.Trim(),
                 CompanyId = companyId.Value,
                 EmailConfirmed = true
             };
@@ -194,11 +272,21 @@ namespace BomaFiti.Areas.Dashboard.Controllers
 
             await _userManager.AddToRoleAsync(user, AppRoles.Staff);
 
-            // Grants are written inside the same transaction as the account,
-            // so a person never exists half-configured.
-            await _matrix.SaveAsync(user.Id, grantable, model.Grants, creator?.Id, syncLegacyModuleAccess: true);
-
-            await transaction.CommitAsync();
+            try
+            {
+                await SavePropertyAccessAsync(user.Id, model.AllPropertiesAccess, model.SelectedPropertyIds);
+                // Module grants and the user record share one Identity transaction.
+                await _matrix.SaveAsync(user.Id, grantable, model.Grants, creator?.Id, syncLegacyModuleAccess: true);
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                var propertyRows = await _bomaDb.UserPropertyAccess.Where(a => a.UserId == user.Id).ToListAsync();
+                _bomaDb.UserPropertyAccess.RemoveRange(propertyRows);
+                await _bomaDb.SaveChangesAsync();
+                await transaction.RollbackAsync();
+                throw;
+            }
 
             // Email is sent AFTER the transaction commits - sending inside
             // it would risk emailing credentials for an account that then
@@ -240,8 +328,15 @@ namespace BomaFiti.Areas.Dashboard.Controllers
                 UserId = targetUser.Id,
                 FullName = targetUser.FullName,
                 Email = targetUser.Email ?? string.Empty,
-                PhoneNumber = targetUser.PhoneNumber
+                PhoneNumber = targetUser.PhoneNumber,
+                JobTitle = targetUser.JobTitle
             };
+
+            var assignedProperties = await _bomaDb.UserPropertyAccess.AsNoTracking()
+                .Where(a => a.UserId == targetUser.Id).Select(a => a.PropertyId).ToListAsync();
+            model.AllPropertiesAccess = assignedProperties.Count == 0 || assignedProperties.Contains(0);
+            model.SelectedPropertyIds = assignedProperties.Where(id => id != 0).ToList();
+            await PopulatePropertiesAsync(model, companyId.Value);
 
             return View(model);
         }
@@ -256,8 +351,18 @@ namespace BomaFiti.Areas.Dashboard.Controllers
             var targetUser = await _db.Users.FirstOrDefaultAsync(u => u.Id == model.UserId && u.CompanyId == companyId && u.TenantId == null);
             if (targetUser == null || await IsPlatformUserAsync(targetUser)) return NotFound();
 
+            await PopulatePropertiesAsync(model, companyId.Value);
+            await ValidatePropertyAccessAsync(companyId.Value, model.AllPropertiesAccess, model.SelectedPropertyIds);
+
             if (!ModelState.IsValid)
             {
+                return View(model);
+            }
+
+            var normalizedPhone = PhoneNumberNormalizer.Normalize(model.PhoneNumber);
+            if (!normalizedPhone.IsValid)
+            {
+                ModelState.AddModelError(nameof(model.PhoneNumber), normalizedPhone.Error ?? "Enter a valid Kenyan mobile number.");
                 return View(model);
             }
 
@@ -277,7 +382,8 @@ namespace BomaFiti.Areas.Dashboard.Controllers
             }
 
             targetUser.FullName = model.FullName;
-            targetUser.PhoneNumber = model.PhoneNumber;
+            targetUser.PhoneNumber = normalizedPhone.Normalized;
+            targetUser.JobTitle = string.IsNullOrWhiteSpace(model.JobTitle) ? null : model.JobTitle.Trim();
 
             var result = await _userManager.UpdateAsync(targetUser);
 
@@ -289,6 +395,8 @@ namespace BomaFiti.Areas.Dashboard.Controllers
                 }
                 return View(model);
             }
+
+            await SavePropertyAccessAsync(targetUser.Id, model.AllPropertiesAccess, model.SelectedPropertyIds);
 
             TempData["StatusMessage"] = $"Updated details for {targetUser.FullName}.";
             return RedirectToAction(nameof(Index));
@@ -475,6 +583,10 @@ namespace BomaFiti.Areas.Dashboard.Controllers
                 TempData["StatusMessage"] = $"Couldn't remove {name}: {string.Join(" ", result.Errors.Select(e => e.Description))}";
                 return RedirectToAction(nameof(Index));
             }
+
+            var propertyGrants = await _bomaDb.UserPropertyAccess.Where(a => a.UserId == id).ToListAsync();
+            _bomaDb.UserPropertyAccess.RemoveRange(propertyGrants);
+            await _bomaDb.SaveChangesAsync();
 
             // Permission rows reference the user by id with no foreign key, so
             // they are cleared here rather than left orphaned.

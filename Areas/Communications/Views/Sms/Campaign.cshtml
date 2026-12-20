@@ -15,6 +15,10 @@
     var deliveryRate = attempted > 0 ? (int)Math.Round(delivered * 100.0 / attempted) : 0;
 
     var awaitingReport = Model.Messages.Any(m => m.Status == BomaFiti.Models.SmsDeliveryStatus.Sent);
+    var failedOnly = (bool)(ViewBag.FailedOnly ?? false);
+    var visibleMessages = failedOnly
+        ? Model.Messages.Where(m => m.Status == BomaFiti.Models.SmsDeliveryStatus.Failed || m.Status == BomaFiti.Models.SmsDeliveryStatus.Rejected).ToList()
+        : Model.Messages.ToList();
 }
 
 @if (TempData["StatusMessage"] != null)
@@ -24,6 +28,12 @@
         <span>@TempData["StatusMessage"]</span>
     </div>
 }
+
+<form asp-action="Resend" method="post" id="resendSelectedForm" style="margin:0 0 12px;">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="campaignId" value="@Model.Id" />
+    <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-arrow-repeat"></i> Resend selected failures</button>
+</form>
 
 <div class="campaign-summary">
     <div class="panel">
@@ -153,7 +163,11 @@
     <div class="panel-head">
         <div>
             <h3>Recipients</h3>
-            <p>Per-recipient delivery status.</p>
+            <p>Per-recipient delivery status. Only rejected or failed messages can be resent.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <a asp-action="Campaign" asp-route-id="@Model.Id" asp-route-failedOnly="false" class="btn btn-outline btn-sm">All (@Model.Messages.Count)</a>
+            <a asp-action="Campaign" asp-route-id="@Model.Id" asp-route-failedOnly="true" class="btn btn-outline btn-sm">Failed (@failed)</a>
         </div>
     </div>
 
@@ -161,16 +175,24 @@
         <table class="data-table">
             <thead>
                 <tr>
+                    <th>Select</th>
                     <th>Number</th>
                     <th>Status</th>
                     <th>What happened</th>
                     <th>Delivered</th>
+                    <th>Resend</th>
                 </tr>
             </thead>
             <tbody>
-            @foreach (var m in Model.Messages.OrderBy(x => x.Mobile))
+            @foreach (var m in visibleMessages.OrderBy(x => x.Mobile))
             {
                 <tr>
+                    <td>
+                        @if (m.Status == BomaFiti.Models.SmsDeliveryStatus.Rejected || m.Status == BomaFiti.Models.SmsDeliveryStatus.Failed)
+                        {
+                            <input type="checkbox" name="messageIds" value="@m.Id" form="resendSelectedForm" aria-label="Select @m.Mobile for resend" />
+                        }
+                    </td>
                     <td>
                         <span style="font-family:var(--font-mono);font-size:13px;">
                             @BomaFiti.Services.Sms.PhoneNumberNormalizer.ToDisplayFormat(m.Mobile)
@@ -206,11 +228,26 @@
                             @(m.DeliveredAtUtc?.ToString("dd MMM, HH:mm") ?? "-")
                         </span>
                     </td>
+                    <td>
+                        @if (m.Status == BomaFiti.Models.SmsDeliveryStatus.Rejected || m.Status == BomaFiti.Models.SmsDeliveryStatus.Failed)
+                        {
+                            <form asp-action="Resend" method="post" style="margin:0;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="campaignId" value="@Model.Id" />
+                                <input type="hidden" name="messageIds" value="@m.Id" />
+                                <button class="btn btn-outline btn-sm" type="submit"><i class="bi bi-arrow-repeat"></i> Resend</button>
+                            </form>
+                        }
+                    </td>
                 </tr>
             }
             </tbody>
         </table>
     </div>
+    @if (visibleMessages.Count == 0)
+    {
+        <div class="empty-state"><h3>@(failedOnly ? "No failed messages" : "No recipients")</h3><p>@(failedOnly ? "This campaign has no rejected or failed recipients." : "This campaign has no recipient delivery records.")</p></div>
+    }
 </div>
 
 <p style="margin-top:20px;"><a asp-action="Outbox">&larr; Back to Outbox</a></p>

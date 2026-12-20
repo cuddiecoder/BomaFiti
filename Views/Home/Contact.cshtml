@@ -1,0 +1,72 @@
+@model BomaFiti.Models.WebsiteContactViewModel
+@{
+    ViewData["Title"] = "Book a Boma Fiti Demo | Contact Our Team";
+    ViewData["Description"] = "Book a Boma Fiti property management demo or contact our Nairobi team at Jadala Place, Kilimani.";
+    ViewData["CanonicalPath"] = "/contact";
+}
+
+<main class="bf-contact-page">
+    <section class="bf-contact-intro">
+        <div class="container">
+            <nav class="bf-contact-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><i class="bi bi-chevron-right"></i><span>Contact</span></nav>
+            <div class="bf-contact-intro-grid">
+                <div class="bf-contact-heading">
+                    <span class="bf-contact-kicker"><i class="bi bi-chat-square-heart-fill"></i> BOMA FITI · NAIROBI</span>
+                    <h1>Let’s make property work <span>feel simpler.</span></h1>
+                    <p>Book a focused walkthrough for your portfolio. Tell us what you manage, and our team will follow up to arrange a demo around your day-to-day workflow.</p>
+                    <div class="bf-contact-trust"><span><i class="bi bi-check-circle-fill"></i> Tailored product walkthrough</span><span><i class="bi bi-check-circle-fill"></i> Built for Kenyan property teams</span></div>
+                    <a class="bf-contact-hero-link" href="#demo-request">Book your demo <i class="bi bi-arrow-down-right"></i></a>
+                </div>
+                <aside class="bf-contact-visit-card">
+                    <span class="bf-contact-pin"><i class="bi bi-geo-alt-fill"></i></span>
+                    <div><small>VISIT OUR NAIROBI OFFICE</small><h2>Jadala Place</h2><p>Ngong Lane, off Ngong Road<br />Kilimani, Nairobi, Kenya</p></div>
+                    <a href="https://www.google.com/maps/dir/?api=1&destination=Jadala%20Place%2C%20Ngong%20Lane%2C%20Kilimani%2C%20Nairobi%2C%20Kenya" target="_blank" rel="noopener noreferrer">Get directions <i class="bi bi-arrow-up-right"></i></a>
+                </aside>
+            </div>
+        </div>
+    </section>
+
+    <section class="container bf-contact-main" id="demo-request">
+        <div class="bf-contact-form-column">
+            <div class="bf-contact-form-heading"><span class="bf-contact-kicker">START A CONVERSATION</span><h2>Book a Boma Fiti demo</h2><p>Share a few details and we’ll get back to you to arrange a time.</p></div>
+
+            @if (Model.Submitted == true)
+            {
+                <div class="bf-contact-alert bf-contact-alert-success" role="status">
+                    <i class="bi bi-check-circle-fill"></i><div><h2>Thanks — your request is on its way.</h2><p>Our team has received your enquiry. We’ll follow up using the contact details you provided. You can also reach us at <a href="mailto:info@trustlinecyber.co.ke">info@trustlinecyber.co.ke</a>.</p></div>
+                </div>
+            }
+            else
+            {
+                @if (Model.Submitted == false)
+                {
+                    <div class="bf-contact-alert bf-contact-alert-error" role="alert">We couldn’t send your request just now. Please try again or email <a href="mailto:info@trustlinecyber.co.ke">info@trustlinecyber.co.ke</a>.</div>
+                }
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="bf-contact-alert bf-contact-alert-error" role="alert">@Html.ValidationSummary(false)</div>
+                }
+                <form action="/contact#demo-request" method="post" class="bf-contact-card bf-contact-form">
+                    @Html.AntiForgeryToken()
+                    <div class="bf-contact-form-grid">
+                        <div class="bf-contact-field"><label asp-for="Name">Full name <span>*</span></label><input asp-for="Name" autocomplete="name" placeholder="Your name" required /><span asp-validation-for="Name"></span></div>
+                        <div class="bf-contact-field"><label asp-for="Email">Work email <span>*</span></label><input asp-for="Email" type="email" autocomplete="email" placeholder="you@company.com" required /><span asp-validation-for="Email"></span></div>
+                        <div class="bf-contact-field"><label asp-for="Company">Company or portfolio name</label><input asp-for="Company" autocomplete="organization" placeholder="Your organization" /><span asp-validation-for="Company"></span></div>
+                        <div class="bf-contact-field"><label asp-for="Phone">Phone number</label><input asp-for="Phone" type="tel" autocomplete="tel" placeholder="+254 7XX XXX XXX" /><span asp-validation-for="Phone"></span></div>
+                        <div class="bf-contact-field"><label asp-for="InquiryType">What can we help with? <span>*</span></label><select asp-for="InquiryType" required><option value="demo">Book a product demo</option><option value="general">General enquiry</option><option value="support">Product support</option><option value="partnership">Partnership enquiry</option></select><span asp-validation-for="InquiryType"></span></div>
+                        <div class="bf-contact-field"><label asp-for="PortfolioSize">Approximate portfolio size</label><select asp-for="PortfolioSize"><option value="">Choose a range (optional)</option><option>1–20 units</option><option>21–100 units</option><option>101–500 units</option><option>501+ units</option><option>Not sure yet</option></select><span asp-validation-for="PortfolioSize"></span></div>
+                        <div class="bf-contact-field bf-contact-message"><label asp-for="Message">What would you like to manage? <span>*</span></label><textarea asp-for="Message" rows="5" maxlength="3000" placeholder="For example: properties, rent and service charge billing, water readings, payments, or maintenance workflows." required></textarea><small>At least 10 characters. Please don’t include passwords or payment details.</small><span asp-validation-for="Message"></span></div>
+                    </div>
+                    <div class="bf-contact-submit-row"><p><i class="bi bi-lock-fill"></i> Your details are used to respond to this request.</p><button class="bf-contact-submit" type="submit">Request my demo <i class="bi bi-arrow-right"></i></button></div>
+                </form>
+            }
+        </div>
+
+        <aside class="bf-contact-side">
+            <div class="bf-contact-map-heading"><span class="bf-contact-kicker">COME SAY HELLO</span><h2>Find us in Kilimani</h2><p>Jadala Place, Ngong Lane, off Ngong Road, Nairobi.</p></div>
+            <div class="bf-contact-map"><iframe title="Map showing Jadala Place on Ngong Lane in Kilimani, Nairobi" src="https://www.google.com/maps?q=Jadala%20Place%2C%20Ngong%20Lane%2C%20Kilimani%2C%20Nairobi%2C%20Kenya&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
+            <a class="bf-contact-map-directions" href="https://www.google.com/maps/dir/?api=1&destination=Jadala%20Place%2C%20Ngong%20Lane%2C%20Kilimani%2C%20Nairobi%2C%20Kenya" target="_blank" rel="noopener noreferrer"><span><i class="bi bi-sign-turn-right-fill"></i> Open directions</span><i class="bi bi-arrow-up-right"></i></a>
+            <div class="bf-contact-direct-card"><span><i class="bi bi-envelope-paper-fill"></i></span><div><small>PREFER EMAIL?</small><a href="mailto:info@trustlinecyber.co.ke">info@trustlinecyber.co.ke</a><p>We welcome product, support and partnership enquiries.</p></div></div>
+        </aside>
+    </section>
+</main>

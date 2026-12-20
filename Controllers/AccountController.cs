@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
-using System.Net;
 using System.Security.Policy;
 using System.Threading.Tasks;
 using BomaFiti.Data;
 using BomaFiti.Models;
 using BomaFiti.Services;
+using BomaFiti.Services.Sms;
 
 namespace BomaFiti.Controllers
 {
@@ -34,6 +34,8 @@ namespace BomaFiti.Controllers
         [HttpGet]
         public async Task<IActionResult> Login()
         {
+            if (Request.Query["companyInactive"] == "true")
+                ModelState.AddModelError(string.Empty, "Your company account is currently suspended or unsubscribed. Contact the platform administrator.");
             if (User.Identity?.IsAuthenticated == true)
             {
                 var user = await _userManager.GetUserAsync(User);
@@ -171,6 +173,8 @@ namespace BomaFiti.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction(nameof(Login));
 
+            ViewBag.PhoneRequired = await IsSmsRecipientAccountAsync(user);
+
             var model = new EditProfileViewModel
             {
                 FullName = user.FullName,
@@ -189,6 +193,17 @@ namespace BomaFiti.Controllers
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction(nameof(Login));
+
+            var phoneRequired = await IsSmsRecipientAccountAsync(user);
+            ViewBag.PhoneRequired = phoneRequired;
+
+            var normalizedPhone = string.IsNullOrWhiteSpace(model.PhoneNumber)
+                ? null
+                : PhoneNumberNormalizer.Normalize(model.PhoneNumber);
+            if (phoneRequired && normalizedPhone == null)
+                ModelState.AddModelError(nameof(model.PhoneNumber), "A phone number is required for SMS communications.");
+            else if (normalizedPhone is { IsValid: false })
+                ModelState.AddModelError(nameof(model.PhoneNumber), normalizedPhone.Error ?? "Enter a valid Kenyan mobile number.");
 
             if (!ModelState.IsValid)
             {
@@ -211,7 +226,7 @@ namespace BomaFiti.Controllers
             }
 
             user.FullName = model.FullName;
-            user.PhoneNumber = model.PhoneNumber;
+            user.PhoneNumber = normalizedPhone?.Normalized;
 
             var result = await _userManager.UpdateAsync(user);
 
@@ -229,6 +244,10 @@ namespace BomaFiti.Controllers
             ViewBag.Success = true;
             return View(model);
         }
+
+        private async Task<bool> IsSmsRecipientAccountAsync(ApplicationUser user) =>
+            await _userManager.IsInRoleAsync(user, AppRoles.Owner)
+            || await _userManager.IsInRoleAsync(user, AppRoles.Staff);
 
         // ---------- Forgot / reset password (not signed in) ----------
 
@@ -258,9 +277,8 @@ namespace BomaFiti.Controllers
             if (user != null)
             {
                 var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-                var encodedToken = WebUtility.UrlEncode(token);
                 var resetLink = Url.Action(nameof(ResetPassword), "Account",
-                    new { userId = user.Id, token = encodedToken }, Request.Scheme);
+                    new { userId = user.Id, token }, Request.Scheme);
 
                 var template = EmailTemplates.PasswordReset(user.FullName, resetLink ?? string.Empty);
                 await _emailSender.SendAsync(

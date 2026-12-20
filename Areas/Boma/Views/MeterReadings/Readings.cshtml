@@ -10,6 +10,20 @@
     var waterAmounts = (Dictionary<int, (decimal Charge, decimal Paid, decimal Due)>)ViewBag.WaterAmounts;
 }
 
+<style>
+    .water-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;min-width:260px}
+    .water-row-actions details{position:relative}
+    .water-row-actions summary{list-style:none;cursor:pointer}
+    .water-row-actions summary::-webkit-details-marker{display:none}
+    .water-send-trigger{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:7px 11px;border:1px solid #0b3d91;border-radius:9px;background:#0b3d91;color:#fff;font:600 12px var(--font-body,Arial,sans-serif);white-space:nowrap}
+    .water-channel-actions{position:absolute;z-index:20;right:0;top:calc(100% + 6px);display:flex;gap:6px;padding:8px;background:#fff;border:1px solid var(--border,#dce4ee);border-radius:11px;box-shadow:0 12px 28px #0b24401c}
+    .water-channel-actions form{display:flex;margin:0}
+    .water-channel-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 10px;border:0;border-radius:8px;color:#fff;font:600 12px var(--font-body,Arial,sans-serif);white-space:nowrap;cursor:pointer}
+    .water-channel-sms{background:#2563eb}.water-channel-email{background:#d97706}.water-channel-whatsapp{background:#128c54}
+    .water-channel-btn:hover,.water-send-trigger:hover{filter:brightness(.93)}
+    @@media(max-width:900px){.water-row-actions{min-width:220px}.water-channel-actions{right:auto;left:0;flex-wrap:wrap;max-width:220px}}
+</style>
+
 <a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to entering readings</a>
 
 <div class="module-hero boma">
@@ -136,7 +150,7 @@ else
                         <td class="num"><span class="cell-strong @(waterAmount.Due > 0 ? "text-danger" : "text-success")">KSh @waterAmount.Due.ToString("N2")</span></td>
                         <td class="cell-muted">@r.Notes</td>
                         <td>
-                            <div class="table-actions">
+                            <div class="water-row-actions">
                                 @if (r.IsFlagged)
                                 {
                                     <form asp-action="Confirm" asp-route-id="@r.Id" method="post">
@@ -145,7 +159,7 @@ else
                                     </form>
                                 }
                                 <details>
-                                    <summary class="btn btn-outline btn-sm">Edit reading</summary>
+                                    <summary class="btn btn-outline btn-sm"><i class="bi bi-pencil-square"></i> Edit reading</summary>
                                     <form asp-action="Edit" method="post" style="min-width:240px">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@r.Id" />
@@ -158,14 +172,25 @@ else
                                 @if (!r.IsFlagged && r.InvoiceId == null)
                                 {
                                     <details>
-                                        <summary class="btn btn-outline btn-sm">Send water bill</summary>
-                                        <div class="table-actions" style="padding:8px">
+                                        <summary class="water-send-trigger"><i class="bi bi-send-fill"></i> Send water bill</summary>
+                                        <div class="water-channel-actions">
                                             @foreach (var channel in new[] { Trustline.Boma.Models.BomaNoticeChannel.Sms, Trustline.Boma.Models.BomaNoticeChannel.Email, Trustline.Boma.Models.BomaNoticeChannel.WhatsApp })
                                             {
                                                 <form asp-action="SendWaterBill" asp-route-id="@r.Id" method="post">
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="channel" value="@channel" />
-                                                    <button class="btn btn-outline btn-sm">@channel</button>
+                                                    @if (channel == Trustline.Boma.Models.BomaNoticeChannel.Sms)
+                                                    {
+                                                        <button class="water-channel-btn water-channel-sms"><i class="bi bi-chat-dots-fill"></i> SMS</button>
+                                                    }
+                                                    else if (channel == Trustline.Boma.Models.BomaNoticeChannel.Email)
+                                                    {
+                                                        <button class="water-channel-btn water-channel-email"><i class="bi bi-envelope-fill"></i> Email</button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <button class="water-channel-btn water-channel-whatsapp"><i class="bi bi-whatsapp"></i> WhatsApp</button>
+                                                    }
                                                 </form>
                                             }
                                         </div>

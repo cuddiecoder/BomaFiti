@@ -16,9 +16,13 @@ namespace BomaFiti.Models
         [Display(Name = "Email")]
         public string Email { get; set; } = string.Empty;
 
-        [MaxLength(30)]
+        [Required(ErrorMessage = "A phone number is required for SMS communications."), Phone, MaxLength(32)]
         [Display(Name = "Phone number")]
         public string? PhoneNumber { get; set; }
+
+        [MaxLength(100)]
+        [Display(Name = "Job title / role")]
+        public string? JobTitle { get; set; }
 
         /// <summary>Ticked boxes as "module:area:read" / "module:area:write".</summary>
         public List<string> Grants { get; set; } = new();
@@ -29,5 +33,25 @@ namespace BomaFiti.Models
         public string UserId { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
         public List<string> Grants { get; set; } = new();
+    }
+
+    public sealed class PlatformStaffEditViewModel
+    {
+        public string UserId { get; set; } = string.Empty;
+
+        [Required, MaxLength(150)]
+        [Display(Name = "Full name")]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required, EmailAddress, MaxLength(200)]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "A phone number is required for SMS communications."), Phone, MaxLength(32)]
+        [Display(Name = "Phone number")]
+        public string? PhoneNumber { get; set; }
+
+        [MaxLength(100)]
+        [Display(Name = "Job title / role")]
+        public string? JobTitle { get; set; }
     }
 }

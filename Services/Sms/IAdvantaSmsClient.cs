@@ -10,7 +10,7 @@ namespace BomaFiti.Services.Sms
     /// from global configuration, because each tenant is a separate Partner
     /// on Boma Fiti's white-label Advanta platform with their own key.
     /// </summary>
-    public record AdvantaCredentials(string ApiKey, string PartnerId, string? BaseUrl = null);
+    public record AdvantaCredentials(string ApiKey, string PartnerId, string? BaseUrl = null, string Provider = "Advanta", CustomSmsGatewaySettings? CustomSettings = null);
 
     /// <summary>
     /// The outcome for ONE recipient within a send request. Advanta returns

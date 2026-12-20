@@ -1,10 +1,14 @@
 using Microsoft.AspNetCore.Identity;
+using System.ComponentModel.DataAnnotations;
 
 namespace BomaFiti.Models
 {
     public class ApplicationUser : IdentityUser
     {
         public string FullName { get; set; } = string.Empty;
+
+        [MaxLength(100)]
+        public string? JobTitle { get; set; }
 
         // Null for platform administrators and renter accounts.
         public int? CompanyId { get; set; }

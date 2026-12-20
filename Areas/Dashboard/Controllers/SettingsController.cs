@@ -8,7 +8,7 @@ using BomaFiti.Services;
 namespace BomaFiti.Areas.Dashboard.Controllers
 {
     [Area("Dashboard")]
-    [Authorize(Roles = AppRoles.Owner)]
+    [Authorize(Roles = AppRoles.Owner + "," + AppRoles.SuperAdmin)]
     public class SettingsController : Controller
     {
         private readonly BomaPlatformDbContext _db;

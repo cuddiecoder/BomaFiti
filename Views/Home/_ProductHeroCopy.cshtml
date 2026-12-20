@@ -1,0 +1,9 @@
+@model BomaFiti.Models.PublicProductPageViewModel
+<div class="bf-product-copy">
+    <nav class="bf-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><i class="bi bi-chevron-right"></i><span>@Model.Eyebrow</span></nav>
+    <span class="bf-pill"><i class="bi @Model.Icon"></i> @Model.Eyebrow</span>
+    <h1><span class="bf-product-headline">@Model.Headline</span></h1>
+    <p class="bf-product-lead">@Model.Intro</p>
+    <div class="bf-product-actions"><a class="bf-product-primary" href="/contact?intent=demo#demo-request">Book a demo <i class="bi bi-arrow-up-right"></i></a><a class="bf-product-secondary" href="/account/login">Sign in <i class="bi bi-arrow-right"></i></a></div>
+    <p class="bf-product-footnote"><i class="bi bi-geo-alt"></i> Built for property teams in Kenya</p>
+</div>

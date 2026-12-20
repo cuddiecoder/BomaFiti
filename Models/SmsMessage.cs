@@ -57,6 +57,10 @@ namespace BomaFiti.Models
         [Required, MaxLength(20)]
         public string Mobile { get; set; } = string.Empty;
 
+        /// <summary>Rendered recipient text, retained so failed personalized sends can be retried accurately.</summary>
+        [MaxLength(2000)]
+        public string? MessageBody { get; set; }
+
         public SmsDeliveryStatus Status { get; set; } = SmsDeliveryStatus.Pending;
 
         /// <summary>

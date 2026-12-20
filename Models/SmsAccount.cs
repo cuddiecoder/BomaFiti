@@ -26,6 +26,12 @@ namespace BomaFiti.Models
     public class SmsAccount
     {
         public int Id { get; set; }
+        /// <summary>Selected company SMS provider. Advanta is the default built-in gateway.</summary>
+        [MaxLength(40)]
+        public string SmsProvider { get; set; } = "Advanta";
+
+        /// <summary>Protected JSON configuration for this company's custom HTTP SMS gateway.</summary>
+        public string? CustomSmsGatewaySettingsProtected { get; set; }
 
         public int CompanyId { get; set; }
         public Company Company { get; set; } = null!;

@@ -1,5 +1,5 @@
 ﻿@{
-    ViewData["Title"] = "Team Member Added";
+    ViewData["Title"] = "Staff Added";
     var emailSent = TempData["EmailSent"] as bool? ?? false;
 }
 
@@ -17,7 +17,7 @@
     {
         <div class="auth-error-banner">
             <i class="bi bi-exclamation-triangle-fill"></i>
-            <span>The account was created, but the invitation could not be emailed. After email is working, ask the team member to use Forgot password on the sign-in page.</span>
+            <span>The account was created, but the invitation could not be emailed. After email is working, ask this staff member to use Forgot password on the sign-in page.</span>
         </div>
     }
 
@@ -28,5 +28,5 @@
     <p style="margin-top:16px;font-size:12.5px;color:var(--text-light);">
         They use the same Boma Fiti sign-in page as you.
     </p>
-     <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Team</a></p>
+     <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Staff</a></p>
 </div>

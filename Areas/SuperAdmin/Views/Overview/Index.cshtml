@@ -4,127 +4,55 @@
 }
 
 <div class="kpi-grid animate-stagger">
-    <div class="kpi-card">
-        <div class="kpi-top">
-            <div class="kpi-icon"><i class="bi bi-building"></i></div>
-        </div>
-        <div class="kpi-value count-up" data-count="@Model.TotalCompanies">@Model.TotalCompanies</div>
-        <div class="kpi-label">Total Companies</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-top">
-            <div class="kpi-icon"><i class="bi bi-check-circle-fill"></i></div>
-        </div>
-        <div class="kpi-value count-up" data-count="@Model.ActiveCompanies">@Model.ActiveCompanies</div>
-        <div class="kpi-label">Active Companies</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-top">
-            <div class="kpi-icon"><i class="bi bi-pause-circle-fill"></i></div>
-        </div>
-        <div class="kpi-value count-up" data-count="@Model.InactiveCompanies">@Model.InactiveCompanies</div>
-        <div class="kpi-label">Inactive Companies</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-top">
-            <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
-        </div>
-        <div class="kpi-value count-up" data-count="@Model.TotalUsers">@Model.TotalUsers</div>
-        <div class="kpi-label">Total Users</div>
-    </div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-buildings-fill"></i></div></div><div class="kpi-value">@Model.TotalCompanies</div><div class="kpi-label">Landlord companies</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-check-circle-fill"></i></div></div><div class="kpi-value">@Model.ActiveCompanies</div><div class="kpi-label">Active companies</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-slash-circle-fill"></i></div></div><div class="kpi-value">@Model.InactiveCompanies</div><div class="kpi-label">Inactive companies</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-pause-circle-fill"></i></div></div><div class="kpi-value">@Model.SuspendedCompanies</div><div class="kpi-label">Suspended accounts</div></div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-person-x-fill"></i></div></div><div class="kpi-value">@Model.UnsubscribedCompanies</div><div class="kpi-label">Unsubscribed</div></div>
 </div>
 
 <div class="panel" style="margin-top:24px;">
-    <div class="panel-head">
-        <div>
-            <h3>Platform activity</h3>
-            <p>Property portfolio activity for @DateTime.UtcNow.ToString("MMMM yyyy").</p>
-        </div>
-    </div>
+    <div class="panel-head"><div><h3>Subscription payments</h3><p>Landlord subscription invoices and payment status. Rental payments are not included.</p></div><a asp-area="SuperAdmin" asp-controller="Billing" asp-action="Index" class="btn btn-outline">Manage billing</a></div>
     <div class="kpi-grid">
-        <div class="kpi-card">
-            <div class="kpi-value">@Model.BomaProperties</div>
-            <div class="kpi-label">Boma Properties</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-value">@Model.BomaUnits</div>
-            <div class="kpi-label">Boma Units</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-value">@Model.OccupiedBomaUnits</div>
-            <div class="kpi-label">Occupied Units</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-value">@Model.ActiveBomaLeases</div>
-            <div class="kpi-label">Active Leases</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-value">KES @Model.BomaOutstandingBalance.ToString("N0")</div>
-            <div class="kpi-label">Boma Balance Due</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-value">KES @Model.BomaCollectionsThisMonth.ToString("N0")</div>
-            <div class="kpi-label">Boma Collections This Month</div>
-        </div>
+        <div class="kpi-card"><div class="kpi-value">@Model.PaidCompanies</div><div class="kpi-label">Paid</div></div>
+        <div class="kpi-card"><div class="kpi-value">@Model.UnpaidCompanies</div><div class="kpi-label">Unpaid</div></div>
+        <div class="kpi-card"><div class="kpi-value">@Model.OverdueCompanies</div><div class="kpi-label">Overdue</div></div>
+        <div class="kpi-card"><div class="kpi-value">@Model.PartiallyPaidCompanies</div><div class="kpi-label">Partially paid</div></div>
+        <div class="kpi-card"><div class="kpi-value">@Model.NotInvoicedCompanies</div><div class="kpi-label">Not invoiced</div></div>
     </div>
 </div>
 
 <div class="panel" style="margin-top:20px;">
-    <div class="panel-head">
-        <div>
-            <h3>Landlord company performance</h3>
-            <p>Property activity and rental collection figures for each landlord account.</p>
-        </div>
-    </div>
-    @if (!Model.CompanyPerformance.Any())
+    <div class="panel-head"><div><h3>Landlord accounts</h3><p>Account standing, subscription payment status, and any recorded suspension reason.</p></div></div>
+    @if (!Model.RecentCompanies.Any())
     {
-        <p style="color:var(--text-light);">No companies found.</p>
+        <div class="empty-state"><h3>No landlord companies yet</h3><p>Onboard your first company to see subscription activity here.</p></div>
     }
     else
     {
-        <div class="data-table-wrap">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Company</th>
-                        <th>Status</th>
-                        <th>Properties</th>
-                        <th>Units occupied</th>
-                        <th>Active leases</th>
-                        <th>Balance due</th>
-                        <th>Collected this month</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var company in Model.CompanyPerformance)
-                    {
-                        <tr>
-                            <td>@company.Name</td>
-                            <td>@(company.IsActive ? "Active" : "Inactive")</td>
-                            <td>@company.ActiveProperties / @company.Properties active</td>
-                            <td>@company.OccupiedUnits / @company.Units</td>
-                            <td>@company.ActiveLeases</td>
-                            <td>KES @company.OutstandingBalance.ToString("N2")</td>
-                            <td>KES @company.CollectionsThisMonth.ToString("N2")</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+        <div class="data-table-wrap"><table class="data-table">
+            <thead><tr><th>Company</th><th>Account</th><th>Subscription</th><th>Payment</th><th>Balance due</th><th>Reason</th></tr></thead>
+            <tbody>
+            @foreach (var company in Model.RecentCompanies)
+            {
+                var accountStatus = company.AccountStatus == BomaFiti.Models.CompanyAccountStatus.Unsubscribed ? "Unsubscribed"
+                    : company.AccountStatus == BomaFiti.Models.CompanyAccountStatus.Suspended || !company.IsActive || company.AutoDisconnected ? "Suspended" : "Active";
+                <tr>
+                    <td><strong>@company.Name</strong><br /><span class="text-muted">@company.TeamMembers account users</span></td>
+                    <td>@accountStatus</td>
+                    <td>@(company.SubscriptionActive ? "Active" : "Not active")</td>
+                    <td>@company.InvoiceStatus</td>
+                    <td>KES @company.OutstandingSubscriptionBalance.ToString("N2")</td>
+                    <td>@(company.AccountStatusReason ?? (company.AutoDisconnected ? "Automatically suspended for unpaid subscription invoices" : "-"))</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
     }
 </div>
 
 <div class="panel animate-fade-up delay-3" style="margin-top:20px;">
-    <div class="panel-head">
-        <div>
-            <h3>Quick Actions</h3>
-            <p>Onboard a new client company, or review who's already on the platform.</p>
-        </div>
-    </div>
-    <a asp-controller="Companies" asp-action="Index" class="btn btn-primary">
-        <i class="bi bi-building"></i> Manage Companies
-    </a>
-    <a asp-area="SuperAdmin" asp-controller="Billing" asp-action="Index" class="btn btn-outline" style="margin-left:8px;">
-        <i class="bi bi-currency-dollar"></i> Company Billing
-    </a>
+    <div class="panel-head"><div><h3>Quick actions</h3><p>Manage landlord accounts and subscriptions.</p></div></div>
+    <a asp-controller="Companies" asp-action="Index" class="btn btn-primary"><i class="bi bi-building"></i> Manage Companies</a>
+    <a asp-area="SuperAdmin" asp-controller="Billing" asp-action="Index" class="btn btn-outline" style="margin-left:8px;"><i class="bi bi-currency-dollar"></i> Company Billing</a>
 </div>

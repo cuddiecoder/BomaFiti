@@ -58,7 +58,7 @@ else
                     <h3>
                         <span class="panel-mini-icon panel-mini-icon-primary"><i class="bi bi-receipt"></i></span>
                         @type.Name
-                        <span class="badge @(type.IsMandatory ? "warning" : "success")">@(type.IsMandatory ? "Mandatory" : "Optional")</span>
+                        <span class="badge @(type.IsMandatory ? "warning" : "success")">@(type.IsMandatory ? "Default category" : "Optional category")</span>
                         @if (active.Any())
                         {
                             <span class="badge info">@active.Count active</span>
@@ -70,14 +70,7 @@ else
                     </h3>
                 </div>
                 <div class="panel-head-actions">
-                    @if (type.IsMandatory)
-                    {
-                        <a asp-action="Assign" asp-route-chargeTypeId="@type.Id" class="btn btn-outline btn-sm"><i class="bi bi-plus-lg"></i> Assign recurring charge</a>
-                    }
-                    else
-                    {
-                        <span class="field-hint">Add this charge from Mid-month Charges</span>
-                    }
+                    <a asp-action="Assign" asp-route-chargeTypeId="@type.Id" class="btn btn-outline btn-sm"><i class="bi bi-plus-lg"></i> Assign recurring charge</a>
                     <div class="table-actions">
                         <a asp-action="Edit" asp-route-id="@type.Id" class="table-action-btn" title="Edit"><i class="bi bi-pencil"></i></a>
                         <form asp-action="Delete" asp-route-id="@type.Id" method="post">
@@ -98,6 +91,7 @@ else
                                 <th>Amount</th>
                                 <th>Frequency</th>
                                 <th>Applies to</th>
+                                <th>Billing period</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -120,11 +114,16 @@ else
                                         {
                                             <span class="badge success"><i class="bi bi-building"></i> @a.Property?.Name (all units)</span>
                                         }
+                                        else if (a.BlockId != null && a.Block != null)
+                                        {
+                                            <span class="badge success"><i class="bi bi-columns-gap"></i> @a.Block.Name (block)</span>
+                                        }
                                         else
                                         {
                                             <span class="badge neutral"><i class="bi bi-door-closed"></i> Unit @a.Unit?.UnitNumber</span>
                                         }
                                     </td>
+                                    <td><span class="cell-sub">@(a.EffectiveFrom?.ToString("MMM yyyy") ?? "Any month") – @(a.EffectiveTo?.ToString("MMM yyyy") ?? "Ongoing")</span></td>
                                     <td>
                                         <div class="table-actions">
                                             <form asp-action="RemoveAssignment" asp-route-id="@a.Id" method="post">

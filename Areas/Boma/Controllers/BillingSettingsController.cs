@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.DataProtection;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using BomaFiti.Data;
 using BomaFiti.Models;
 using Trustline.Boma.Data;
 using Trustline.Boma.Models;
@@ -17,23 +16,21 @@ namespace BomaFiti.Areas.Boma.Controllers
     [Area("Boma")]
     [Authorize(Policy = "ModuleAccess:boma")]
     [Authorize(Policy = "AreaAccess:boma:billing-settings")]
+    [Authorize(Roles = AppRoles.Owner + "," + AppRoles.SuperAdmin)]
     public class BillingSettingsController : Controller
     {
         private readonly BomaDbContext _boma;
-        private readonly BomaPlatformDbContext _platform;
         private readonly ICurrentCompanyContext _companyContext;
         private readonly IBomaBillingRunService _runs;
         private readonly IDataProtector _whatsAppProtector;
 
         public BillingSettingsController(
             BomaDbContext boma,
-            BomaPlatformDbContext platform,
             ICurrentCompanyContext companyContext,
             IBomaBillingRunService runs,
             IDataProtectionProvider protection)
         {
             _boma = boma;
-            _platform = platform;
             _companyContext = companyContext;
             _runs = runs;
             _whatsAppProtector = protection.CreateProtector("BomaFiti.CompanyWhatsAppAccessToken.v1");
@@ -49,17 +46,6 @@ namespace BomaFiti.Areas.Boma.Controllers
             var row = await _boma.CompanySettings.AsNoTracking()
                 .FirstOrDefaultAsync(s => s.CompanyId == companyId);
 
-            var smsAccount = await _platform.SmsAccounts.AsNoTracking()
-                .FirstOrDefaultAsync(a => a.CompanyId == companyId);
-            ViewBag.SmsSettings = new SmsProviderSettingsViewModel
-            {
-                BaseUrl = smsAccount?.AdvantaBaseUrl ?? string.Empty,
-                SenderId = smsAccount?.SenderId,
-                PartnerId = smsAccount?.AdvantaPartnerId,
-                HasApiKey = !string.IsNullOrWhiteSpace(smsAccount?.AdvantaApiKey),
-                IsActive = smsAccount?.IsActive ?? true
-            };
-
             ViewBag.LastRun = await _boma.BillingRuns.AsNoTracking()
                 .Where(r => r.CompanyId == companyId)
                 .OrderByDescending(r => r.PeriodStart)
@@ -68,39 +54,6 @@ namespace BomaFiti.Areas.Boma.Controllers
             row ??= new BomaCompanySettings { CompanyId = companyId.Value };
             row.HasWhatsAppAccessToken = !string.IsNullOrWhiteSpace(row.WhatsAppAccessTokenProtected);
             return View(row);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SaveSmsSettings(SmsProviderSettingsViewModel model, CancellationToken ct)
-        {
-            var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
-            if (companyId == null) return Forbid();
-
-            if (!ModelState.IsValid || !Uri.TryCreate(model.BaseUrl, UriKind.Absolute, out var baseUri) ||
-                (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
-            {
-                TempData["StatusMessage"] = "SMS settings were not saved. Enter a complete gateway URL starting with http:// or https://.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            var account = await _platform.SmsAccounts.FirstOrDefaultAsync(a => a.CompanyId == companyId, ct);
-            if (account == null)
-            {
-                account = new SmsAccount { CompanyId = companyId.Value, SellRatePerUnit = 0.80m };
-                _platform.SmsAccounts.Add(account);
-            }
-
-            account.AdvantaBaseUrl = baseUri.ToString().TrimEnd('/');
-            account.SenderId = string.IsNullOrWhiteSpace(model.SenderId) ? null : model.SenderId.Trim();
-            account.AdvantaPartnerId = string.IsNullOrWhiteSpace(model.PartnerId) ? null : model.PartnerId.Trim();
-            if (!string.IsNullOrWhiteSpace(model.ApiKey)) account.AdvantaApiKey = model.ApiKey.Trim();
-            if (model.ClearApiKey) account.AdvantaApiKey = null;
-            account.IsActive = model.IsActive;
-            await _platform.SaveChangesAsync(ct);
-
-            TempData["StatusMessage"] = "This company's SMS gateway settings were saved.";
-            return RedirectToAction(nameof(Index));
         }
 
         [HttpPost]

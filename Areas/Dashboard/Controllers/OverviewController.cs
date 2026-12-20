@@ -24,19 +24,22 @@ namespace BomaFiti.Areas.Dashboard.Controllers
         private readonly BomaDbContext _bomaDb;
         private readonly ICurrentCompanyContext _companyContext;
         private readonly IPermissionService _permissions;
+        private readonly ICurrentPropertyScope _propertyScope;
 
         public OverviewController(
             UserManager<ApplicationUser> userManager,
             BomaPlatformDbContext db,
             BomaDbContext bomaDb,
             ICurrentCompanyContext companyContext,
-            IPermissionService permissions)
+            IPermissionService permissions,
+            ICurrentPropertyScope propertyScope)
         {
             _userManager = userManager;
             _db = db;
             _bomaDb = bomaDb;
             _companyContext = companyContext;
             _permissions = permissions;
+            _propertyScope = propertyScope;
         }
 
         public async Task<IActionResult> Index()
@@ -89,7 +92,8 @@ namespace BomaFiti.Areas.Dashboard.Controllers
                     ? await _db.Users.CountAsync(user => user.CompanyId == companyId.Value && user.TenantId == null)
                     : null,
                 CompanyCreatedAtUtc = company.CreatedAtUtc,
-                SummaryMonth = DateTime.UtcNow.ToString("MMMM yyyy")
+                SummaryMonth = DateTime.UtcNow.ToString("MMMM yyyy"),
+                PropertyScopeLabel = _propertyScope.SelectedPropertyName ?? "All allowed properties"
             };
 
             foreach (var module in modules)
@@ -117,7 +121,7 @@ namespace BomaFiti.Areas.Dashboard.Controllers
 
                     if (canViewProperties || canViewLeases || canViewInvoices || canViewPayments)
                         summary.Boma = await GetBomaSummaryAsync(
-                            companyId.Value, canViewProperties, canViewLeases, canViewInvoices, canViewPayments);
+                            companyId.Value, _propertyScope.PropertyIds, canViewProperties, canViewLeases, canViewInvoices, canViewPayments);
                 }
 
                 if (string.Equals(module.Key, "communications", StringComparison.OrdinalIgnoreCase))
@@ -140,40 +144,57 @@ namespace BomaFiti.Areas.Dashboard.Controllers
         }
 
         private async Task<BomaOverviewSummary> GetBomaSummaryAsync(
-            int companyId, bool includeProperties, bool includeLeases, bool includeInvoices, bool includePayments)
+            int companyId, int[] propertyIds, bool includeProperties, bool includeLeases, bool includeInvoices, bool includePayments)
         {
             var now = DateTime.UtcNow;
             var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             var nextMonth = monthStart.AddMonths(1);
             var units = _bomaDb.Units.AsNoTracking()
-                .Where(unit => unit.Property.CompanyId == companyId);
+                .Where(unit => unit.Property.CompanyId == companyId && propertyIds.Contains(unit.PropertyId));
 
             var summary = new BomaOverviewSummary();
 
             if (includeProperties)
             {
-                summary.Properties = await _bomaDb.Properties.CountAsync(property => property.CompanyId == companyId);
+                summary.Properties = await _bomaDb.Properties.CountAsync(property => property.CompanyId == companyId && propertyIds.Contains(property.Id));
                 summary.Units = await units.CountAsync();
                 summary.OccupiedUnits = await units.CountAsync(unit => unit.Status == UnitStatus.Occupied);
                 summary.VacantUnits = await units.CountAsync(unit => unit.Status == UnitStatus.Vacant);
+                summary.MaintenanceUnits = await units.CountAsync(unit => unit.Status == UnitStatus.UnderMaintenance);
             }
 
             if (includeLeases)
                 summary.ActiveLeases = await _bomaDb.Leases.CountAsync(lease =>
-                    lease.IsActive && lease.Unit.Property.CompanyId == companyId);
+                    lease.IsActive && lease.Unit.Property.CompanyId == companyId && propertyIds.Contains(lease.Unit.PropertyId));
 
             if (includeInvoices)
                 summary.OutstandingBalance = await _bomaDb.Invoices.AsNoTracking()
                     .Where(invoice => invoice.CompanyId == companyId &&
-                        invoice.Status != InvoiceStatus.Void && invoice.TotalAmount > invoice.AmountPaid)
+                        invoice.Status != InvoiceStatus.Void && invoice.TotalAmount > invoice.AmountPaid &&
+                        propertyIds.Contains(invoice.Lease.Unit.PropertyId))
                     .SumAsync(invoice => invoice.TotalAmount - invoice.AmountPaid);
 
             if (includePayments)
+            {
                 summary.CollectionsThisMonth = await _bomaDb.Payments.AsNoTracking()
                     .Where(payment => payment.CompanyId == companyId &&
                         payment.Status == PaymentStatus.Posted &&
-                        payment.ReceivedDate >= monthStart && payment.ReceivedDate < nextMonth)
-                    .SumAsync(payment => payment.Amount);
+                        payment.ReceivedDate >= monthStart && payment.ReceivedDate < nextMonth &&
+                        payment.LeaseId.HasValue && propertyIds.Contains(payment.Lease!.Unit.PropertyId))
+                    .SumAsync(payment => (decimal?)payment.Amount) ?? 0;
+
+                for (var offset = 5; offset >= 0; offset--)
+                {
+                    var start = monthStart.AddMonths(-offset);
+                    var end = start.AddMonths(1);
+                    var amount = await _bomaDb.Payments.AsNoTracking()
+                        .Where(payment => payment.CompanyId == companyId && payment.Status == PaymentStatus.Posted &&
+                            payment.ReceivedDate >= start && payment.ReceivedDate < end && payment.LeaseId.HasValue &&
+                            propertyIds.Contains(payment.Lease!.Unit.PropertyId))
+                        .SumAsync(payment => (decimal?)payment.Amount) ?? 0;
+                    summary.MonthlyCollections.Add(new MonthlyCollectionPoint { Month = start.ToString("MMM"), Amount = amount });
+                }
+            }
 
             return summary;
         }
@@ -219,6 +240,7 @@ namespace BomaFiti.Areas.Dashboard.Controllers
         public int? TeamMemberCount { get; set; }
         public DateTime? CompanyCreatedAtUtc { get; set; }
         public string SummaryMonth { get; set; } = string.Empty;
+        public string PropertyScopeLabel { get; set; } = "All allowed properties";
         public List<CompanyModuleSummary> Modules { get; set; } = new();
     }
 
@@ -238,9 +260,17 @@ namespace BomaFiti.Areas.Dashboard.Controllers
         public int? Units { get; set; }
         public int? OccupiedUnits { get; set; }
         public int? VacantUnits { get; set; }
+        public int? MaintenanceUnits { get; set; }
         public int? ActiveLeases { get; set; }
         public decimal? OutstandingBalance { get; set; }
         public decimal? CollectionsThisMonth { get; set; }
+        public List<MonthlyCollectionPoint> MonthlyCollections { get; set; } = new();
+    }
+
+    public class MonthlyCollectionPoint
+    {
+        public string Month { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
     }
 
     public class CommunicationsOverviewSummary

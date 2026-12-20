@@ -33,6 +33,14 @@ namespace BomaFiti.Authorization
                 return; // not signed in - fail
             }
 
+            // This is a standalone property-management app. Only its core
+            // property module is enabled through module-level authorization;
+            // legacy Communications/ERP/IDS/Academy module rows are ignored.
+            if (!string.Equals(requirement.ModuleKey, "boma", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
             // SuperAdmins aren't scoped to a company or a module ticket.
             if (context.User.IsInRole(AppRoles.SuperAdmin))
             {

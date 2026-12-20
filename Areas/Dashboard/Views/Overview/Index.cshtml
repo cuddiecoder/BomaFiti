@@ -2,140 +2,54 @@
 @{
     ViewData["Title"] = "Overview";
 }
-
+<style>
+    .overview-hero{margin-top:22px;padding:24px 28px;border-radius:18px;color:#fff;background:linear-gradient(118deg,#0b2f70,#087e8b);display:flex;justify-content:space-between;align-items:center;gap:20px}
+    .overview-hero h2{margin:5px 0;font-size:1.55rem}.overview-hero p{margin:0;color:#e0f2fe}.overview-kicker{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#bde9fa}.scope-pill{border:1px solid #ffffff66;background:#ffffff18;border-radius:999px;padding:9px 14px;white-space:nowrap}
+    .dash-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-top:16px}.dash-metric{padding:16px;border:1px solid #dce5f1;border-radius:14px;background:#fff;box-shadow:0 3px 12px #0b2f7010}.dash-metric strong{display:block;font-size:1.35rem;color:#092d69}.dash-metric span{color:#526780;font-size:.9rem}
+    .dash-visuals{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(320px,1.4fr);gap:18px;margin-top:20px}.dash-visual{padding:20px;border:1px solid #dce5f1;border-radius:16px;background:#fff}.dash-visual h4{margin:0 0 4px}.dash-visual .sub{color:#64748b;font-size:.88rem;margin-bottom:18px}
+    .occupancy-track{height:18px;border-radius:99px;overflow:hidden;background:#edf2f7;display:flex}.occupancy-track span{height:100%}.occ-occupied{background:#0d9b87}.occ-vacant{background:#3478e5}.occ-maintenance{background:#f0a51a}
+    .chart-bars{height:170px;display:flex;align-items:end;gap:10px;padding:8px 2px 0;border-bottom:1px solid #dbe4ef}.chart-column{flex:1;min-width:24px;display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%;gap:7px}.chart-bar{width:min(34px,78%);min-height:3px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#16b3a2,#1457c5)}.chart-column small{font-size:.75rem;color:#64748b}.chart-column em{font-size:.68rem;color:#53657b;font-style:normal;white-space:nowrap}.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;color:#526780;font-size:.82rem}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+    @@media(max-width:760px){.overview-hero{align-items:flex-start;flex-direction:column}.dash-visuals{grid-template-columns:1fr}}
+</style>
 <div class="kpi-grid">
-    <div class="kpi-card">
-        <div class="kpi-top"><div class="kpi-icon"><i class="bi bi-grid-3x3-gap-fill"></i></div></div>
-        <div class="kpi-value">@Model.ModulesEnabledCount</div>
-        <div class="kpi-label">@(Model.IsAdmin ? "Modules Enabled" : "Modules You Can Access")</div>
-    </div>
-
-    @if (Model.IsAdmin)
-    {
-        <div class="kpi-card">
-            <div class="kpi-top"><div class="kpi-icon"><i class="bi bi-people-fill"></i></div></div>
-            <div class="kpi-value">@Model.TeamMemberCount</div>
-            <div class="kpi-label">Team Members</div>
-        </div>
-    }
-
-    <div class="kpi-card">
-        <div class="kpi-top"><div class="kpi-icon"><i class="bi bi-calendar-check-fill"></i></div></div>
-        <div class="kpi-value">@(Model.CompanyCreatedAtUtc?.ToString("MMM yyyy") ?? "-")</div>
-        <div class="kpi-label">On Platform Since</div>
-    </div>
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-grid-3x3-gap-fill"></i></div></div><div class="kpi-value">@Model.ModulesEnabledCount</div><div class="kpi-label">@(Model.IsAdmin ? "Modules Enabled" : "Modules You Can Access")</div></div>
+    @if (Model.IsAdmin){<div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-people-fill"></i></div></div><div class="kpi-value">@Model.TeamMemberCount</div><div class="kpi-label">Staff Members</div></div>}
+    <div class="kpi-card"><div class="kpi-top"><div class="kpi-icon"><i class="bi bi-calendar-check-fill"></i></div></div><div class="kpi-value">@(Model.CompanyCreatedAtUtc?.ToString("MMM yyyy") ?? "-")</div><div class="kpi-label">On Platform Since</div></div>
 </div>
-
-<div class="panel" style="margin-top:24px;">
-    <div class="panel-head">
-        <div>
-            <h3>@Model.CompanyName overview</h3>
-            <p>Current activity across the modules available to this company.</p>
-        </div>
-    </div>
-</div>
-
-@if (Model.Modules.Count == 0)
-{
-    <div class="panel" style="margin-top:20px;">
-        <p>No modules are available for your account yet. Contact your company administrator if this looks wrong.</p>
-    </div>
-}
+<div class="overview-hero"><div><span class="overview-kicker">Property portfolio</span><h2>@Model.CompanyName dashboard</h2><p>Live activity and financial summary for @Model.SummaryMonth.</p></div><div class="scope-pill"><i class="bi bi-geo-alt"></i> @Model.PropertyScopeLabel</div></div>
+@if (Model.Modules.Count == 0){<div class="panel" style="margin-top:20px;"><p>No modules are available for your account yet. Contact your company administrator if this looks wrong.</p></div>}
 else
 {
     <div class="chart-grid" style="margin-top:20px;">
-        @foreach (var module in Model.Modules)
+    @foreach (var module in Model.Modules)
+    {
+        <section class="panel"><div class="panel-head"><div><h3>@module.Name</h3>@if (!string.IsNullOrWhiteSpace(module.Description)){<p>@module.Description</p>}</div></div>
+        @if (module.Boma is not null)
         {
-            <section class="panel">
-                <div class="panel-head">
-                    <div>
-                        <h3>@module.Name</h3>
-                        @if (!string.IsNullOrWhiteSpace(module.Description))
-                        {
-                            <p>@module.Description</p>
-                        }
-                    </div>
-                    @if (!string.IsNullOrWhiteSpace(module.Url))
-                    {
-                        <a class="btn btn-outline" href="@module.Url">Open module</a>
-                    }
-                </div>
-
-                @if (module.Boma is not null)
-                {
-                    <p class="text-muted">Boma Fiti activity · @Model.SummaryMonth</p>
-                    <div class="kpi-grid">
-                        @if (module.Boma.Properties.HasValue)
-                        {
-                            <div class="kpi-card">
-                                <div class="kpi-value">@module.Boma.Properties</div>
-                                <div class="kpi-label">Properties</div>
-                            </div>
-                            <div class="kpi-card">
-                                <div class="kpi-value">@module.Boma.Units</div>
-                                <div class="kpi-label">Units</div>
-                            </div>
-                            <div class="kpi-card">
-                                <div class="kpi-value">@module.Boma.OccupiedUnits</div>
-                                <div class="kpi-label">Occupied</div>
-                            </div>
-                            <div class="kpi-card">
-                                <div class="kpi-value">@module.Boma.VacantUnits</div>
-                                <div class="kpi-label">Vacant</div>
-                            </div>
-                        }
-                        @if (module.Boma.ActiveLeases.HasValue)
-                        {
-                            <div class="kpi-card">
-                                <div class="kpi-value">@module.Boma.ActiveLeases</div>
-                                <div class="kpi-label">Active Leases</div>
-                            </div>
-                        }
-                        @if (module.Boma.OutstandingBalance.HasValue)
-                        {
-                            <div class="kpi-card">
-                                <div class="kpi-value">KES @module.Boma.OutstandingBalance.Value.ToString("N0")</div>
-                                <div class="kpi-label">Invoice Balance Due</div>
-                            </div>
-                        }
-                        @if (module.Boma.CollectionsThisMonth.HasValue)
-                        {
-                            <div class="kpi-card">
-                                <div class="kpi-value">KES @module.Boma.CollectionsThisMonth.Value.ToString("N0")</div>
-                                <div class="kpi-label">Collected This Month</div>
-                            </div>
-                        }
-                    </div>
-                }
-                else if (module.Communications is not null)
-                {
-                    <p class="text-muted">Communications activity · @Model.SummaryMonth</p>
-                    <div class="kpi-grid">
-                        @if (module.Communications.SmsUnits.HasValue)
-                        {
-                            <div class="kpi-card">
-                                <div class="kpi-value">@module.Communications.SmsUnits.Value.ToString("N0")</div>
-                                <div class="kpi-label">SMS Units Available</div>
-                            </div>
-                        }
-                        @if (module.Communications.MessagesThisMonth.HasValue)
-                        {
-                            <div class="kpi-card">
-                                <div class="kpi-value">@module.Communications.MessagesThisMonth</div>
-                                <div class="kpi-label">Messages This Month</div>
-                            </div>
-                            <div class="kpi-card">
-                                <div class="kpi-value">@module.Communications.DeliveredThisMonth</div>
-                                <div class="kpi-label">Delivered This Month</div>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <p>Module enabled for this company. Open it from the navigation to view its workspace.</p>
-                }
-            </section>
+            <p class="text-muted">Portfolio activity · @Model.SummaryMonth · @Model.PropertyScopeLabel</p>
+            <div class="dash-metrics">
+                @if (module.Boma.Properties.HasValue){<div class="dash-metric"><strong>@module.Boma.Properties</strong><span>Properties</span></div><div class="dash-metric"><strong>@module.Boma.Units</strong><span>Total units</span></div><div class="dash-metric"><strong>@module.Boma.OccupiedUnits</strong><span>Occupied</span></div><div class="dash-metric"><strong>@module.Boma.VacantUnits</strong><span>Vacant</span></div><div class="dash-metric"><strong>@module.Boma.MaintenanceUnits</strong><span>Under maintenance</span></div>}
+                @if (module.Boma.ActiveLeases.HasValue){<div class="dash-metric"><strong>@module.Boma.ActiveLeases</strong><span>Active leases</span></div>}
+                @if (module.Boma.OutstandingBalance.HasValue){<div class="dash-metric"><strong>KES @module.Boma.OutstandingBalance.Value.ToString("N0")</strong><span>Invoice balance due</span></div>}
+                @if (module.Boma.CollectionsThisMonth.HasValue){<div class="dash-metric"><strong>KES @module.Boma.CollectionsThisMonth.Value.ToString("N0")</strong><span>Collected this month</span></div>}
+            </div>
+            @if (module.Boma.Units.HasValue)
+            {
+                var totalUnits = Math.Max(1, module.Boma.Units.Value); var occupiedPct = 100.0 * (module.Boma.OccupiedUnits ?? 0) / totalUnits; var vacantPct = 100.0 * (module.Boma.VacantUnits ?? 0) / totalUnits; var maintenancePct = 100.0 * (module.Boma.MaintenanceUnits ?? 0) / totalUnits;
+                var maxCollection = Math.Max(1m, module.Boma.MonthlyCollections.Select(x => x.Amount).DefaultIfEmpty(0).Max());
+                <div class="dash-visuals"><div class="dash-visual"><h4><i class="bi bi-buildings"></i> Unit occupancy</h4><div class="sub">@module.Boma.Units units across @module.Boma.Properties properties</div><div class="occupancy-track" role="img" aria-label="Unit occupancy chart"><span class="occ-occupied" style="width:@occupiedPct.ToString("0.##")%"></span><span class="occ-vacant" style="width:@vacantPct.ToString("0.##")%"></span><span class="occ-maintenance" style="width:@maintenancePct.ToString("0.##")%"></span></div><div class="legend"><span><i style="background:#0d9b87"></i>Occupied @module.Boma.OccupiedUnits</span><span><i style="background:#3478e5"></i>Vacant @module.Boma.VacantUnits</span><span><i style="background:#f0a51a"></i>Maintenance @module.Boma.MaintenanceUnits</span></div></div>
+                @if (module.Boma.CollectionsThisMonth.HasValue){<div class="dash-visual"><h4><i class="bi bi-bar-chart-line"></i> Collections trend</h4><div class="sub">Posted payments over the last six months</div><div class="chart-bars" role="img" aria-label="Collections over the last six months">@foreach (var point in module.Boma.MonthlyCollections){var height = (double)(point.Amount / maxCollection * 100m);<div class="chart-column" title="@point.Month: KES @point.Amount.ToString("N0")"><em>@(point.Amount == 0 ? "—" : $"{point.Amount / 1000m:0.#}k")</em><span class="chart-bar" style="height:@Math.Max(2, height).ToString("0.#")%"></span><small>@point.Month</small></div>}</div></div>}</div>
+            }
         }
+        else if (module.Communications is not null)
+        {
+            <p class="text-muted">Communications activity · @Model.SummaryMonth</p><div class="dash-metrics">
+                @if (module.Communications.SmsUnits.HasValue){<div class="dash-metric"><strong>@module.Communications.SmsUnits.Value.ToString("N0")</strong><span>SMS units available</span></div>}
+                @if (module.Communications.MessagesThisMonth.HasValue){<div class="dash-metric"><strong>@module.Communications.MessagesThisMonth</strong><span>Messages this month</span></div><div class="dash-metric"><strong>@module.Communications.DeliveredThisMonth</strong><span>Delivered this month</span></div>}
+            </div>
+        }
+        else{<p>Module enabled for this company. Open it from the navigation to view its workspace.</p>}
+        </section>
+    }
     </div>
 }

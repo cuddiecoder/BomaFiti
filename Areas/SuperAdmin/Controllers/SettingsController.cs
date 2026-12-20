@@ -18,7 +18,7 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
     /// sensitive page in the application.
     /// </summary>
     [Area("SuperAdmin")]
-    [Authorize(Roles = AppRoles.SuperAdmin)]
+    [Authorize(Policy = "AreaAccess:account:platform-settings")]
     public class SettingsController : Controller
     {
         private readonly BomaPlatformDbContext _db;
@@ -54,7 +54,6 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
                 AdvantaSenderId = settings.AdvantaSenderId,
                 AirtimeAppKey = settings.AirtimeAppKey,
                 AirtimeAppToken = settings.AirtimeAppToken,
-                CostRatePerUnit = settings.CostRatePerUnit,
                 ParentBalance = settings.ParentBalance,
                 ParentBalanceCheckedAtUtc = settings.ParentBalanceCheckedAtUtc
             });
@@ -88,12 +87,9 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
             settings.AdvantaSenderId = model.AdvantaSenderId?.Trim();
             settings.AirtimeAppKey = model.AirtimeAppKey?.Trim();
             settings.AirtimeAppToken = model.AirtimeAppToken?.Trim();
-            settings.CostRatePerUnit = model.CostRatePerUnit;
             settings.UpdatedAtUtc = DateTime.UtcNow;
 
             await _db.SaveChangesAsync();
-
-            await SyncTrustlineSmsAccountAsync(settings);
 
             TempData["StatusMessage"] = "Platform settings saved.";
             return RedirectToAction(nameof(Index));
@@ -114,15 +110,6 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         public async Task<IActionResult> TestConnection(CancellationToken cancellationToken)
         {
             var result = await _balanceService.RefreshParentBalanceAsync(cancellationToken);
-
-            if (result.Success)
-            {
-                // Keep Boma Fiti's own SmsAccount row in step with the freshly
-                // fetched parent balance, so its Communications module and its
-                // row in the accounts list both show the current figure.
-                var settings = await _settingsService.GetAsync(cancellationToken);
-                await SyncTrustlineSmsAccountAsync(settings);
-            }
 
             TempData["StatusMessage"] = result.Success
                 ? $"Connected successfully. Parent balance: {result.Balance:N2} units."
@@ -162,76 +149,5 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        /// <summary>
-        /// Creates or updates Boma Fiti's own SmsAccount from the reseller
-        /// credentials in Platform Settings.
-        ///
-        /// WHY THIS ROW EXISTS:
-        /// Trustline sends SMS under its own sender ID, and doing that through
-        /// the same code path as any tenant means the send pipeline needs an
-        /// SmsAccount to read credentials from. Mirroring the settings into a
-        /// row avoids scattering "is this Trustline?" checks through every
-        /// controller that touches an account.
-        ///
-        /// WHAT THIS ROW IS NOT:
-        /// Trustline is the RESELLER, not a peer tenant. Its balance is the
-        /// pool that every tenant credit is drawn from. Anywhere that
-        /// aggregates "all tenants", this row must be EXCLUDED - including it
-        /// would double count the parent pool alongside the children it funds.
-        ///
-        /// The sync is deliberately ONE-DIRECTIONAL: Platform Settings is the
-        /// source, this row is derived. Editing the row directly would create
-        /// two competing versions of the same credentials.
-        ///
-        /// Identified by the seeded slug rather than by name or ID, since the
-        /// slug is the one identifier guaranteed stable by the seeder.
-        /// </summary>
-        private async Task SyncTrustlineSmsAccountAsync(PlatformSettings settings)
-        {
-            var trustline = await _db.Companies
-                .FirstOrDefaultAsync(c => c.Slug == BomaFiti.Data.Seed.DbSeeder.BomaPlatformCompanySlug);
-
-            if (trustline == null)
-            {
-                // Nothing to sync to. Not an error worth surfacing - the
-                // seeder creates this company on startup, so its absence
-                // means something else has already gone wrong.
-                return;
-            }
-
-            var account = await _db.SmsAccounts
-                .FirstOrDefaultAsync(a => a.CompanyId == trustline.Id);
-
-            if (account == null)
-            {
-                account = new SmsAccount
-                {
-                    CompanyId = trustline.Id,
-                    UnitBalance = 0m
-                };
-                _db.SmsAccounts.Add(account);
-            }
-
-            account.AdvantaBaseUrl = settings.AdvantaBaseUrl;
-            account.AdvantaApiKey = settings.AdvantaApiKey;
-            account.AdvantaPartnerId = settings.AdvantaPartnerId;
-            account.AdvantaChildId = settings.AdvantaSenderId;
-            account.SenderId = settings.AdvantaSenderId ?? string.Empty;
-
-            // Trustline buys at cost and nothing sells to it, so its "sell
-            // rate" is simply its own cost rate - recorded for completeness
-            // rather than because anything charges against it.
-            account.SellRatePerUnit = settings.CostRatePerUnit;
-
-            account.IsActive = true;
-
-            // The parent balance already fetched into Platform Settings is
-            // copied across, so Trustline's row shows a real figure straight
-            // away rather than "never checked" until someone refreshes it.
-            account.AdvantaReportedBalance = settings.ParentBalance;
-            account.AdvantaBalanceCheckedAtUtc = settings.ParentBalanceCheckedAtUtc;
-
-            await _db.SaveChangesAsync();
-        }
     }
 }

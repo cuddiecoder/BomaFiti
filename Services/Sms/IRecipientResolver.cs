@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using BomaFiti.Data;
 using BomaFiti.Models;
+using Trustline.Boma.Data;
 
 namespace BomaFiti.Services.Sms
 {
@@ -78,6 +79,7 @@ namespace BomaFiti.Services.Sms
     public class RecipientResolver : IRecipientResolver
     {
         private readonly BomaPlatformDbContext _db;
+        private readonly BomaDbContext _boma;
         private readonly UserManager<ApplicationUser> _userManager;
 
         // Dynamic group keys. Constants rather than magic strings so a typo
@@ -88,10 +90,12 @@ namespace BomaFiti.Services.Sms
         public const string CompanyAdmins = "dyn:admins";
         public const string ModulePrefix = "dyn:module:";
         public const string Customers = "dyn:customers";
+        public const string ActiveTenants = "dyn:active-tenants";
 
-        public RecipientResolver(BomaPlatformDbContext db, UserManager<ApplicationUser> userManager)
+        public RecipientResolver(BomaPlatformDbContext db, BomaDbContext boma, UserManager<ApplicationUser> userManager)
         {
             _db = db;
+            _boma = boma;
             _userManager = userManager;
         }
 
@@ -134,6 +138,14 @@ namespace BomaFiti.Services.Sms
                 CompanyAdmins, "Company administrators",
                 "Users who can manage the team and settings",
                 adminCount, true, adminCount > 0));
+
+            var activeTenantCount = await _boma.Tenants
+                .CountAsync(t => t.CompanyId == companyId && t.Phone != null && t.Phone != "" &&
+                    _boma.Leases.Any(l => l.TenantId == t.Id && l.IsActive), cancellationToken);
+            options.Add(new RecipientGroupOption(
+                ActiveTenants, "Tenants with active leases",
+                "Current tenants with a phone number on file",
+                activeTenantCount, true, activeTenantCount > 0));
 
             // One group per module the company actually has. Modules they do
             // not have are omitted entirely rather than shown empty, since
@@ -206,7 +218,7 @@ namespace BomaFiti.Services.Sms
 
             var keys = groupKeys?.ToList() ?? new List<string>();
 
-            var needsUsers = keys.Any(k => k.StartsWith("dyn:") && k != Customers);
+            var needsUsers = keys.Any(k => k.StartsWith("dyn:") && k != Customers && k != ActiveTenants);
 
             List<ApplicationUser> users = new();
             if (needsUsers)
@@ -222,6 +234,31 @@ namespace BomaFiti.Services.Sms
                 {
                     // Not built yet - selecting it contributes nothing rather
                     // than throwing, since the UI already marks it unavailable.
+                    continue;
+                }
+                if (key == ActiveTenants)
+                {
+                    var tenants = await _boma.Tenants
+                        .Where(t => t.CompanyId == companyId &&
+                            _boma.Leases.Any(l => l.TenantId == t.Id && l.IsActive))
+                        .ToListAsync(cancellationToken);
+                    foreach (var tenant in tenants)
+                    {
+                        if (string.IsNullOrWhiteSpace(tenant.Phone))
+                        {
+                            skippedNoNumber++;
+                            skippedNames.Add(tenant.Name);
+                            continue;
+                        }
+
+                        var normalized = PhoneNumberNormalizer.Normalize(tenant.Phone);
+                        if (normalized.IsValid) mobiles.Add(normalized.Normalized!);
+                        else
+                        {
+                            skippedInvalid++;
+                            skippedNames.Add(tenant.Name);
+                        }
+                    }
                     continue;
                 }
 

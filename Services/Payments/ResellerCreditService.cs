@@ -60,7 +60,11 @@ namespace BomaFiti.Services.Payments
             // part of AdvantaCredentials, which carries only what the gateway
             // needs to authenticate the caller.
             var settings = await _platformSettings.GetAsync(cancellationToken);
-            var baseUrl = (settings.AdvantaBaseUrl ?? "https://sms.trustlinecyber.co.ke").TrimEnd('/');
+            if (string.IsNullOrWhiteSpace(settings.AdvantaBaseUrl))
+            {
+                return new ResellerCreditResult(false, "The Advanta API base URL has not been configured.", null, null, null);
+            }
+            var baseUrl = settings.AdvantaBaseUrl.Trim().TrimEnd('/');
 
             var payload = new
             {

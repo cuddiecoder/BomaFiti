@@ -135,33 +135,47 @@ namespace BomaFiti.Areas.Boma.Controllers
             var sent = 0;
             var failed = 0;
             var skipped = requestedIds.Count - eligibleIds.Count;
+            var failureDetails = new List<string>();
             foreach (var id in eligibleIds)
             {
                 var result = await _notifier.ResendChannelsAsync(companyId.Value, id, sendSms, sendEmail, ct);
                 sent += result.Sent;
                 failed += result.Failed;
                 skipped += result.Skipped;
+                if (result.Failed > 0 && !string.IsNullOrWhiteSpace(result.Details))
+                    failureDetails.Add($"Invoice {id}: {result.Details}");
             }
 
-            TempData[sent > 0 && failed == 0 ? "StatusMessage" : "ErrorMessage"] =
-                $"Selected invoice notices: {sent} sent; {failed} failed; {skipped} skipped.";
-            return BackToList();
+            var summary = $"Selected invoice notices: {sent} sent; {failed} failed; {skipped} skipped.";
+            if (failureDetails.Count > 0)
+            {
+                var detailText = string.Join(" | ", failureDetails.Take(3));
+                summary += " Details: " + detailText;
+                if (summary.Length > 1400) summary = summary[..1400] + "…";
+            }
+            TempData[sent > 0 && failed == 0 ? "StatusMessage" : "ErrorMessage"] = summary;            return BackToList();
         }
 
-        // Bills one lease for the current month, from the lease page.
+        // Bills one lease for the chosen month, from the lease page.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> GenerateForLease(int leaseId, CancellationToken ct)
+        public async Task<IActionResult> GenerateForLease(int leaseId, string? month, CancellationToken ct)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
             if (companyId == null) return Forbid();
+
+            if (!TryGetMonthStart(month, out var period))
+            {
+                TempData["ErrorMessage"] = "Choose a valid invoice month.";
+                return RedirectToAction("Detail", "Leases", new { id = leaseId });
+            }
 
             InvoiceBuildResult result;
 
             try
             {
                 result = await _generator.GenerateForLeaseAsync(
-                    companyId.Value, leaseId, DateTime.UtcNow,
+                    companyId.Value, leaseId, period,
                     User.FindFirstValue(ClaimTypes.NameIdentifier), ct);
             }
             catch (Exception ex)
@@ -171,11 +185,81 @@ namespace BomaFiti.Areas.Boma.Controllers
                     "Something went wrong while generating the invoice. Nothing was saved.");
             }
 
-            TempData["StatusMessage"] = result.Status == InvoiceBuildStatus.Created
+            TempData[result.Status == InvoiceBuildStatus.Created ? "StatusMessage" : "ErrorMessage"] = result.Status == InvoiceBuildStatus.Created
                 ? $"Invoice created. {result.Message}"
                 : result.Message;
 
             return RedirectToAction("Detail", "Leases", new { id = leaseId });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> GenerateSelectedForLeases(List<int> leaseIds, int propertyId, string? month, CancellationToken ct)
+        {
+            var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
+            if (companyId == null) return Forbid();
+            if (!TryGetMonthStart(month, out var period))
+            {
+                TempData["ErrorMessage"] = "Choose a valid invoice month.";
+                return RedirectToAction("Index", "Leases", new { propertyId });
+            }
+
+            var requested = leaseIds.Where(id => id > 0).Distinct().Take(500).ToList();
+            if (requested.Count == 0)
+            {
+                TempData["ErrorMessage"] = "Select at least one lease to generate invoices.";
+                return RedirectToAction("Index", "Leases", new { propertyId });
+            }
+
+            var eligible = await _boma.Leases.AsNoTracking()
+                .Where(lease => requested.Contains(lease.Id) && lease.IsActive &&
+                    lease.Unit.Property.CompanyId == companyId && lease.Unit.PropertyId == propertyId)
+                .Select(lease => lease.Id).ToListAsync(ct);
+            if (eligible.Count != requested.Count)
+            {
+                TempData["ErrorMessage"] = "One or more selected leases are inactive, outside this property, or unavailable to your account. Review the selection and try again.";
+                return RedirectToAction("Index", "Leases", new { propertyId });
+            }
+
+            var created = 0;
+            var skipped = 0;
+            var failed = 0;
+            var messages = new List<string>();
+            foreach (var leaseId in eligible)
+            {
+                try
+                {
+                    var result = await _generator.GenerateForLeaseAsync(companyId.Value, leaseId, period,
+                        User.FindFirstValue(ClaimTypes.NameIdentifier), ct);
+                    if (result.Status == InvoiceBuildStatus.Created) created++;
+                    else
+                    {
+                        if (result.Status == InvoiceBuildStatus.Skipped) skipped++;
+                        else failed++;
+                        if (!string.IsNullOrWhiteSpace(result.Message) && messages.Count < 4) messages.Add(result.Message);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    failed++;
+                    _logger.LogError(ex, "Invoice generation failed for selected lease {LeaseId}.", leaseId);
+                }
+            }
+
+            var summary = $"{period:MMMM yyyy}: {created} invoice(s) created, {skipped} skipped, {failed} failed.";
+            if (messages.Count > 0) summary += " " + string.Join(" ", messages.Distinct());
+            TempData[created > 0 && failed == 0 ? "StatusMessage" : "ErrorMessage"] = summary;
+            return RedirectToAction("Index", "Leases", new { propertyId });
+        }
+
+        private static bool TryGetMonthStart(string? value, out DateTime monthStart)
+        {
+            monthStart = default;
+            if (!DateTime.TryParseExact(value, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var parsed))
+                return false;
+            monthStart = new DateTime(parsed.Year, parsed.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            return true;
         }
     }
 }

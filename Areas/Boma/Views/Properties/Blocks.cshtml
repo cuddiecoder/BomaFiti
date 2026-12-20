@@ -1,0 +1,22 @@
+@model List<BomaFiti.Areas.Boma.Controllers.PropertyBlockRow>
+@{
+    var property = (Trustline.Boma.Models.Property)ViewBag.Property;
+    ViewData["Title"] = "Property Blocks";
+}
+<div class="module-hero boma">
+    <div class="module-hero-text"><span class="tag">@property.Name</span><h1>Blocks</h1><p>Organize units by block, then assign charges and staff at the right level.</p></div>
+    <a asp-action="Edit" asp-route-id="@property.Id" class="btn btn-outline">Back to property</a>
+</div>
+@if (TempData["StatusMessage"] is string message) { <div class="auth-error-banner">@message</div> }
+<div class="panel panel-accent panel-md">
+    <div class="panel-head"><div><h3>Add a block</h3><p>Block names must be unique within this property.</p></div></div>
+    <form asp-action="CreateBlock" asp-route-id="@property.Id" method="post">
+        @Html.AntiForgeryToken()
+        <div class="form-row"><div class="form-group"><label for="name">Block name</label><input id="name" name="name" class="form-control" maxlength="100" required placeholder="e.g. Block A" /></div><div class="form-group"><label for="description">Description</label><input id="description" name="description" class="form-control" maxlength="500" /></div></div>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Add block</button>
+    </form>
+</div>
+<div class="data-table-wrap data-table-wrap-accent"><table class="data-table"><thead><tr><th>Block</th><th>Units</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+@foreach (var block in Model) { <tr><td><b>@block.Name</b><span class="cell-sub">@block.Description</span></td><td>@block.UnitCount</td><td><span class="badge @(block.IsActive ? "success" : "neutral")">@(block.IsActive ? "Active" : "Archived")</span></td><td><form asp-action="ToggleBlock" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@block.Id" /><input type="hidden" name="propertyId" value="@property.Id" /><button class="btn btn-outline btn-sm" type="submit">@(block.IsActive ? "Archive" : "Reactivate")</button></form></td></tr> }
+@if (Model.Count == 0) { <tr><td colspan="4">No blocks yet. Add the first block above.</td></tr> }
+</tbody></table></div>

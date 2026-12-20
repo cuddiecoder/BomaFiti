@@ -15,6 +15,33 @@ public static class DbSeeder
         var db = services.GetRequiredService<BomaPlatformDbContext>();
         var configuration = services.GetRequiredService<IConfiguration>();
 
+        // The BomaFiti database is standalone. Remove optional module flags
+        // left behind by the former shared Cyber application so tenants and
+        // staff cannot receive them through old assignments or permission rows.
+        var retiredModuleKeys = new[] { "communications", "erp", "ids", "cyber-academy" };
+        var retiredModules = db.Modules.Where(module => retiredModuleKeys.Contains(module.Key)).ToList();
+        if (retiredModules.Count > 0)
+        {
+            var retiredIds = retiredModules.Select(module => module.Id).ToArray();
+            db.UserModuleAccess.RemoveRange(
+                db.UserModuleAccess.Where(access => retiredIds.Contains(access.ModuleId)).ToList());
+            db.CompanyModules.RemoveRange(
+                db.CompanyModules.Where(access => retiredIds.Contains(access.ModuleId)).ToList());
+            db.UserPermissions.RemoveRange(
+                db.UserPermissions.Where(permission => retiredModuleKeys.Contains(permission.ModuleKey)).ToList());
+            db.Modules.RemoveRange(retiredModules);
+            await db.SaveChangesAsync();
+        }
+
+        var retiredSmsAccountPermissions = db.UserPermissions
+            .Where(permission => permission.ModuleKey == "account" && permission.AreaKey == "sms-accounts")
+            .ToList();
+        if (retiredSmsAccountPermissions.Count > 0)
+        {
+            db.UserPermissions.RemoveRange(retiredSmsAccountPermissions);
+            await db.SaveChangesAsync();
+        }
+
         foreach (var name in new[] { AppRoles.SuperAdmin, AppRoles.PlatformAdmin, AppRoles.Owner, AppRoles.Staff, AppRoles.Tenant })
         {
             if (!await roles.RoleExistsAsync(name))
@@ -27,12 +54,17 @@ public static class DbSeeder
             bomaModule = new AppModule
             {
                 Key = "boma",
-                Name = "Boma Fiti",
+                Name = "Property Management",
                 Description = "Property, tenant, lease and rental billing management."
             };
             db.Modules.Add(bomaModule);
-            await db.SaveChangesAsync();
         }
+        else if (bomaModule.Name != "Property Management")
+        {
+            bomaModule.Name = "Property Management";
+            bomaModule.Description = "Core property, tenant, lease and rental billing features.";
+        }
+        await db.SaveChangesAsync();
 
         var platformCompany = db.Companies.SingleOrDefault(c => c.Slug == BomaPlatformCompanySlug);
         if (platformCompany == null)

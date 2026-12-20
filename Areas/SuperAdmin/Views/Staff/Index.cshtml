@@ -3,6 +3,7 @@
     ViewData["Title"] = "Staff";
     var locked = ViewBag.LockedOutIds as HashSet<string> ?? new HashSet<string>();
     var summary = ViewBag.Summary as Dictionary<string, string> ?? new Dictionary<string, string>();
+    var canWriteStaff = ViewBag.CanWriteStaff is bool canWrite && canWrite;
 }
 
 @if (TempData["StatusMessage"] != null)
@@ -16,17 +17,20 @@
 <div class="panel-head" style="margin-bottom:20px;">
     <div>
         <h3>Platform staff</h3>
-        <p>People who work under the SuperAdmin. They can read everything by default; you choose what else.</p>
+        <p>Platform operators with access granted by area. Write access includes Read.</p>
     </div>
-    <a asp-action="Create" class="btn btn-primary">
-        <i class="bi bi-person-plus-fill"></i> Add platform admin
-    </a>
+    @if (canWriteStaff)
+    {
+        <a asp-action="Create" class="btn btn-primary">
+            <i class="bi bi-person-plus-fill"></i> Add platform admin
+        </a>
+    }
 </div>
 
 <div class="panel" style="padding:16px 20px;margin-bottom:18px;font-size:13px;line-height:1.7;color:var(--text-light);">
-    <b style="color:var(--dark);">Never available to staff, whatever is ticked:</b>
-    Platform Settings, Airtime (Own Account), M-Pesa Reconciliation, this Staff page,
-    deactivating or deleting companies, and Airtime or Top Up inside a company.
+    <b style="color:var(--dark);">Default access:</b>
+    Companies and Company Billing are read-only. Communications is enabled. Account tools and tenant modules
+    require an explicit grant. Company creation and editing require Write access; sensitive destructive actions remain SuperAdmin-only.
 </div>
 
 <div class="data-table-wrap">
@@ -45,7 +49,7 @@
             <tr>
                 <td>
                     <b>@a.FullName</b><br />
-                    <span style="color:var(--text-light);font-size:12px;">@a.Email</span>
+                    <span style="color:var(--text-light);font-size:12px;">@a.JobTitle · @a.Email · @(a.PhoneNumber ?? "No phone")</span>
                 </td>
                 <td>
                     <span style="font-size:12.5px;color:var(--text-light);">
@@ -64,6 +68,11 @@
                 </td>
                 <td>
                     <div class="table-actions">
+                        @if (canWriteStaff)
+                        {
+                        <a asp-action="Edit" asp-route-id="@a.Id" class="btn btn-outline btn-sm">
+                            <i class="bi bi-pencil-fill"></i> Edit details
+                        </a>
                         <a asp-action="Access" asp-route-id="@a.Id" class="btn btn-outline btn-sm">
                             <i class="bi bi-sliders"></i> Access
                         </a>
@@ -94,6 +103,7 @@
                                     <i class="bi bi-pause-circle"></i> Deactivate
                                 </button>
                             </form>
+                        }
                         }
                     </div>
                 </td>

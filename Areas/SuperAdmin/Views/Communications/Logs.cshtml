@@ -1,0 +1,25 @@
+@model BomaFiti.Models.SmsLogsViewModel
+@{
+    ViewData["Title"] = "Platform SMS Logs";
+}
+
+<div class="panel-head" style="margin-bottom:18px"><div><h3>Platform SMS Logs</h3><p>Messages sent from the platform account to landlords and staff.</p></div><a asp-action="Index" class="btn btn-outline">Platform communications</a></div>
+<div class="panel" style="margin-bottom:18px">
+    <form asp-action="Logs" method="get" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end">
+        <label>From<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control" /></label>
+        <label>To<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control" /></label>
+        <label>Status<select name="status" class="form-control"><option value="">All</option>@foreach (var item in Enum.GetValues<BomaFiti.Models.SmsDeliveryStatus>()) { <option value="@item" selected="@(Model.Status == item.ToString())">@item</option> }</select></label>
+        <label style="grid-column:span 2">Search number, campaign, gateway ID<input type="search" name="search" value="@Model.Search" maxlength="100" class="form-control" /></label>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Filter</button>
+    </form>
+</div>
+<div class="panel"><p>@Model.TotalRows.ToString("N0") recipient log(s), 50 per page.</p>
+    <div class="data-table-wrap"><table class="data-table"><thead><tr><th>Time (UTC)</th><th>Campaign</th><th>Landlord/staff number</th><th>Status</th><th>Response</th><th>Gateway ID</th></tr></thead><tbody>
+    @foreach (var m in Model.Messages)
+    {
+        <tr><td>@m.CreatedAtUtc.ToString("dd MMM yyyy, HH:mm")</td><td><a asp-action="Campaign" asp-route-id="@m.SmsCampaignId">@(m.Campaign.Name ?? $"Campaign #{m.SmsCampaignId}")</a></td><td>@BomaFiti.Services.Sms.PhoneNumberNormalizer.ToDisplayFormat(m.Mobile)</td><td>@m.Status</td><td>@m.ResponseCode · @BomaFiti.Services.Sms.DeliveryStatusMapper.Explain(m.ResponseDescription)</td><td>@(m.GatewayMessageId ?? "-")</td></tr>
+    }
+    </tbody></table></div>
+    @if (Model.Messages.Count == 0) { <div class="empty-state"><h3>No SMS logs found</h3><p>Change the date range or search terms.</p></div> }
+    @if (Model.PageCount > 1) { <div style="display:flex;justify-content:space-between;margin-top:14px"><span>Page @Model.Page of @Model.PageCount</span><span>@if (Model.Page > 1) { <a asp-action="Logs" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">Previous</a> } @if (Model.Page < Model.PageCount) { <a style="margin-left:12px" asp-action="Logs" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">Next</a> }</span></div> }
+</div>

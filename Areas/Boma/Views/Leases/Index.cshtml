@@ -1,6 +1,8 @@
 @model List<Trustline.Boma.Models.Lease>
 @{
     ViewData["Title"] = "Leases";
+    int? selectedPropertyId = ViewBag.SelectedPropertyId;
+    var currentInvoiceMonth = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
 }
 
 @functions {
@@ -41,6 +43,10 @@
         <div>@TempData["StatusMessage"]</div>
     </div>
 }
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="auth-error-banner"><i class="bi bi-exclamation-circle-fill"></i><div>@TempData["ErrorMessage"]</div></div>
+}
 
 @if (!Model.Any())
 {
@@ -53,6 +59,32 @@
 }
 else
 {
+    @if (selectedPropertyId.HasValue)
+    {
+        <section class="panel" style="margin:18px 0;">
+            <div class="panel-head"><div><h3><i class="bi bi-receipt"></i> Bulk invoice generation</h3><p>Select active leases in this property and choose the billing month. Invoices are generated separately for each lease.</p></div></div>
+            <form asp-controller="Invoices" asp-action="GenerateSelectedForLeases" method="post" id="bulkInvoiceForm" class="toolbar-row" style="display:flex;align-items:end;gap:10px;flex-wrap:wrap;">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="propertyId" value="@selectedPropertyId" />
+                <label style="display:flex;flex-direction:column;gap:5px;font-weight:600;">Invoice month
+                    <select name="month" class="form-control" required>
+                        @for (var offset = 0; offset < 36; offset++)
+                        {
+                            var month = currentInvoiceMonth.AddMonths(-offset);
+                            <option value="@month.ToString("yyyy-MM")">@month.ToString("MMMM yyyy")</option>
+                        }
+                    </select>
+                </label>
+                <button type="submit" class="btn btn-primary" onclick="return confirm('Generate invoices for the selected active leases? Existing or out-of-order months will be skipped.');"><i class="bi bi-receipt-cutoff"></i> Generate selected invoices</button>
+                <span class="field-hint">Choose one property above. Up to 500 leases can be processed at a time.</span>
+            </form>
+        </section>
+    }
+    else
+    {
+        <div class="panel" style="margin:18px 0;padding:14px 18px;"><span class="field-hint"><i class="bi bi-info-circle"></i> Select one property in the filter above to enable bulk invoice generation.</span></div>
+    }
+
     <div class="kpi-mini-row">
         <div class="kpi-card-mini">
             <i class="bi bi-file-earmark-text"></i>
@@ -72,6 +104,7 @@ else
         <table class="data-table">
             <thead>
                 <tr>
+                    @if (selectedPropertyId.HasValue) { <th><input type="checkbox" id="selectAllLeases" aria-label="Select all active leases shown" /></th> }
                     <th>Tenant</th>
                     <th>Property / Unit</th>
                     <th>Start</th>
@@ -83,6 +116,10 @@ else
                 @foreach (var l in Model.OrderByDescending(l => l.IsActive).ThenByDescending(l => l.StartDate))
                 {
                     <tr>
+                        @if (selectedPropertyId.HasValue)
+                        {
+                            <td>@if (l.IsActive) { <input type="checkbox" class="lease-select" form="bulkInvoiceForm" name="leaseIds" value="@l.Id" aria-label="Select @l.Tenant.Name" /> }</td>
+                        }
                         <td>
                             <div class="table-user-cell">
                                 <div class="table-avatar">@Initials(l.Tenant.Name)</div>
@@ -114,4 +151,19 @@ else
             </tbody>
         </table>
     </div>
+    @if (selectedPropertyId.HasValue)
+    {
+        <script>
+            (() => {
+                const master = document.getElementById('selectAllLeases');
+                if (!master) return;
+                const boxes = [...document.querySelectorAll('.lease-select')];
+                master.addEventListener('change', () => boxes.forEach(box => box.checked = master.checked));
+                boxes.forEach(box => box.addEventListener('change', () => master.checked = boxes.length > 0 && boxes.every(item => item.checked)));
+                document.getElementById('bulkInvoiceForm')?.addEventListener('submit', event => {
+                    if (!boxes.some(box => box.checked)) { event.preventDefault(); alert('Select at least one active lease.'); }
+                });
+            })();
+        </script>
+    }
 }

@@ -68,6 +68,9 @@ public sealed class CompanyBillingCycleProcessor : ICompanyBillingCycleProcessor
                 invoice.DueAtUtc <= cutoff, cancellationToken);
             if (!hasLongOverdue) continue;
             subscription.Company.IsActive = false;
+            subscription.Company.AccountStatus = CompanyAccountStatus.Suspended;
+            subscription.Company.AccountStatusReason = "Automatically suspended for unpaid subscription invoices.";
+            subscription.Company.AccountStatusChangedAtUtc = now;
             subscription.AutoDisconnectedAtUtc = now;
         }
 
@@ -96,7 +99,7 @@ public sealed class CompanyBillingCycleProcessor : ICompanyBillingCycleProcessor
             .Where(allocation => allocation.Payment.CompanyId == companyId && allocation.Payment.Status == PaymentStatus.Posted &&
                 allocation.Payment.ReceivedDate >= start && allocation.Payment.ReceivedDate < end &&
                 allocation.Invoice != null && allocation.Invoice.TotalAmount > 0m && allocation.Invoice.Status != InvoiceStatus.Void)
-            .SumAsync(allocation => allocation.Amount * allocation.Invoice.RentAmount / allocation.Invoice.TotalAmount, ct);
+            .SumAsync(allocation => allocation.Amount * allocation.Invoice!.RentAmount / allocation.Invoice.TotalAmount, ct);
 }
 
 public sealed class CompanyBillingCycleWorker : BackgroundService

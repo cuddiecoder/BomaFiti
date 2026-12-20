@@ -10,12 +10,21 @@ namespace Trustline.Boma.Data
     public class BomaDbContext : DbContext
     {
         private readonly IAuditIdentityProvider? _auditIdentity;
-        public BomaDbContext(DbContextOptions<BomaDbContext> options, IAuditIdentityProvider? auditIdentity = null) : base(options)
+        private readonly IPropertyAccessScope? _propertyScope;
+        public BomaDbContext(DbContextOptions<BomaDbContext> options, IAuditIdentityProvider? auditIdentity = null, IPropertyAccessScope? propertyScope = null) : base(options)
         {
             _auditIdentity = auditIdentity;
+            _propertyScope = propertyScope;
         }
 
+        private bool PropertyScopeRestricted => _propertyScope?.IsRestricted ?? false;
+        private int[] AccessiblePropertyIds => _propertyScope?.PropertyIds ?? Array.Empty<int>();
+
         public DbSet<Property> Properties => Set<Property>();
+        public DbSet<PropertyBlock> PropertyBlocks => Set<PropertyBlock>();
+        public DbSet<PropertyImage> PropertyImages => Set<PropertyImage>();
+        public DbSet<MaintenanceRequest> MaintenanceRequests => Set<MaintenanceRequest>();
+        public DbSet<PropertyExpense> PropertyExpenses => Set<PropertyExpense>();
         public DbSet<UnitType> UnitTypes => Set<UnitType>();
         public DbSet<Unit> Units => Set<Unit>();
         public DbSet<ChargeType> ChargeTypes => Set<ChargeType>();
@@ -41,14 +50,76 @@ namespace Trustline.Boma.Data
         public DbSet<WaterMeterReadingAudit> WaterMeterReadingAudits => Set<WaterMeterReadingAudit>();
         public DbSet<BomaReminderLog> ReminderLogs => Set<BomaReminderLog>();
         public DbSet<CompanyAuditLog> CompanyAuditLogs => Set<CompanyAuditLog>();
+        public DbSet<UserPropertyAccess> UserPropertyAccess => Set<UserPropertyAccess>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<UserPropertyAccess>().HasKey(x => new { x.UserId, x.PropertyId });
+
+            // One request scope applies consistently to every property-owned record.
+            modelBuilder.Entity<Property>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Id));
+            modelBuilder.Entity<PropertyBlock>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.PropertyId));
+            modelBuilder.Entity<PropertyImage>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.PropertyId));
+            modelBuilder.Entity<MaintenanceRequest>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.PropertyId));
+            modelBuilder.Entity<PropertyExpense>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.PropertyId));
+            modelBuilder.Entity<Unit>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.PropertyId));
+            modelBuilder.Entity<UnitType>().HasQueryFilter(x => !PropertyScopeRestricted || Units.Any(u => u.UnitTypeId == x.Id && AccessiblePropertyIds.Contains(u.PropertyId)));
+            modelBuilder.Entity<Tenant>().HasQueryFilter(x => !PropertyScopeRestricted || Leases.Any(l => l.TenantId == x.Id && AccessiblePropertyIds.Contains(l.Unit.PropertyId)));
+            modelBuilder.Entity<Lease>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Unit.PropertyId));
+            modelBuilder.Entity<Deposit>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Lease.Unit.PropertyId));
+            modelBuilder.Entity<DepositDeduction>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Deposit.Lease.Unit.PropertyId));
+            modelBuilder.Entity<DepositRefund>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Deposit.Lease.Unit.PropertyId));
+            modelBuilder.Entity<Invoice>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Lease.Unit.PropertyId));
+            modelBuilder.Entity<InvoiceLine>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Invoice.Lease.Unit.PropertyId));
+            modelBuilder.Entity<LeaseCharge>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Lease.Unit.PropertyId));
+            modelBuilder.Entity<WaterMeterReading>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Unit.PropertyId));
+            modelBuilder.Entity<WaterMeterReadingAudit>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Reading.Unit.PropertyId));
+            modelBuilder.Entity<WaterBill>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Lease.Unit.PropertyId));
+            modelBuilder.Entity<BomaWaterBillNotice>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.WaterBill.Lease.Unit.PropertyId));
+            modelBuilder.Entity<BomaInvoiceNotice>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.Invoice.Lease.Unit.PropertyId));
+            modelBuilder.Entity<WaterRateSetting>().HasQueryFilter(x => !PropertyScopeRestricted || x.PropertyId == null || AccessiblePropertyIds.Contains(x.PropertyId.Value));
+            modelBuilder.Entity<ChargeTypeAssignment>().HasQueryFilter(x => !PropertyScopeRestricted || x.AppliesCompanyWide
+                || (x.PropertyId.HasValue && AccessiblePropertyIds.Contains(x.PropertyId.Value))
+                || (x.UnitId.HasValue && Units.Any(u => u.Id == x.UnitId.Value && AccessiblePropertyIds.Contains(u.PropertyId)))
+                || (x.BlockId.HasValue && PropertyBlocks.Any(b => b.Id == x.BlockId.Value && AccessiblePropertyIds.Contains(b.PropertyId)))
+                || (x.LeaseId.HasValue && Leases.Any(l => l.Id == x.LeaseId.Value && AccessiblePropertyIds.Contains(l.Unit.PropertyId))));
+            modelBuilder.Entity<Payment>().HasQueryFilter(x => !PropertyScopeRestricted
+                || (x.LeaseId.HasValue && AccessiblePropertyIds.Contains(x.Lease!.Unit.PropertyId))
+                || PaymentAllocations.Any(a => a.PaymentId == x.Id &&
+                    ((a.InvoiceId.HasValue && Invoices.Any(i => i.Id == a.InvoiceId.Value && AccessiblePropertyIds.Contains(i.Lease.Unit.PropertyId)))
+                    || (a.WaterBillId.HasValue && WaterBills.Any(w => w.Id == a.WaterBillId.Value && AccessiblePropertyIds.Contains(w.Lease.Unit.PropertyId))))));
+            modelBuilder.Entity<PaymentAllocation>().HasQueryFilter(x => !PropertyScopeRestricted
+                || (x.InvoiceId.HasValue && AccessiblePropertyIds.Contains(x.Invoice!.Lease.Unit.PropertyId))
+                || (x.WaterBillId.HasValue && AccessiblePropertyIds.Contains(x.WaterBill!.Lease.Unit.PropertyId)));
+            modelBuilder.Entity<BomaPaymentReceiptNotice>().HasQueryFilter(x => !PropertyScopeRestricted
+                || (x.Payment.LeaseId.HasValue && AccessiblePropertyIds.Contains(x.Payment.Lease!.Unit.PropertyId))
+                || PaymentAllocations.Any(a => a.PaymentId == x.PaymentId &&
+                    ((a.InvoiceId.HasValue && Invoices.Any(i => i.Id == a.InvoiceId.Value && AccessiblePropertyIds.Contains(i.Lease.Unit.PropertyId)))
+                    || (a.WaterBillId.HasValue && WaterBills.Any(w => w.Id == a.WaterBillId.Value && AccessiblePropertyIds.Contains(w.Lease.Unit.PropertyId))))));
+            modelBuilder.Entity<BomaReminderLog>().HasQueryFilter(x => !PropertyScopeRestricted || AccessiblePropertyIds.Contains(x.PropertyId));
+            modelBuilder.Entity<BomaBillingRun>().HasQueryFilter(x => !PropertyScopeRestricted);
+            modelBuilder.Entity<CompanyAuditLog>().HasQueryFilter(x => !PropertyScopeRestricted);
+
             modelBuilder.Entity<Unit>()
                 .HasOne(u => u.Property)
                 .WithMany(p => p.Units)
                 .HasForeignKey(u => u.PropertyId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<PropertyBlock>().HasIndex(x => new { x.PropertyId, x.Name }).IsUnique();
+            modelBuilder.Entity<PropertyBlock>().HasOne(x => x.Property).WithMany(x => x.Blocks)
+                .HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<PropertyImage>().HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
+            modelBuilder.Entity<PropertyImage>().HasOne(x => x.Property).WithMany(x => x.Images)
+                .HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<MaintenanceRequest>().HasIndex(x => new { x.CompanyId, x.Status, x.CreatedAtUtc });
+            modelBuilder.Entity<MaintenanceRequest>().HasOne(x => x.Property).WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<MaintenanceRequest>().HasOne(x => x.Unit).WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<PropertyExpense>().HasIndex(x => new { x.CompanyId, x.ExpenseDate, x.Status });
+            modelBuilder.Entity<PropertyExpense>().HasOne(x => x.Property).WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<PropertyExpense>().HasOne(x => x.Block).WithMany().HasForeignKey(x => x.BlockId).OnDelete(DeleteBehavior.SetNull);
+            modelBuilder.Entity<Unit>().HasOne(x => x.Block).WithMany(x => x.Units)
+                .HasForeignKey(x => x.BlockId).OnDelete(DeleteBehavior.SetNull);
 
             modelBuilder.Entity<Unit>()
                 .HasOne(u => u.UnitType)
@@ -80,11 +151,25 @@ namespace Trustline.Boma.Data
                 .HasForeignKey(a => a.UnitId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            modelBuilder.Entity<ChargeTypeAssignment>().HasOne(a => a.Block).WithMany()
+                .HasForeignKey(a => a.BlockId).OnDelete(DeleteBehavior.Cascade);
+
             modelBuilder.Entity<ChargeTypeAssignment>()
                 .HasOne(a => a.Lease)
                 .WithMany()
                 .HasForeignKey(a => a.LeaseId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ChargeTypeAssignment>().HasIndex(x => new { x.ChargeTypeId, x.PropertyId }).IsUnique()
+                .HasFilter("\"IsActive\" = TRUE AND \"PropertyId\" IS NOT NULL");
+            modelBuilder.Entity<ChargeTypeAssignment>().HasIndex(x => new { x.ChargeTypeId, x.BlockId }).IsUnique()
+                .HasFilter("\"IsActive\" = TRUE AND \"BlockId\" IS NOT NULL");
+            modelBuilder.Entity<ChargeTypeAssignment>().HasIndex(x => new { x.ChargeTypeId, x.UnitId }).IsUnique()
+                .HasFilter("\"IsActive\" = TRUE AND \"UnitId\" IS NOT NULL");
+            modelBuilder.Entity<ChargeTypeAssignment>().HasIndex(x => new { x.ChargeTypeId, x.LeaseId }).IsUnique()
+                .HasFilter("\"IsActive\" = TRUE AND \"LeaseId\" IS NOT NULL");
+            modelBuilder.Entity<ChargeTypeAssignment>().HasIndex(x => x.ChargeTypeId).IsUnique()
+                .HasFilter("\"IsActive\" = TRUE AND \"AppliesCompanyWide\" = TRUE");
 
             modelBuilder.Entity<ChargeType>()
                 .HasIndex(t => t.CompanyId);

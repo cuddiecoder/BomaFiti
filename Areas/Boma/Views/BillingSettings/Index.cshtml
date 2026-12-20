@@ -1,18 +1,18 @@
 @model Trustline.Boma.Models.BomaCompanySettings
 @{
-    ViewData["Title"] = "Billing Settings";
+    ViewData["Title"] = "Billing & notices";
     var lastRun = ViewBag.LastRun as Trustline.Boma.Models.BomaBillingRun;
-    var smsSettings = ViewBag.SmsSettings as BomaFiti.Models.SmsProviderSettingsViewModel
-        ?? new BomaFiti.Models.SmsProviderSettingsViewModel();
 }
 
 <div class="module-hero boma">
     <div class="module-hero-text">
         <span class="tag">Boma Fiti billing</span>
-        <h1>Billing settings</h1>
+        <h1>Billing &amp; notices</h1>
         <p>How and when your tenants are billed.</p>
     </div>
 </div>
+
+@await Html.PartialAsync("_CompanySettingsNavigation")
 
 @if (TempData["StatusMessage"] != null)
 {
@@ -21,8 +21,6 @@
         <div>@TempData["StatusMessage"]</div>
     </div>
 }
-
-@await Html.PartialAsync("_SmsSettings", smsSettings)
 
 <div class="panel panel-accent panel-md">
     <div class="panel-head">

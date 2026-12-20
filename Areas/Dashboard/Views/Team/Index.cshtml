@@ -1,7 +1,8 @@
 @model List<BomaFiti.Models.ApplicationUser>
 @{
-    ViewData["Title"] = "Team";
+    ViewData["Title"] = "Staff";
     var accessByUser = ViewBag.AccessByUser as Dictionary<string, List<string>> ?? new();
+    var propertyAccessByUser = ViewBag.PropertyAccessByUser as Dictionary<string, List<string>> ?? new();
     var roleByUser = ViewBag.RoleByUser as Dictionary<string, string> ?? new();
     var lockedOutIds = ViewBag.LockedOutIds as HashSet<string> ?? new HashSet<string>();
     var currentUserId = ViewBag.CurrentUserId as string;
@@ -17,11 +18,11 @@
 
 <div class="panel-head" style="margin-bottom:20px;">
     <div>
-        <h3>Your Team</h3>
-        <p>Add team members, control module access, and manage who's active.</p>
+        <h3>Your Staff</h3>
+        <p>Add staff, choose their properties, control module access, and manage who is active.</p>
     </div>
     <a asp-action="Add" class="btn btn-primary">
-        <i class="bi bi-person-plus-fill"></i> Add Team Member
+        <i class="bi bi-person-plus-fill"></i> Add Staff
     </a>
 </div>
 
@@ -32,6 +33,7 @@
                 <th>Name</th>
                 <th>Role</th>
                 <th>Module Access</th>
+                <th>Properties</th>
                 <th>Status</th>
                 <th style="text-align:right;">Actions</th>
             </tr>
@@ -50,7 +52,7 @@
                         <div class="table-avatar">@(u.FullName.Length > 0 ? u.FullName.Substring(0, 1).ToUpper() : "?")</div>
                         <div>
                             <b>@u.FullName @(isSelf ? "(you)" : "")</b>
-                            <span>@u.Email</span>
+                            <span>@(u.JobTitle ?? role) · @u.Email · @(u.PhoneNumber ?? "No phone")</span>
                         </div>
                     </div>
                 </td>
@@ -79,6 +81,23 @@
                     else
                     {
                         <span style="color:var(--text-light);font-size:12.5px;">No access granted yet</span>
+                    }
+                </td>
+                <td>
+                    @if (isAdmin || !propertyAccessByUser.TryGetValue(u.Id, out var accessibleProperties))
+                    {
+                        <span style="color:var(--text-light);font-size:12.5px;">All company properties</span>
+                    }
+                    else if (accessibleProperties.Count == 1 && accessibleProperties[0] is "All company properties" or "No available properties")
+                    {
+                        <span style="color:@(accessibleProperties[0] == "No available properties" ? "var(--danger)" : "var(--text-light)");font-size:12.5px;">@accessibleProperties[0]</span>
+                    }
+                    else
+                    {
+                        @foreach (var property in accessibleProperties)
+                        {
+                            <span class="badge info" style="margin:2px;">@property</span>
+                        }
                     }
                 </td>
                 <td>
@@ -159,8 +178,8 @@
     {
         <div class="empty-state">
             <i class="bi bi-people"></i>
-            <h3>No team members yet</h3>
-            <p>Add your first team member to start delegating module access.</p>
+            <h3>No staff yet</h3>
+            <p>Add your first staff member to delegate property and module access.</p>
         </div>
     }
 </div>
