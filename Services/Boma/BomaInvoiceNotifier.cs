@@ -190,7 +190,7 @@ namespace BomaFiti.Services.Boma
                         BomaInvoicePresentation.HelpPhone(invoice.Lease.Unit.Property, settings)));
 
                 var result = await _sms.SendCustomAsync(
-                    invoice.CompanyId,
+                    companyId,
                     null,
                     new List<CustomMessage> { new(phone, message, 1) },
                     $"Boma invoice {invoice.InvoiceNumber}",

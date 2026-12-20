@@ -1,0 +1,91 @@
+@model BomaFiti.Models.SmsLogsViewModel
+@{
+    ViewData["Title"] = "SMS Logs";
+}
+
+<div class="panel-head" style="margin-bottom:20px;">
+    <div>
+        <h3>SMS Logs</h3>
+        <p>Search recipient delivery results and gateway references for this account.</p>
+    </div>
+    <a asp-action="Outbox" class="btn btn-outline">Campaign Outbox</a>
+</div>
+
+<div class="panel" style="margin-bottom:20px;">
+    <form asp-action="Logs" method="get" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;align-items:end;">
+        <label>From<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control" /></label>
+        <label>To<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control" /></label>
+        <label>Status
+            <select name="status" class="form-control">
+                <option value="">All statuses</option>
+                @foreach (var item in Enum.GetValues<BomaFiti.Models.SmsDeliveryStatus>())
+                {
+                    <option value="@item" selected="@(Model.Status == item.ToString())">@item</option>
+                }
+            </select>
+        </label>
+        <label style="grid-column:span 2;">Search number, gateway ID, response, or campaign
+            <input type="search" name="search" value="@Model.Search" maxlength="100" class="form-control" placeholder="e.g. 2547… or message ID" />
+        </label>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Search</button>
+    </form>
+</div>
+
+<div class="panel" style="margin-bottom:20px;">
+    <div class="panel-head">
+        <div><h3>Recipient activity</h3><p>@Model.TotalRows.ToString("N0") result(s), 50 per page.</p></div>
+    </div>
+    <div class="data-table-wrap" style="border:none;">
+        <table class="data-table">
+            <thead><tr><th>Created</th><th>Campaign</th><th>Recipient</th><th>Status</th><th>Gateway result</th><th>Message ID</th><th>Delivered</th></tr></thead>
+            <tbody>
+            @foreach (var m in Model.Messages)
+            {
+                <tr>
+                    <td>@m.CreatedAtUtc.ToString("dd MMM yyyy, HH:mm") UTC</td>
+                    <td><a asp-action="Campaign" asp-route-id="@m.SmsCampaignId">@(string.IsNullOrWhiteSpace(m.Campaign.Name) ? $"Campaign #{m.SmsCampaignId}" : m.Campaign.Name)</a></td>
+                    <td style="font-family:var(--font-mono);">@BomaFiti.Services.Sms.PhoneNumberNormalizer.ToDisplayFormat(m.Mobile)</td>
+                    <td>
+                        @switch (m.Status)
+                        {
+                            case BomaFiti.Models.SmsDeliveryStatus.Delivered: <span class="badge success">Delivered</span> break;
+                            case BomaFiti.Models.SmsDeliveryStatus.Sent: <span class="badge info">Awaiting report</span> break;
+                            case BomaFiti.Models.SmsDeliveryStatus.Rejected: <span class="badge danger">Rejected</span> break;
+                            case BomaFiti.Models.SmsDeliveryStatus.Failed: <span class="badge danger">Failed</span> break;
+                            default: <span class="badge neutral">@m.Status</span> break;
+                        }
+                    </td>
+                    <td>@(m.ResponseCode?.ToString() ?? "-") · @BomaFiti.Services.Sms.DeliveryStatusMapper.Explain(m.ResponseDescription)</td>
+                    <td style="font-family:var(--font-mono);font-size:12px;">@(m.GatewayMessageId ?? "-")</td>
+                    <td>@(m.DeliveredAtUtc?.ToString("dd MMM yyyy, HH:mm") + (m.DeliveredAtUtc.HasValue ? " UTC" : "-"))</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (Model.Messages.Count == 0)
+        {
+            <div class="empty-state"><i class="bi bi-inbox"></i><h3>No messages found</h3><p>Try widening the date range or clearing a filter.</p></div>
+        }
+    </div>
+    @if (Model.PageCount > 1)
+    {
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;">
+            <span>Page @Model.Page of @Model.PageCount</span>
+            <div style="display:flex;gap:8px;">
+                @if (Model.Page > 1) { <a class="btn btn-outline btn-sm" asp-action="Logs" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">Previous</a> }
+                @if (Model.Page < Model.PageCount) { <a class="btn btn-outline btn-sm" asp-action="Logs" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-status="@Model.Status" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">Next</a> }
+            </div>
+        </div>
+    }
+</div>
+
+@if (Model.FailedCampaigns.Count > 0)
+{
+    <div class="panel">
+        <div class="panel-head"><div><h3>Campaign failures</h3><p>These gateway requests failed before recipient level results were returned.</p></div></div>
+        <div class="data-table-wrap" style="border:none;"><table class="data-table">
+            <thead><tr><th>Time (UTC)</th><th>Campaign</th><th>Reason</th></tr></thead>
+            <tbody>@foreach (var c in Model.FailedCampaigns) { <tr><td>@c.CreatedAtUtc.ToString("dd MMM yyyy, HH:mm")</td><td><a asp-action="Campaign" asp-route-id="@c.Id">@(c.Name ?? $"Campaign #{c.Id}")</a></td><td>@c.FailureReason</td></tr> }</tbody>
+        </table></div>
+    </div>
+}

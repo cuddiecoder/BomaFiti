@@ -15,7 +15,10 @@
 }
 
 <div style="display:flex;justify-content:flex-end;margin-bottom:12px">
-    <a asp-controller="SmsSettings" asp-action="Index" class="btn btn-outline"><i class="bi bi-gear"></i> Company SMS settings</a>
+    <div style="display:flex;gap:8px">
+        <a asp-controller="SelectedSms" asp-action="Index" class="btn btn-primary"><i class="bi bi-person-check"></i> Send to selected</a>
+        <a asp-controller="SmsSettings" asp-action="Index" class="btn btn-outline"><i class="bi bi-gear"></i> Company SMS settings</a>
+    </div>
 </div>
 
 @if (TempData["StatusMessage"] != null)
@@ -133,7 +136,10 @@
             <h3>Recent Campaigns</h3>
             <p>Your ten most recent sends.</p>
         </div>
-        <a asp-action="Outbox" class="btn btn-outline btn-sm">View all</a>
+        <div style="display:flex;gap:8px;">
+            <a asp-action="Logs" class="btn btn-outline btn-sm" style="color:#0B3D91 !important;background:#fff !important;border-color:rgba(11,61,145,.3) !important;"><i class="bi bi-list-ul"></i> SMS Logs</a>
+            <a asp-action="Outbox" class="btn btn-outline btn-sm">View all campaigns</a>
+        </div>
     </div>
 
     @if (!Model.Any())

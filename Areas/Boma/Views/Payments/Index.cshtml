@@ -11,6 +11,7 @@
         <p>Every payment received, applied to invoices oldest first. A mistake is reversed, never deleted.</p>
     </div>
     <a asp-action="ExportCsv" asp-route-q="@Model.Q" asp-route-method="@Model.Method" asp-route-status="@Model.Status" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")" asp-route-propertyId="@Model.PropertyId" asp-route-unitTypeId="@Model.UnitTypeId" class="btn btn-outline"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a>
+    <a asp-controller="BankReconciliation" asp-action="Import" class="btn btn-outline"><i class="bi bi-bank"></i> Import bank CSV</a>
     <a asp-action="Create" class="btn btn-light"><i class="bi bi-plus-lg"></i> Record a payment</a>
 </div>
 

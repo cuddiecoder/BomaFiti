@@ -2,22 +2,142 @@
 @{
     ViewData["Title"] = "SMS Provider Settings";
 }
+@if (!Model.IsPlatformAccount) { @await Html.PartialAsync("_CompanySettingsNavigation") }
 <div class="module-hero boma">
-    <div class="module-hero-text"><span class="tag">Company communications</span><h1>SMS provider settings</h1><p>Configure the SMS gateway credentials and sender ID used by bulk SMS, invoice notices, and water bills for this company.</p></div>
-    <a asp-controller="Sms" asp-action="Index" class="btn btn-light">Back to SMS</a>
+    <div class="module-hero-text"><span class="tag">@(Model.IsPlatformAccount ? "Platform communications" : "Company communications")</span><h1>SMS provider settings</h1><p>Configure the gateway this account uses for bulk SMS, invoice notices, receipts, and water bills.</p></div>
+    @if (Model.IsPlatformAccount) { <a asp-area="SuperAdmin" asp-controller="Settings" asp-action="Index" class="btn btn-light">Back to Platform Settings</a> }
+    else { <a asp-area="Communications" asp-controller="Sms" asp-action="Index" class="btn btn-light">Back to SMS</a> }
 </div>
-@if (TempData["StatusMessage"] != null) { <div class="auth-error-banner auth-error-banner-success">@TempData["StatusMessage"]</div> }
+@if (TempData["StatusMessage"] != null) { <div class="auth-error-banner auth-error-banner-success" role="status" aria-live="polite"><i class="bi bi-check-circle-fill"></i> @TempData["StatusMessage"]</div> }
+@if (TempData["ErrorMessage"] != null) { <div class="auth-error-banner" role="alert"><i class="bi bi-x-octagon-fill"></i> @TempData["ErrorMessage"]</div> }
 <div class="panel panel-accent panel-md">
-    <form asp-action="Index" method="post">
+    <div class="panel-head"><div><h3><i class="bi bi-chat-dots-fill"></i> SMS gateway</h3><p>Advanta is built in. Choose Custom HTTP/JSON when this company uses another gateway with configurable requests.</p></div></div>
+    @if (Model.ReportedBalance.HasValue)
+    {
+        <div class="notice-info"><i class="bi bi-wallet2"></i><div>Balance from the last successful check: <strong>@Model.ReportedBalance.Value.ToString("N2")</strong>@if (Model.BalanceCheckedAtUtc.HasValue) { <span> · checked @Model.BalanceCheckedAtUtc.Value.ToLocalTime().ToString("g")</span> }<div class="field-hint">Saving settings checks the credentials currently entered. A failed check does not replace this last successful balance.</div></div></div>
+    }
+    <form asp-action="Index" method="post" autocomplete="off">
         @Html.AntiForgeryToken()
-        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
-        <div class="form-group"><label asp-for="BaseUrl"></label><input asp-for="BaseUrl" class="form-control" placeholder="https://sms.your-provider.example" autocomplete="url" /><span class="field-hint">This is this company's gateway URL. It is independent of Boma Fiti's platform owner gateway.</span><span asp-validation-for="BaseUrl" class="invalid-feedback"></span></div>
-        <div class="form-group"><label asp-for="SenderId">Sender ID</label><input asp-for="SenderId" class="form-control" autocomplete="off" /><span class="field-hint">Use the sender ID registered with your SMS provider.</span></div>
-        <div class="form-group"><label asp-for="PartnerId">Partner ID</label><input asp-for="PartnerId" class="form-control" autocomplete="off" /></div>
-        <div class="form-group"><label asp-for="ApiKey">API key</label><input asp-for="ApiKey" class="form-control" autocomplete="new-password" placeholder="@(Model.HasApiKey ? "Saved. Leave blank to keep the existing key." : "Enter API key")" /><span class="field-hint">The saved API key is never displayed. Leave blank to keep it unchanged.</span></div>
-        @if (Model.HasApiKey) { <label class="form-check"><input asp-for="ClearApiKey" /><span>Remove the saved API key</span></label> }
-        <label class="form-check"><input asp-for="IsActive" /><span>Enable SMS sending for this company</span></label>
-        <div class="notice-info"><i class="bi bi-info-circle-fill"></i><div>Bulk SMS and Boma invoice/water notices use this company's credentials. Advanta Partner ID, API key, sender ID, and available gateway credit must be valid. WhatsApp channel settings are under Boma Billing Settings.</div></div>
-        <div class="form-actions"><button class="btn btn-primary">Save SMS settings</button><a asp-controller="Sms" asp-action="Index" class="btn btn-outline">Cancel</a></div>
+        <input asp-for="IsPlatformAccount" type="hidden" />
+        @* Decoy fields keep browser password managers from filling the platform owner's SMS key here. *@
+        <input type="text" name="company-login" value="" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px" />
+        <input type="password" name="company-password" value="" autocomplete="new-password" tabindex="-1" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px" />
+        <div asp-validation-summary="All" class="auth-error-banner" role="alert"></div>
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="Provider">SMS provider</label>
+                <select asp-for="Provider" class="form-control" id="smsProvider">
+                    <option value="Advanta">Advanta (built in)</option>
+                    <option value="Custom">Custom HTTP/JSON gateway</option>
+                </select>
+                <span class="field-hint">The selected company gateway is used by bulk sends and BomaFiti notices.</span>
+            </div>
+            <div class="form-group">
+                <label asp-for="BaseUrl" id="baseUrlLabel">Gateway Base URL</label>
+                <input asp-for="BaseUrl" id="BaseUrl" data-parent-base-url="@Model.BaseUrl" class="form-control" placeholder="https://your-gateway.example" autocomplete="url" />
+                <span class="field-hint" id="baseUrlHint">Enter this company's Advanta or reseller API base URL. These settings are independent from the platform owner's account; you may enter the same or different credentials.</span>
+                <span asp-validation-for="BaseUrl" class="invalid-feedback"></span>
+            </div>
+        </div>
+
+        <div id="advantaSettings">
+            <div class="form-section-label">Advanta credentials</div>
+            <div class="form-row">
+                <div class="form-group"><label asp-for="SenderId">Sender ID</label><input asp-for="SenderId" class="form-control" autocomplete="off" aria-describedby="senderIdHint senderIdError" /><span id="senderIdHint" class="field-hint">Use the sender name approved for this company's Advanta account.</span><span id="senderIdError" asp-validation-for="SenderId" class="text-danger"></span></div>
+                <div class="form-group">
+                    <label asp-for="PartnerId">Partner ID</label>
+                    <input asp-for="PartnerId" class="form-control" autocomplete="off" />
+                    <span asp-validation-for="PartnerId" class="text-danger"></span>
+                    <span class="field-hint">Enter the Partner ID exactly as Advanta issued it for this account.</span>
+                </div>
+                <div class="form-group"><label asp-for="ApiKey">API key</label><input asp-for="ApiKey" id="ApiKey" class="form-control" type="password" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="@(Model.HasApiKey ? "Saved; leave blank to keep it, or enter a replacement key" : "Enter this company's API key")" /><span class="field-hint">A non-empty key replaces only this company's saved key. Leave blank to keep it. Saving tests this company's credentials.</span><span asp-validation-for="ApiKey" class="text-danger"></span></div>
+            </div>
+            <div class="notice-info"><i class="bi bi-info-circle-fill"></i><div>SMS sends use this company's saved sender ID (<strong>@(Model.SenderId ?? "not set")</strong>) and credentials. They do not fall back to the platform owner's sender ID.@if (Model.CompanyId.HasValue && Model.SmsAccountId.HasValue) { <span> Account @Model.SmsAccountId.Value · Company @Model.CompanyId.Value.</span> }</div></div>
+        </div>
+
+        <div id="customSettings" style="display:none">
+            <div class="form-section-label">Custom gateway endpoints</div>
+            <div class="form-row">
+                <div class="form-group"><label asp-for="SendEndpoint">Send SMS endpoint</label><input asp-for="SendEndpoint" class="form-control" placeholder="/messages/bulk" /><span class="field-hint">Relative path appended to the Base URL.</span></div>
+                <div class="form-group"><label asp-for="SendMethod">Send method</label><select asp-for="SendMethod" class="form-control"><option>POST</option><option>GET</option><option>PUT</option><option>PATCH</option></select></div>
+                <div class="form-group"><label asp-for="BalanceEndpoint">Get balance endpoint</label><input asp-for="BalanceEndpoint" class="form-control" placeholder="/balance" /></div>
+                <div class="form-group"><label asp-for="BalanceMethod">Balance method</label><select asp-for="BalanceMethod" class="form-control"><option>POST</option><option>GET</option><option>PUT</option><option>PATCH</option></select></div>
+            </div>
+            <div class="form-section-label">Authentication and request headers</div>
+            <div class="form-row">
+                <div class="form-group"><label asp-for="AuthenticationType">Authentication</label><select asp-for="AuthenticationType" class="form-control"><option value="None">No auth</option><option value="Bearer">Bearer token</option><option value="Basic">Basic authentication</option><option value="ApiKey">API key header</option></select></div>
+                <div class="form-group"><label asp-for="AuthenticationHeaderName">API key header name</label><input asp-for="AuthenticationHeaderName" class="form-control" placeholder="X-Api-Key" /></div>
+                <div class="form-group"><label asp-for="AuthenticationValue">Authentication value</label><input asp-for="AuthenticationValue" class="form-control" autocomplete="new-password" placeholder="@(Model.HasCustomAuthenticationValue ? "Saved; leave blank to keep it." : "Enter token or username:password")" /><span class="field-hint">Stored encrypted and never redisplayed.</span></div>
+            </div>
+            @if (Model.HasCustomAuthenticationValue) { <label class="form-check"><input asp-for="ClearAuthenticationValue" /><span>Remove the saved authentication value</span></label> }
+            <div class="form-row" id="customHeaderRows">
+                @for (var i = 0; i < Math.Max(4, Model.Headers.Count); i++)
+                {
+                    var header = i < Model.Headers.Count ? Model.Headers[i] : new BomaFiti.Models.CustomSmsHeaderViewModel();
+                    <div class="form-group" data-custom-header>
+                        <label>Header @(i + 1)</label>
+                        <input asp-for="Headers[i].Name" value="@header.Name" class="form-control" placeholder="Header name" />
+                        <input asp-for="Headers[i].Value" value="" class="form-control" autocomplete="new-password" placeholder="@(header.HasSavedValue ? "Saved; leave blank to keep it." : "Header value")" />
+                        <label class="form-check"><input asp-for="Headers[i].IncludeInBalance" checked="@header.IncludeInBalance" /><span>Use on balance request</span></label>
+                        @if (header.HasSavedValue) { <label class="form-check"><input asp-for="Headers[i].ClearSavedValue" /><span>Remove saved header value</span></label> }
+                    </div>
+                }
+            </div>
+
+            <button type="button" class="btn btn-outline btn-sm" id="addCustomHeader"><i class="bi bi-plus-lg"></i> Add header</button>
+            <div class="form-section-label">JSON request and response mapping</div>
+            <p class="field-hint">Use JSON objects. Tokens: <code>{{message}}</code> (JSON string), <code>{{recipient}}</code> (comma-separated JSON string), <code>{{recipients}}</code> (JSON array), <code>{{messages}}</code> (personalized JSON array), <code>{{senderId}}</code>, <code>{{footer}}</code>, and <code>{{apiKey}}</code>. GET requests use the Parameters JSON as query values. POST/PUT/PATCH use the request body template.</p>
+            <div class="form-row">
+                <div class="form-group"><label asp-for="SendParametersJson">Send request parameters (JSON)</label><textarea asp-for="SendParametersJson" class="form-control" rows="4"></textarea></div>
+                <div class="form-group"><label asp-for="BalanceParametersJson">Balance request parameters (JSON)</label><textarea asp-for="BalanceParametersJson" class="form-control" rows="4"></textarea></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label asp-for="SendRequestBodyJson">Send request body (JSON template)</label><textarea asp-for="SendRequestBodyJson" class="form-control" rows="5"></textarea></div>
+                <div class="form-group"><label asp-for="BalanceRequestBodyJson">Balance request body (JSON)</label><textarea asp-for="BalanceRequestBodyJson" class="form-control" rows="5"></textarea></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label asp-for="SendSuccessJsonPath">Send success field path (optional)</label><input asp-for="SendSuccessJsonPath" class="form-control" placeholder="success" /><span class="field-hint">Leave blank to accept any HTTP 2xx response.</span></div>
+                <div class="form-group"><label asp-for="SendSuccessValue">Expected success value</label><input asp-for="SendSuccessValue" class="form-control" placeholder="true" /></div>
+                <div class="form-group"><label asp-for="BalanceValueJsonPath">Balance response field path</label><input asp-for="BalanceValueJsonPath" class="form-control" placeholder="data.credit" /></div>
+                <div class="form-group"><label asp-for="MessageIdJsonPath">Message ID field path (optional)</label><input asp-for="MessageIdJsonPath" class="form-control" placeholder="messageId" /></div>
+            </div>
+            <div class="form-group"><label asp-for="Footer">SMS footer (optional)</label><textarea asp-for="Footer" class="form-control" rows="2" maxlength="500"></textarea></div>
+        </div>
+
+        <div class="form-section-label">Company access</div>
+        <div class="form-group"><label class="form-check"><input asp-for="IsActive" /><span>Enable SMS sending for this company</span></label></div>
+        <div class="notice-info"><i class="bi bi-info-circle-fill"></i><div>Only this company's Owner and BomaFiti administrators can view or edit gateway settings. Save the provider setup, then test its balance endpoint before using SMS.</div></div>
+        <div class="form-actions"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Save and test connection</button></div>
     </form>
 </div>
+@section Scripts {
+<script>
+(() => {
+    const provider = document.getElementById('smsProvider');
+    const advanta = document.getElementById('advantaSettings');
+    const custom = document.getElementById('customSettings');
+    const baseUrl = document.getElementById('BaseUrl');
+    const update = () => {
+        const isCustom = provider.value === 'Custom';
+        advanta.style.display = isCustom ? 'none' : '';
+        custom.style.display = isCustom ? '' : 'none';
+    };
+    provider.addEventListener('change', update);
+    update();
+
+    const headerRows = document.getElementById('customHeaderRows');
+    document.getElementById('addCustomHeader').addEventListener('click', () => {
+        const index = headerRows.querySelectorAll('[data-custom-header]').length;
+        if (index >= 8) return;
+        const row = document.createElement('div');
+        row.className = 'form-group';
+        row.setAttribute('data-custom-header', '');
+        row.innerHTML = `<label>Header ${index + 1}</label>
+            <input class="form-control" name="Headers[${index}].Name" placeholder="Header name" />
+            <input class="form-control" type="password" autocomplete="new-password" name="Headers[${index}].Value" placeholder="Header value" />
+            <label class="form-check"><input type="checkbox" name="Headers[${index}].IncludeInBalance" value="true" checked /><input type="hidden" name="Headers[${index}].IncludeInBalance" value="false" /><span>Use on balance request</span></label>`;
+        headerRows.appendChild(row);
+    });
+})();
+</script>
+}

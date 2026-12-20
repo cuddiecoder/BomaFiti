@@ -1,0 +1,22 @@
+@model BomaFiti.Models.SmsCampaign
+@{
+    ViewData["Title"] = Model.Name ?? $"Campaign #{Model.Id}";
+    var failedOnly = (bool)(ViewBag.FailedOnly ?? false);
+    var failed = Model.Messages.Where(m => m.Status is BomaFiti.Models.SmsDeliveryStatus.Failed or BomaFiti.Models.SmsDeliveryStatus.Rejected).ToList();
+    var rows = failedOnly ? failed : Model.Messages.ToList();
+}
+@if (TempData["StatusMessage"] is string message) { <div class="auth-error-banner auth-error-banner-success" role="status" style="background:rgba(34,197,94,.08);border-left-color:#22c55e;color:#15803d;"><i class="bi bi-check-circle-fill"></i> @message</div> }
+<div class="panel-head" style="margin-bottom:18px"><div><h3>@ViewData["Title"]</h3><p>Sent as @Model.SenderId · @Model.CreatedAtUtc.ToString("dd MMM yyyy, HH:mm") UTC</p></div><a asp-action="Logs" class="btn btn-outline">SMS Logs</a></div>
+<div class="panel" style="margin-bottom:18px"><h4>Message</h4><div class="message-preview">@Model.Message</div><p style="margin-top:10px">@Model.AcceptedCount accepted · @Model.RejectedCount rejected · @Model.UnitsCharged.ToString("N0") units</p></div>
+<div class="panel"><div class="panel-head"><div><h3>Recipients</h3><p>Only rejected and failed messages can be resent.</p></div><div style="display:flex;gap:8px"><a asp-action="Campaign" asp-route-id="@Model.Id" class="btn btn-outline btn-sm">All (@Model.Messages.Count)</a><a asp-action="Campaign" asp-route-id="@Model.Id" asp-route-failedOnly="true" class="btn btn-outline btn-sm">Failed (@failed.Count)</a></div></div>
+    <form asp-action="Resend" method="post" id="resendSelected" style="margin-bottom:12px">@Html.AntiForgeryToken()<input type="hidden" name="campaignId" value="@Model.Id" /><button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-arrow-repeat"></i> Resend selected failures</button></form>
+    <div class="data-table-wrap"><table class="data-table"><thead><tr><th>Select</th><th>Number</th><th>Status</th><th>Response</th><th>Delivered</th><th>Resend</th></tr></thead><tbody>
+    @foreach (var m in rows.OrderBy(m => m.Mobile))
+    {
+        var canResend = m.Status is BomaFiti.Models.SmsDeliveryStatus.Failed or BomaFiti.Models.SmsDeliveryStatus.Rejected;
+        <tr><td>@if (canResend) { <input type="checkbox" name="messageIds" value="@m.Id" form="resendSelected" /> }</td><td>@BomaFiti.Services.Sms.PhoneNumberNormalizer.ToDisplayFormat(m.Mobile)</td><td>@m.Status</td><td>@m.ResponseCode · @BomaFiti.Services.Sms.DeliveryStatusMapper.Explain(m.ResponseDescription)</td><td>@(m.DeliveredAtUtc?.ToString("dd MMM, HH:mm") ?? "-")</td><td>@if (canResend) { <form asp-action="Resend" method="post">@Html.AntiForgeryToken()<input type="hidden" name="campaignId" value="@Model.Id" /><input type="hidden" name="messageIds" value="@m.Id" /><button class="btn btn-outline btn-sm" type="submit">Resend</button></form> }</td></tr>
+    }
+    </tbody></table></div>
+    @if (rows.Count == 0) { <div class="empty-state"><h3>No failed messages</h3></div> }
+</div>
+<p style="margin-top:16px"><a asp-action="Index">Back to Communications</a></p>

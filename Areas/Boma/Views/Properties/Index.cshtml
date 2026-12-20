@@ -20,7 +20,7 @@
     <div class="module-hero-text">
         <span class="tag">Boma Fiti portfolio</span>
         <h1>Properties</h1>
-        <p>The buildings you manage, with their units and tenants.</p>
+            <p>Manage property status, locations, blocks, units and tenants across your portfolio.</p>
     </div>
     <a asp-action="ExportCsv" class="btn btn-outline"><i class="bi bi-file-earmark-spreadsheet"></i> Export Excel</a>
     <a asp-action="Create" class="btn btn-light"><i class="bi bi-plus-lg"></i> New property</a>
@@ -72,6 +72,7 @@ else
             <thead>
                 <tr>
                     <th>Property</th>
+                    <th>Status</th>
                     <th>Town</th>
                     <th>Units</th>
                     <th style="text-align:right">Actions</th>
@@ -91,12 +92,14 @@ else
                                 </div>
                             </div>
                         </td>
+                        <td><span class="badge @(property.LifecycleStatus == Trustline.Boma.Models.PropertyLifecycleStatus.Active ? "success" : property.LifecycleStatus == Trustline.Boma.Models.PropertyLifecycleStatus.Pending ? "warning" : "neutral")">@property.LifecycleStatus</span></td>
                         <td>@property.Town</td>
                         <td><span class="badge info">@property.Units.Count @(property.Units.Count == 1 ? "unit" : "units")</span></td>
                         <td>
                             <div class="table-actions">
                                 <a asp-controller="Units" asp-action="Index" asp-route-propertyId="@property.Id"
                                    class="btn btn-outline btn-sm"><i class="bi bi-grid-3x3-gap"></i> Units</a>
+                                <a asp-action="Blocks" asp-route-id="@property.Id" class="btn btn-outline btn-sm"><i class="bi bi-columns-gap"></i> Blocks</a>
                                 <a asp-action="IssueInvoices" asp-route-id="@property.Id" class="btn btn-primary btn-sm"><i class="bi bi-receipt"></i> Issue invoices</a>
                                 <a asp-action="Edit" asp-route-id="@property.Id" class="table-action-btn" title="Edit"><i class="bi bi-pencil"></i></a>
                                 <form asp-action="Delete" asp-route-id="@property.Id" method="post">

@@ -1,0 +1,27 @@
+@model BomaFiti.Models.LeaseBillingSetupViewModel
+@{
+    ViewData["Title"] = "Monthly Billing Setup";
+}
+<div class="module-hero boma"><div class="module-hero-text"><span class="tag">@Model.PropertyName · Unit @Model.UnitNumber</span><h1>Monthly bill setup</h1><p>Choose which recurring charges apply to @Model.TenantName. Metered water continues to follow recorded readings.</p></div><a asp-controller="Leases" asp-action="Detail" asp-route-id="@Model.LeaseId" class="btn btn-outline">Back to lease</a></div>
+<div class="notice-info">A tenant-level choice overrides the matching block, unit, property, or company rule. Unchecked charges are excluded for this lease where a broader rule would otherwise apply. Already issued invoices are unchanged.</div>
+<form asp-action="Setup" method="post">
+    @Html.AntiForgeryToken()<input type="hidden" asp-for="LeaseId" />
+    <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+    <div class="panel panel-accent"><div class="panel-head"><div><h3>Core monthly billing</h3><p>Choose the standard charges for this lease.</p></div></div><div class="form-group"><label class="form-check-label"><input asp-for="BillRent" class="form-check-input" /> Include monthly rent</label></div><div class="form-group"><label class="form-check-label"><input asp-for="BillWater" class="form-check-input" /> Include metered water usage</label><span class="field-hint">Turn off for tenants who are not billed for water through BomaFiti.</span></div></div>
+    <div class="data-table-wrap data-table-wrap-accent"><table class="data-table"><thead><tr><th>Bill this charge</th><th>Charge</th><th>Current default</th><th>Amount (KSh)</th><th>Frequency</th><th>Starts</th><th>Ends</th></tr></thead><tbody>
+    @for (var i = 0; i < Model.Charges.Count; i++)
+    {
+        <tr>
+            <td><input asp-for="Charges[i].Enabled" class="form-check-input" aria-label="Bill @Model.Charges[i].Name" /></td>
+            <td><b>@Model.Charges[i].Name</b><input asp-for="Charges[i].ChargeTypeId" type="hidden" /></td>
+            <td>@(Model.Charges[i].AppliedFrom ?? "Not assigned")</td>
+            <td><input asp-for="Charges[i].Amount" class="form-control" type="number" step="0.01" min="0" /><span asp-validation-for="Charges[i].Amount" class="invalid-feedback"></span></td>
+            <td><select asp-for="Charges[i].Frequency" class="form-control"><option value="Monthly">Monthly</option><option value="Quarterly">Quarterly</option></select></td>
+            <td><input asp-for="Charges[i].EffectiveFrom" type="month" class="form-control" /></td>
+            <td><input asp-for="Charges[i].EffectiveTo" type="month" class="form-control" /></td>
+        </tr>
+    }
+    @if (Model.Charges.Count == 0) { <tr><td colspan="7">Create charge types first to configure tenant billing.</td></tr> }
+    </tbody></table></div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save monthly bill setup</button><a asp-controller="Leases" asp-action="Detail" asp-route-id="@Model.LeaseId" class="btn btn-outline">Cancel</a></div>
+</form>

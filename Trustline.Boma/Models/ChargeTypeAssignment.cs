@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using System;
 
 namespace Trustline.Boma.Models
 {
@@ -27,6 +28,9 @@ namespace Trustline.Boma.Models
         public int? UnitId { get; set; }
         public Unit? Unit { get; set; }
 
+        public int? BlockId { get; set; }
+        public PropertyBlock? Block { get; set; }
+
         /// <summary>When set, this assignment applies only to this tenant's lease.</summary>
         public int? LeaseId { get; set; }
         public Lease? Lease { get; set; }
@@ -39,6 +43,15 @@ namespace Trustline.Boma.Models
 
         public ChargeFrequency Frequency { get; set; } = ChargeFrequency.Monthly;
 
+        /// <summary>First invoice period that includes this charge; null preserves legacy always-on behavior.</summary>
+        public DateTime? EffectiveFrom { get; set; }
+
+        /// <summary>Last invoice period that includes this charge; null means no scheduled end.</summary>
+        public DateTime? EffectiveTo { get; set; }
+
         public bool IsActive { get; set; } = true;
+
+        /// <summary>A lease-specific opt-out that overrides a broader assignment for this charge type.</summary>
+        public bool IsExcluded { get; set; }
     }
 }

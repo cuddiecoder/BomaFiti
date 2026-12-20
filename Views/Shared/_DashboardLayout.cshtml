@@ -1,15 +1,25 @@
+@using Microsoft.EntityFrameworkCore
 @inject BomaFiti.Services.ICurrentCompanyContext CompanyContext
+@inject BomaFiti.Services.ICurrentPropertyScope PropertyScope
+@inject BomaFiti.Data.BomaPlatformDbContext PlatformDb
 @inject Microsoft.AspNetCore.Identity.UserManager<BomaFiti.Models.ApplicationUser> UserManager
 @{
     var isPlatformUser = User.IsInRole(BomaFiti.Models.AppRoles.SuperAdmin) || User.IsInRole(BomaFiti.Models.AppRoles.PlatformAdmin);
     var currentUser = await UserManager.GetUserAsync(User);
     var displayName = !string.IsNullOrWhiteSpace(currentUser?.FullName) ? currentUser.FullName : (User.Identity?.Name ?? "User");
+    var effectiveCompanyId = await CompanyContext.GetEffectiveCompanyIdAsync();
+    var sidebarCompanyName = effectiveCompanyId.HasValue
+        ? await PlatformDb.Companies.AsNoTracking().Where(c => c.Id == effectiveCompanyId.Value).Select(c => c.Name).FirstOrDefaultAsync()
+        : null;
+    var selectedPropertyLabel = PropertyScope.SelectedPropertyName
+        ?? (PropertyScope.Properties.Count == 1 ? PropertyScope.Properties[0].Name : "All allowed properties");
     var navArea = ViewContext.RouteData.Values["area"]?.ToString();
     var navController = ViewContext.RouteData.Values["controller"]?.ToString();
     var inDashboardArea = string.Equals(navArea, "Dashboard", StringComparison.OrdinalIgnoreCase);
     var onOverview = inDashboardArea && string.Equals(navController, "Overview", StringComparison.OrdinalIgnoreCase);
     var onTeam = inDashboardArea && string.Equals(navController, "Team", StringComparison.OrdinalIgnoreCase);
     var onSettings = inDashboardArea && string.Equals(navController, "Settings", StringComparison.OrdinalIgnoreCase);
+    var onBillingSettings = string.Equals(navArea, "Boma", StringComparison.OrdinalIgnoreCase) && string.Equals(navController, "BillingSettings", StringComparison.OrdinalIgnoreCase);
     var onAuditLog = inDashboardArea && string.Equals(navController, "AuditLog", StringComparison.OrdinalIgnoreCase);
 }
 <!DOCTYPE html>
@@ -17,6 +27,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
     <title>@ViewData["Title"] | Boma Fiti</title>
         <link rel="stylesheet" href="~/css/dashboard.min.css" asp-append-version="true" />
         <link rel="stylesheet" href="~/css/sidebar-nav.min.css" asp-append-version="true" />
@@ -29,8 +40,8 @@
         <div class="sidebar-brand">
             <img src="~/images/boma-fiti/logo.png" alt="Boma Fiti" />
             <div class="sidebar-brand-text">
-                <h2>@ViewBag.CompanyName</h2>
-                <span>Property Management</span>
+                <h2>@(sidebarCompanyName ?? ViewBag.CompanyName ?? "Property Management")</h2>
+                <span>@(PropertyScope.Properties.Count > 0 ? selectedPropertyLabel : "Property Management")</span>
             </div>
         </div>
 
@@ -45,16 +56,21 @@
 
             @if (User.IsInRole(BomaFiti.Models.AppRoles.Owner))
             {
-                <div class="sidebar-section-label">Settings</div>
+                <div class="sidebar-section-label">Company settings</div>
                 <a asp-area="Dashboard" asp-controller="Team" asp-action="Index"
                    class="sidebar-link @(onTeam ? "active" : "")"
                    aria-current="@(onTeam ? "page" : null)">
-                    <i class="bi bi-people-fill"></i> Team
+                    <i class="bi bi-people-fill"></i> Staff
                 </a>
                 <a asp-area="Dashboard" asp-controller="Settings" asp-action="Index"
                    class="sidebar-link @(onSettings ? "active" : "")"
                    aria-current="@(onSettings ? "page" : null)">
-                    <i class="bi bi-gear-fill"></i> Company Settings
+                    <i class="bi bi-building-gear"></i> Company profile
+                </a>
+                <a asp-area="Boma" asp-controller="BillingSettings" asp-action="Index"
+                   class="sidebar-link @(onBillingSettings ? "active" : "")"
+                   aria-current="@(onBillingSettings ? "page" : null)">
+                    <i class="bi bi-sliders"></i> Billing &amp; notices
                 </a>
                 <a asp-area="Dashboard" asp-controller="AuditLog" asp-action="Index"
                    class="sidebar-link @(onAuditLog ? "active" : "")"
@@ -85,12 +101,27 @@
             </div>
 
             <div class="topbar-actions">
+                @if (PropertyScope.Properties.Count > 1)
+                {
+                    <form asp-area="Dashboard" asp-controller="PropertyContext" asp-action="Select" method="post" style="display:flex;align-items:center;gap:8px;margin:0 12px 0 0;">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                        <label for="activeProperty" class="field-hint" style="margin:0;white-space:nowrap;">Property view</label>
+                        <select id="activeProperty" name="propertyId" class="form-control" style="min-width:190px;" onchange="this.form.submit()">
+                            <option value="">All allowed properties</option>
+                            @foreach (var property in PropertyScope.Properties)
+                            {
+                                <option value="@property.Id" selected="@(PropertyScope.SelectedPropertyId == property.Id)">@property.Name</option>
+                            }
+                        </select>
+                    </form>
+                }
                 <div class="user-menu">
                     <div class="topbar-user">
                         <div class="topbar-user-avatar">@(displayName.Length > 0 ? displayName.Substring(0, 1).ToUpper() : "?")</div>
                         <div class="topbar-user-info">
                             <b>@displayName</b>
-                            <span>@ViewBag.CompanyName</span>
+                            <span>@(sidebarCompanyName ?? ViewBag.CompanyName)</span>
                         </div>
                         <i class="bi bi-chevron-down" style="font-size:11px;color:var(--text-light);"></i>
                     </div>
@@ -98,7 +129,7 @@
                         <div class="user-menu-dropdown-inner">
                             <div class="user-menu-header">
                                 <b>@displayName</b>
-                                <span>@ViewBag.CompanyName</span>
+                                <span>@(sidebarCompanyName ?? ViewBag.CompanyName)</span>
                             </div>
                             <a href="/account/edit-profile" class="user-menu-item">
                                 <i class="bi bi-person-fill"></i> Edit Profile
@@ -151,6 +182,11 @@
                     });
                 });
             })();
+            document.addEventListener('change', event => {
+                const form = event.target.closest('form.boma-filter-row[method="get"], form.boma-filter-row:not([method])');
+                if (!form || !event.target.matches('select, input[type="date"], input[type="month"]')) return;
+                form.requestSubmit();
+            });
         </script>
     }
 </body>

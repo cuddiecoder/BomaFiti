@@ -25,6 +25,15 @@
             <span asp-validation-for="Name" class="invalid-feedback"></span>
         </div>
 
+        <div class="form-row">
+            <div class="form-group"><label asp-for="PropertyType">Property type</label><select asp-for="PropertyType" class="form-control"><option value="">Select type</option><option>Apartment</option><option>Estate</option><option>Commercial</option><option>Villa</option><option>Hotel</option><option>Other</option></select></div>
+            <div class="form-group"><label asp-for="Purpose">Purpose</label><select asp-for="Purpose" class="form-control"><option value="">Select purpose</option><option value="LongTermRental">Long-term rental</option><option value="ShortStay">Short stay</option><option value="MixedUse">Mixed use</option><option value="OwnerOccupied">Owner occupied</option><option value="Other">Other</option></select></div>
+        </div>
+        <div class="form-row">
+            <div class="form-group"><label asp-for="LifecycleStatus">Portfolio status</label><select asp-for="LifecycleStatus" asp-items="Html.GetEnumSelectList<Trustline.Boma.Models.PropertyLifecycleStatus>()" class="form-control"></select></div>
+            <div class="form-group"><label>Map coordinates (optional)</label><div class="form-row"><input asp-for="Latitude" class="form-control" type="number" step="any" placeholder="Latitude" /><input asp-for="Longitude" class="form-control" type="number" step="any" placeholder="Longitude" /></div><span asp-validation-for="Latitude" class="invalid-feedback"></span><span asp-validation-for="Longitude" class="invalid-feedback"></span></div>
+        </div>
+
         <div class="form-group">
             <label asp-for="Address">Address</label>
             <input asp-for="Address" class="form-control" autocomplete="off" />
@@ -49,6 +58,7 @@
             <span class="field-hint">Required only for automatic rent reconciliation. Safaricom C2B confirmations must be registered to this app; the tenant pays using the unit’s house number as the account reference.</span>
         </div>
         <p><a asp-area="Boma" asp-controller="WaterRate" asp-action="Index" asp-route-propertyId="@Model.Id">Manage this property's water rates</a></p>
+        <p><a asp-action="Blocks" asp-route-id="@Model.Id">Manage blocks</a> · <a asp-action="Images" asp-route-id="@Model.Id">Manage property images</a></p>
 
         <div class="form-section-label">Location</div>
 

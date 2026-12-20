@@ -12,7 +12,8 @@
         string Label,
         string? Controller = null,
         string[]? Actions = null,
-        string[]? AlsoControllers = null);
+        string[]? AlsoControllers = null,
+        string? Area = null);
 
     private sealed record NavGroup(string? Label, string Tone, NavItem[] Items);
 
@@ -39,70 +40,23 @@
                 new NavItem("bi-receipt", "Charge Types", "ChargeTypes"),
                 new NavItem("bi-lightning-charge-fill", "Mid-month Charges", "LeaseCharges"),
             }),
+            new NavGroup("Property operations", "cyan", new[]
+            {
+                new NavItem("bi-tools", "Maintenance", "Maintenance"),
+            }),
             new NavGroup("Finance", "violet", new[]
             {
+                new NavItem("bi-cash-stack", "Expenses", "Expenses"),
                 new NavItem("bi-journal-text", "Invoices", "Invoices"),
-                new NavItem("bi-sliders", "Billing Settings", "BillingSettings"),
                 new NavItem("bi-credit-card-fill", "Payments", "Payments"),
                 new NavItem("bi-bar-chart-fill", "Reports", "Reports"),
             }),
-        }),
-
-        ["communications"] = new NavModule("Communications", "bi-chat-dots-fill", "sky", new[]
-        {
-            new NavGroup("Send", "sky", new[]
+            new NavGroup("Communications", "cyan", new[]
             {
-                new NavItem("bi-chat-dots-fill", "Send Single SMS", "Sms", Actions: new[] { "SendSingle" }),
-                new NavItem("bi-send-fill", "Send Bulk SMS", "Sms", Actions: new[] { "SendBulk" }),
-                new NavItem("bi-people-fill", "Send Group SMS", "Sms", Actions: new[] { "SendGroup" }),
-                new NavItem("bi-file-earmark-arrow-up-fill", "Send Custom SMS", "CustomSms"),
-            }),
-            new NavGroup("Manage", "teal", new[]
-            {
-                new NavItem("bi-inbox-fill", "Outbox", "Sms", Actions: new[] { "Outbox" }),
-                new NavItem("bi-journal-bookmark-fill", "Address Book", "Contacts"),
-                new NavItem("bi-envelope-fill", "Bulk Email"),
-                new NavItem("bi-file-earmark-text-fill", "Templates", "Templates"),
-                new NavItem("bi-bar-chart-fill", "Reports", "Reports"),
-            }),
-            new NavGroup("Airtime & Credit", "amber", new[]
-            {
-                new NavItem("bi-phone-fill", "Send Airtime", "Airtime"),
-                new NavItem("bi-cash-coin", "Top Up Units", "TopUp"),
+                new NavItem("bi-chat-dots-fill", "Communications", "Sms", Area: "Communications"),
             }),
         }),
 
-        ["erp"] = new NavModule("ERP", "bi-boxes", "violet", new[]
-        {
-            new NavGroup(null, "violet", new[]
-            {
-                new NavItem("bi-cash-stack", "Financial Management"),
-                new NavItem("bi-arrow-left-right", "Order to Cash"),
-                new NavItem("bi-cart-fill", "Procure to Pay"),
-                new NavItem("bi-box-seam-fill", "Inventory"),
-                new NavItem("bi-kanban-fill", "Projects"),
-                new NavItem("bi-graph-up", "Demand Planning"),
-            }),
-        }),
-
-        ["ids"] = new NavModule("IDS", "bi-shield-lock-fill", "rose", new[]
-        {
-            new NavGroup(null, "rose", new[]
-            {
-                new NavItem("bi-bell-fill", "Alerts"),
-                new NavItem("bi-exclamation-octagon-fill", "Incidents"),
-                new NavItem("bi-eye-fill", "Monitoring"),
-            }),
-        }),
-
-        ["cyber-academy"] = new NavModule("CyberAcademy", "bi-mortarboard-fill", "amber", new[]
-        {
-            new NavGroup(null, "amber", new[]
-            {
-                new NavItem("bi-mortarboard-fill", "Courses"),
-                new NavItem("bi-bar-chart-fill", "My Progress"),
-            }),
-        }),
     };
 
         // Which permission area each sidebar row belongs to, keyed "module|label".
@@ -111,18 +65,6 @@
     // the controllers do the enforcing.
     private static readonly Dictionary<string, string> AreaOf = new()
     {
-        ["communications|Send Single SMS"] = "send-single",
-        ["communications|Send Bulk SMS"] = "send-bulk",
-        ["communications|Send Group SMS"] = "send-group",
-        ["communications|Send Custom SMS"] = "send-custom",
-        ["communications|Outbox"] = "outbox",
-        ["communications|Address Book"] = "address-book",
-        ["communications|Bulk Email"] = "bulk-email",
-        ["communications|Templates"] = "templates",
-        ["communications|Reports"] = "reports",
-        ["communications|Send Airtime"] = "airtime",
-        ["communications|Top Up Units"] = "top-up",
-
         ["boma|Properties"] = "properties",
         ["boma|Unit Types"] = "unit-types",
         ["boma|Tenants"] = "tenants",
@@ -132,24 +74,13 @@
         ["boma|Water Rate"] = "water-rate",
         ["boma|Charge Types"] = "charge-types",
         ["boma|Mid-month Charges"] = "lease-charges",
+        ["boma|Maintenance"] = "maintenance",
+        ["boma|Expenses"] = "expenses",
         ["boma|Invoices"] = "invoices",
-        ["boma|Billing Settings"] = "billing-settings",
         ["boma|Payments"] = "payments",
         ["boma|Reports"] = "reports",
+        ["boma|Communications"] = "communications",
 
-        ["erp|Financial Management"] = "financial",
-        ["erp|Order to Cash"] = "order-to-cash",
-        ["erp|Procure to Pay"] = "procure-to-pay",
-        ["erp|Inventory"] = "inventory",
-        ["erp|Projects"] = "projects",
-        ["erp|Demand Planning"] = "demand-planning",
-
-        ["ids|Alerts"] = "alerts",
-        ["ids|Incidents"] = "incidents",
-        ["ids|Monitoring"] = "monitoring",
-
-        ["cyber-academy|Courses"] = "courses",
-        ["cyber-academy|My Progress"] = "progress",
     };
 
     // visible == null means no filtering: company admins and the SuperAdmin
@@ -187,7 +118,7 @@
         var controller = route["controller"]?.ToString();
         var action = route["action"]?.ToString();
 
-        if (!Same(module.Area, area)) return false;
+        if (!Same(item.Area ?? module.Area, area)) return false;
 
         if (Same(item.Controller, controller))
         {
@@ -204,11 +135,10 @@
     var visible = ViewData["VisibleAreas"] as HashSet<string>;
 }
 
-<div class="sidebar-section-label">Your Modules</div>
 
 @if (!Model.Any(m => ModuleHasVisibleRow(visible, m.Key)))
 {
-    <div class="nav-empty">No modules enabled yet</div>
+    <div class="nav-empty">No workspace features are enabled yet</div>
 }
 
 @foreach (var module in Model.Where(m => ModuleHasVisibleRow(visible, m.Key)))
@@ -217,53 +147,77 @@
     var tone = nav?.Tone ?? "slate";
     var moduleIcon = nav?.Icon ?? "bi-grid-fill";
     var moduleActive = nav != null && nav.Groups.Any(g => g.Items.Any(i => IsCurrent(nav!, i)));
-    var moduleLabel = string.Equals(module.Key, "boma", StringComparison.OrdinalIgnoreCase)
-        ? "Boma Fiti"
-        : module.Name;
-
-    <details class="sidebar-module-group @("tone-" + tone)" open="@moduleActive">
-        <summary class="sidebar-link @(moduleActive ? "active" : "")">
-            <i class="bi @moduleIcon"></i> @moduleLabel
-            <i class="bi bi-chevron-down sidebar-module-chevron"></i>
-        </summary>
-        <div class="sidebar-submenu nav-tree">
-            @if (nav == null)
+    @if (module.Key.Equals("boma", StringComparison.OrdinalIgnoreCase) && nav != null)
+    {
+        <div class="sidebar-submenu nav-tree property-workspace-nav" style="margin:0 0 12px;padding:4px 0 6px 0;">
+            @foreach (var group in nav.Groups.Where(g => g.Items.Any(i => CanSee(visible, module.Key, i))))
             {
-                <span class="nav-empty">Coming soon</span>
-            }
-            else
-            {
-                foreach (var group in nav.Groups.Where(g => g.Items.Any(i => CanSee(visible, module.Key, i))))
-                {
-                    <div class="nav-group @("tone-" + group.Tone)">
-                        @if (!string.IsNullOrEmpty(group.Label))
+                <div class="nav-group @("tone-" + group.Tone)">
+                    @if (!string.IsNullOrEmpty(group.Label))
+                    {
+                        <div class="nav-group-label">@group.Label</div>
+                    }
+                    @foreach (var item in group.Items.Where(i => CanSee(visible, module.Key, i)))
+                    {
+                        if (item.Controller != null)
                         {
-                            <div class="nav-group-label">@group.Label</div>
+                            var current = IsCurrent(nav, item);
+                            <a asp-area="@(item.Area ?? nav.Area)" asp-controller="@item.Controller" asp-action="@LinkAction(item)"
+                               class="nav-item @(current ? "active" : "")" aria-current="@(current ? "page" : null)">
+                                <span class="nav-chip"><i class="bi @item.Icon"></i></span>
+                                <span class="nav-label">@item.Label</span>
+                            </a>
                         }
-                        @foreach (var item in group.Items.Where(i => CanSee(visible, module.Key, i)))
-                        {
-                            if (item.Controller != null)
-                            {
-                                var current = IsCurrent(nav, item);
-                                <a asp-area="@nav.Area" asp-controller="@item.Controller" asp-action="@LinkAction(item)"
-                                   class="nav-item @(current ? "active" : "")"
-                                   aria-current="@(current ? "page" : null)">
-                                    <span class="nav-chip"><i class="bi @item.Icon"></i></span>
-                                    <span class="nav-label">@item.Label</span>
-                                </a>
-                            }
-                            else
-                            {
-                                <span class="nav-item nav-item-soon" aria-disabled="true">
-                                    <span class="nav-chip"><i class="bi @item.Icon"></i></span>
-                                    <span class="nav-label">@item.Label</span>
-                                    <span class="badge-soon">Soon</span>
-                                </span>
-                            }
-                        }
-                    </div>
-                }
+                    }
+                </div>
             }
         </div>
-    </details>
+    }
+    else
+    {
+        <details class="sidebar-module-group @("tone-" + tone)" open="@moduleActive">
+            <summary class="sidebar-link @(moduleActive ? "active" : "")">
+                <i class="bi @moduleIcon"></i> @module.Name
+                <i class="bi bi-chevron-down sidebar-module-chevron"></i>
+            </summary>
+            <div class="sidebar-submenu nav-tree">
+                @if (nav == null)
+                {
+                    <span class="nav-empty">Coming soon</span>
+                }
+                else
+                {
+                    foreach (var group in nav.Groups.Where(g => g.Items.Any(i => CanSee(visible, module.Key, i))))
+                    {
+                        <div class="nav-group @("tone-" + group.Tone)">
+                            @if (!string.IsNullOrEmpty(group.Label))
+                            {
+                                <div class="nav-group-label">@group.Label</div>
+                            }
+                            @foreach (var item in group.Items.Where(i => CanSee(visible, module.Key, i)))
+                            {
+                                if (item.Controller != null)
+                                {
+                                    var current = IsCurrent(nav, item);
+                                    <a asp-area="@(item.Area ?? nav.Area)" asp-controller="@item.Controller" asp-action="@LinkAction(item)"
+                                       class="nav-item @(current ? "active" : "")" aria-current="@(current ? "page" : null)">
+                                        <span class="nav-chip"><i class="bi @item.Icon"></i></span>
+                                        <span class="nav-label">@item.Label</span>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="nav-item nav-item-soon" aria-disabled="true">
+                                        <span class="nav-chip"><i class="bi @item.Icon"></i></span>
+                                        <span class="nav-label">@item.Label</span>
+                                        <span class="badge-soon">Soon</span>
+                                    </span>
+                                }
+                            }
+                        </div>
+                    }
+                }
+            </div>
+        </details>
+    }
 }

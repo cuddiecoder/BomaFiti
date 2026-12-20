@@ -51,17 +51,20 @@ namespace BomaFiti.Services.Sms
         private readonly IAdvantaSmsClient _gateway;
         private readonly IPlatformSettingsService _platformSettings;
         private readonly ILogger<SmsBalanceService> _logger;
+        private readonly CustomSmsGatewaySettingsProtector _customSettingsProtector;
 
         public SmsBalanceService(
             BomaPlatformDbContext db,
             IAdvantaSmsClient gateway,
             IPlatformSettingsService platformSettings,
-            ILogger<SmsBalanceService> logger)
+            ILogger<SmsBalanceService> logger,
+            CustomSmsGatewaySettingsProtector customSettingsProtector)
         {
             _db = db;
             _gateway = gateway;
             _platformSettings = platformSettings;
             _logger = logger;
+            _customSettingsProtector = customSettingsProtector;
         }
 
         public async Task<BalanceRefreshResult> RefreshParentBalanceAsync(
@@ -109,16 +112,14 @@ namespace BomaFiti.Services.Sms
                     "This company has no SMS account configured.");
             }
 
-            if (string.IsNullOrWhiteSpace(account.AdvantaApiKey) ||
-                string.IsNullOrWhiteSpace(account.AdvantaPartnerId))
+            if (string.Equals(account.SmsProvider, "Custom", StringComparison.OrdinalIgnoreCase) ? _customSettingsProtector.Unprotect(account.CustomSmsGatewaySettingsProtected) == null : string.IsNullOrWhiteSpace(account.AdvantaApiKey) || string.IsNullOrWhiteSpace(account.AdvantaPartnerId))
             {
                 return new BalanceRefreshResult(false, account.AdvantaReportedBalance,
                     account.AdvantaBalanceCheckedAtUtc,
                     "This company's Advanta credentials have not been configured yet.");
             }
 
-            var credentials = new AdvantaCredentials(account.AdvantaApiKey, account.AdvantaPartnerId,
-                account.AdvantaBaseUrl);
+            var credentials = SmsGatewayAccountCredentials.Create(account, _customSettingsProtector);
             var result = await _gateway.GetBalanceAsync(credentials, cancellationToken);
 
             if (!result.Success)

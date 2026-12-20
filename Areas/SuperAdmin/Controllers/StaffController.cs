@@ -12,26 +12,28 @@ using BomaFiti.Authorization;
 using BomaFiti.Data;
 using BomaFiti.Models;
 using BomaFiti.Services;
+using BomaFiti.Services.Sms;
 
 namespace BomaFiti.Areas.SuperAdmin.Controllers
 {
     /// <summary>
     /// Platform admins: Trustline staff who work under the SuperAdmin.
     ///
-    /// SuperAdmin only, and not delegable - a platform admin who could create
-    /// or re-permission other platform admins could promote themselves.
+    /// Platform admins can inspect the staff directory when granted Read;
+    /// only staff with Write may create accounts or change access.
     ///
     /// Staff are deactivated, never deleted. Every support visit in
     /// ImpersonationLog points at the person who made it, and deleting them
     /// would break that trail.
     /// </summary>
     [Area("SuperAdmin")]
-    [Authorize(Roles = AppRoles.SuperAdmin)]
+    [Authorize(Policy = "AreaAccess:account:staff")]
     public class StaffController : Controller
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly BomaPlatformDbContext _db;
         private readonly IPermissionMatrixService _matrix;
+        private readonly IPermissionService _permissions;
         private readonly IEmailSender _emailSender;
         private readonly IConfiguration _configuration;
 
@@ -39,12 +41,14 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
             UserManager<ApplicationUser> userManager,
             BomaPlatformDbContext db,
             IPermissionMatrixService matrix,
+            IPermissionService permissions,
             IEmailSender emailSender,
             IConfiguration configuration)
         {
             _userManager = userManager;
             _db = db;
             _matrix = matrix;
+            _permissions = permissions;
             _emailSender = emailSender;
             _configuration = configuration;
         }
@@ -59,6 +63,7 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         private static IReadOnlyList<PermissionModule> StaffModules() =>
             PermissionCatalogue.TenantModules
                 .Prepend(PermissionCatalogue.Console)
+                .Append(PermissionCatalogue.Account)
                 .Select(m => new PermissionModule(
                     m.Key, m.Label,
                     m.Areas.Where(a => !PermissionCatalogue.PlatformRestricted
@@ -66,8 +71,8 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
                 .Where(m => m.Areas.Count > 0)
                 .ToList();
 
-        // The default for a new platform admin: Read wherever an area offers
-        // it, Write nowhere. The SuperAdmin ticks Write deliberately.
+        // New platform admins can view companies and billing, and use
+        // platform communications. Everything else starts with no access.
         private static HashSet<string> DefaultGrants(IEnumerable<PermissionModule> modules)
         {
             var set = new HashSet<string>();
@@ -75,7 +80,10 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
             {
                 foreach (var a in m.Areas)
                 {
-                    if ((a.Offers & AccessLevels.Read) != 0) set.Add($"{m.Key}:{a.Key}:read");
+                    if (m.Key == PermissionCatalogue.ConsoleKey && a.Key is "overview" or "companies" or "billing")
+                        set.Add($"{m.Key}:{a.Key}:read");
+                    if (m.Key == PermissionCatalogue.ConsoleKey && a.Key == "communications")
+                        set.Add($"{m.Key}:{a.Key}:write");
                 }
             }
             return set;
@@ -96,6 +104,27 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
             }
 
             ViewBag.Matrix = new PermissionMatrixViewModel { Modules = modules, Granted = granted };
+        }
+
+        private async Task<bool> GrantsWithinCallerAccessAsync(IEnumerable<string>? posted)
+        {
+            if (User.IsInRole(AppRoles.SuperAdmin)) return true;
+
+            var requested = new HashSet<string>(posted ?? Enumerable.Empty<string>());
+            foreach (var module in StaffModules())
+            {
+                foreach (var area in module.Areas)
+                {
+                    var prefix = $"{module.Key}:{area.Key}:";
+                    if (requested.Contains(prefix + "read")
+                        && !await _permissions.HasAccessAsync(User, module.Key, area.Key, AccessLevels.Read))
+                        return false;
+                    if (requested.Contains(prefix + "write")
+                        && !await _permissions.HasAccessAsync(User, module.Key, area.Key, AccessLevels.Write))
+                        return false;
+                }
+            }
+            return true;
         }
 
         private async Task<int> GetBomaPlatformCompanyIdAsync()
@@ -146,6 +175,8 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
             }
 
             ViewBag.Summary = summary;
+            ViewBag.CanWriteStaff = await _permissions.HasAccessAsync(
+                User, PermissionCatalogue.AccountKey, "staff", AccessLevels.Write);
             ViewBag.LockedOutIds = admins
                 .Where(u => u.LockoutEnd != null && u.LockoutEnd > DateTimeOffset.UtcNow)
                 .Select(u => u.Id)
@@ -162,12 +193,26 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "AreaAccess:account:staff:write")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(StaffCreateViewModel model)
         {
             PrepareMatrix(model.Grants, useDefaults: false);
 
             if (!ModelState.IsValid) return View(model);
+
+            var normalizedPhone = PhoneNumberNormalizer.Normalize(model.PhoneNumber);
+            if (!normalizedPhone.IsValid)
+            {
+                ModelState.AddModelError(nameof(model.PhoneNumber), normalizedPhone.Error ?? "Enter a valid Kenyan mobile number.");
+                return View(model);
+            }
+
+            if (!await GrantsWithinCallerAccessAsync(model.Grants))
+            {
+                ModelState.AddModelError(string.Empty, "You can only grant access that you already have.");
+                return View(model);
+            }
 
             if (await _userManager.FindByEmailAsync(model.Email) != null)
             {
@@ -192,7 +237,8 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
                 UserName = model.Email,
                 Email = model.Email,
                 FullName = model.FullName,
-                PhoneNumber = model.PhoneNumber,
+                PhoneNumber = normalizedPhone.Normalized,
+                JobTitle = string.IsNullOrWhiteSpace(model.JobTitle) ? null : model.JobTitle.Trim(),
                 // Staff belong to Boma Fiti's own company, like the SuperAdmin.
                 CompanyId = trustlineId,
                 EmailConfirmed = true
@@ -237,6 +283,67 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
             return RedirectToAction(nameof(Credentials));
         }
 
+        [HttpGet]
+        [Authorize(Policy = "AreaAccess:account:staff:write")]
+        public async Task<IActionResult> Edit(string id)
+        {
+            var target = await FindStaffAsync(id);
+            if (target == null) return NotFound();
+
+            return View(new PlatformStaffEditViewModel
+            {
+                UserId = target.Id,
+                FullName = target.FullName,
+                Email = target.Email ?? string.Empty,
+                PhoneNumber = target.PhoneNumber,
+                JobTitle = target.JobTitle
+            });
+        }
+
+        [HttpPost]
+        [Authorize(Policy = "AreaAccess:account:staff:write")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(PlatformStaffEditViewModel model)
+        {
+            var target = await FindStaffAsync(model.UserId);
+            if (target == null) return NotFound();
+
+            var normalizedPhone = PhoneNumberNormalizer.Normalize(model.PhoneNumber);
+            if (!normalizedPhone.IsValid)
+                ModelState.AddModelError(nameof(model.PhoneNumber), normalizedPhone.Error ?? "Enter a valid Kenyan mobile number.");
+
+            if (!string.Equals(target.Email, model.Email, StringComparison.OrdinalIgnoreCase))
+            {
+                var existing = await _userManager.FindByEmailAsync(model.Email);
+                if (existing != null && existing.Id != target.Id)
+                    ModelState.AddModelError(nameof(model.Email), "A user with that email already exists.");
+            }
+
+            if (!ModelState.IsValid) return View(model);
+
+            target.FullName = model.FullName.Trim();
+            target.JobTitle = string.IsNullOrWhiteSpace(model.JobTitle) ? null : model.JobTitle.Trim();
+            target.PhoneNumber = normalizedPhone.Normalized;
+            if (!string.Equals(target.Email, model.Email, StringComparison.OrdinalIgnoreCase))
+            {
+                target.Email = model.Email.Trim();
+                target.UserName = target.Email;
+                target.NormalizedEmail = target.Email.ToUpperInvariant();
+                target.NormalizedUserName = target.Email.ToUpperInvariant();
+            }
+
+            var update = await _userManager.UpdateAsync(target);
+            if (!update.Succeeded)
+            {
+                foreach (var error in update.Errors) ModelState.AddModelError(string.Empty, error.Description);
+                return View(model);
+            }
+
+            TempData["StatusMessage"] = $"Updated contact details for {target.FullName}.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [Authorize(Policy = "AreaAccess:account:staff:write")]
         public IActionResult Credentials()
         {
             if (TempData.Peek("StaffEmail") == null)
@@ -247,6 +354,7 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = "AreaAccess:account:staff:write")]
         public async Task<IActionResult> Access(string id)
         {
             var target = await FindStaffAsync(id);
@@ -262,11 +370,23 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "AreaAccess:account:staff:write")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Access(StaffAccessViewModel model)
         {
             var target = await FindStaffAsync(model.UserId);
             if (target == null) return NotFound();
+
+            var currentUser = await _userManager.GetUserAsync(User);
+            if (target.Id == currentUser?.Id && !User.IsInRole(AppRoles.SuperAdmin))
+                return Forbid();
+            if (!await GrantsWithinCallerAccessAsync(model.Grants))
+            {
+                PrepareMatrix(model.Grants, useDefaults: false);
+                ModelState.AddModelError(string.Empty, "You can only grant access that you already have.");
+                model.FullName = target.FullName;
+                return View(model);
+            }
 
             var changedBy = await _userManager.GetUserAsync(User);
 
@@ -278,6 +398,7 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "AreaAccess:account:staff:write")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(string id)
         {
@@ -311,6 +432,7 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "AreaAccess:account:staff:write")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Deactivate(string id)
         {
@@ -330,6 +452,7 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "AreaAccess:account:staff:write")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Reactivate(string id)
         {

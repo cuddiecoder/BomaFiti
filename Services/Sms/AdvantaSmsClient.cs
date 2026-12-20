@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -86,8 +86,8 @@ namespace BomaFiti.Services.Sms
             if (_settings.UseSandbox)
             {
                 _logger.LogWarning(
-                    "ADVANTA SANDBOX - no SMS actually sent. Sender: {SenderId} | Recipients: {Count} | Message: {Message}",
-                    senderId, mobiles.Count, message);
+                    "ADVANTA SANDBOX - no SMS actually sent. Sender: {SenderId} | Recipients: {Count}",
+                    senderId, mobiles.Count);
 
                 var sandboxResults = mobiles
                     .Select(m => new AdvantaRecipientResult(
@@ -96,6 +96,11 @@ namespace BomaFiti.Services.Sms
                     .ToList();
 
                 return new AdvantaSendResult(true, sandboxResults, null, "sandbox");
+            }
+
+            if (IsCustomProvider(credentials.Provider))
+            {
+                return await SendCustomProviderAsync(credentials, senderId, mobiles, message, null, scheduledFor, cancellationToken);
             }
 
             if (string.IsNullOrWhiteSpace(credentials.ApiKey) || string.IsNullOrWhiteSpace(credentials.PartnerId))
@@ -171,6 +176,12 @@ namespace BomaFiti.Services.Sms
                 return new AdvantaSendResult(true, sandboxResults, null, "sandbox");
             }
 
+            if (IsCustomProvider(credentials.Provider))
+            {
+                return await SendCustomProviderAsync(credentials, senderId,
+                    messages.Select(m => m.Mobile).ToList(), null, messages, null, cancellationToken);
+            }
+
             if (string.IsNullOrWhiteSpace(credentials.ApiKey) || string.IsNullOrWhiteSpace(credentials.PartnerId))
             {
                 return SendFail("This company's Advanta credentials are not configured.");
@@ -228,6 +239,11 @@ namespace BomaFiti.Services.Sms
                 // number, so a sandbox balance is never mistaken for a real one
                 // during reconciliation.
                 return new AdvantaBalanceResult(true, 9999m, "SANDBOX", null);
+            }
+
+            if (IsCustomProvider(credentials.Provider))
+            {
+                return await GetCustomProviderBalanceAsync(credentials, cancellationToken);
             }
 
             if (string.IsNullOrWhiteSpace(credentials.ApiKey) || string.IsNullOrWhiteSpace(credentials.PartnerId))
@@ -309,6 +325,12 @@ namespace BomaFiti.Services.Sms
             {
                 return new AdvantaDeliveryReport(true, messageId, "DeliveredToTerminal",
                     32, null, DateTime.UtcNow, null);
+            }
+
+            if (IsCustomProvider(credentials.Provider))
+            {
+                return new AdvantaDeliveryReport(false, messageId, null, null, null, null,
+                    "Delivery report polling is not configured for this custom SMS provider.");
             }
 
             if (string.IsNullOrWhiteSpace(credentials.ApiKey) || string.IsNullOrWhiteSpace(credentials.PartnerId))
@@ -486,22 +508,301 @@ namespace BomaFiti.Services.Sms
         /// failures into a plain error string. Keeping this in one place means
         /// timeout and network handling is identical across all endpoints.
         /// </summary>
+        private static bool IsCustomProvider(string? provider) =>
+            string.Equals(provider, "Custom", StringComparison.OrdinalIgnoreCase);
+
+        private async Task<AdvantaSendResult> SendCustomProviderAsync(
+            AdvantaCredentials credentials,
+            string senderId,
+            IReadOnlyList<string> recipients,
+            string? message,
+            IReadOnlyList<AdvantaBulkMessage>? personalizedMessages,
+            DateTime? scheduledFor,
+            CancellationToken cancellationToken)
+        {
+            var settings = credentials.CustomSettings;
+            if (settings == null) return SendFail("Custom SMS gateway settings are missing or could not be decrypted.");
+            if (recipients.Count == 0) return SendFail("No recipients supplied.");
+
+            var content = settings.Footer is { Length: > 0 } footer
+                ? (message == null ? null : message + Environment.NewLine + footer)
+                : message;
+            var messages = personalizedMessages?.Select(m => new
+            {
+                recipient = m.Mobile,
+                message = settings.Footer is { Length: > 0 } f ? m.Message + Environment.NewLine + f : m.Message,
+                clientSmsId = m.ClientSmsId
+            }).ToList();
+            var context = new CustomSmsRequestContext(senderId, recipients, content, messages, scheduledFor);
+            var request = await SendCustomRequestAsync(settings, false, context, cancellationToken);
+            if (!request.Success)
+                return SendFail(request.Error ?? "Custom SMS gateway request failed.", request.Raw);
+
+            if (!string.IsNullOrWhiteSpace(settings.SendSuccessJsonPath))
+            {
+                if (!TryReadJsonPath(request.Raw ?? string.Empty, settings.SendSuccessJsonPath!, out var successValue))
+                    return SendFail("Custom gateway response did not contain the configured success field.", request.Raw);
+                var actual = JsonElementText(successValue);
+                if (!string.Equals(actual, settings.SendSuccessValue ?? "true", StringComparison.OrdinalIgnoreCase))
+                    return SendFail($"Custom gateway rejected the send: {actual}", request.Raw);
+            }
+
+            string? messageId = null;
+            if (!string.IsNullOrWhiteSpace(settings.MessageIdJsonPath) &&
+                TryReadJsonPath(request.Raw ?? string.Empty, settings.MessageIdJsonPath!, out var idValue))
+                messageId = JsonElementText(idValue);
+
+            var results = recipients.Select(m => new AdvantaRecipientResult(
+                m, true, SuccessResponseCode, "Accepted by custom gateway", messageId, null)).ToList();
+            return new AdvantaSendResult(true, results, null, request.Raw);
+        }
+
+        private async Task<AdvantaBalanceResult> GetCustomProviderBalanceAsync(
+            AdvantaCredentials credentials, CancellationToken cancellationToken)
+        {
+            var settings = credentials.CustomSettings;
+            if (settings == null)
+                return new AdvantaBalanceResult(false, null, null, "Custom SMS gateway settings are missing or could not be decrypted.");
+            if (string.IsNullOrWhiteSpace(settings.BalanceEndpoint))
+                return new AdvantaBalanceResult(false, null, null, "Configure a balance endpoint for the custom SMS provider.");
+
+            var request = await SendCustomRequestAsync(settings, true, null, cancellationToken);
+            if (!request.Success)
+                return new AdvantaBalanceResult(false, null, null, request.Error);
+            if (!TryReadJsonPath(request.Raw ?? string.Empty, settings.BalanceValueJsonPath, out var value))
+                return new AdvantaBalanceResult(false, null, null,
+                    $"Balance response did not contain the configured field '{settings.BalanceValueJsonPath}'.");
+
+            var raw = JsonElementText(value);
+            if (!decimal.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out var balance))
+                return new AdvantaBalanceResult(false, null, null, "The configured balance response field was not numeric.");
+            return new AdvantaBalanceResult(true, balance, null, null);
+        }
+
+        private async Task<(bool Success, string? Raw, string? Error)> SendCustomRequestAsync(
+            CustomSmsGatewaySettings settings,
+            bool balanceRequest,
+            CustomSmsRequestContext? context,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                if (!Uri.TryCreate(settings.BaseUrl, UriKind.Absolute, out var baseUri) ||
+                    baseUri.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(baseUri.Host) ||
+                    !string.IsNullOrEmpty(baseUri.UserInfo))
+                    return (false, null, "Custom provider Base URL must be a complete HTTPS URL without embedded credentials.");
+
+                var endpoint = balanceRequest ? settings.BalanceEndpoint : settings.SendEndpoint;
+                var methodText = (balanceRequest ? settings.BalanceMethod : settings.SendMethod).Trim().ToUpperInvariant();
+                var method = methodText switch
+                {
+                    "GET" => HttpMethod.Get,
+                    "POST" => HttpMethod.Post,
+                    "PUT" => HttpMethod.Put,
+                    "PATCH" => HttpMethod.Patch,
+                    _ => null
+                };
+                if (method == null) return (false, null, "Custom provider method must be GET, POST, PUT, or PATCH.");
+                if (string.IsNullOrWhiteSpace(endpoint)) return (false, null, "Configure the custom provider endpoint.");
+
+                var endpointUri = new Uri(baseUri.ToString().TrimEnd('/') + "/" + endpoint.TrimStart('/'));
+                var parametersJson = balanceRequest ? settings.BalanceParametersJson : settings.SendParametersJson;
+                var parameters = RenderParameters(parametersJson, settings, context);
+                var uriBuilder = new UriBuilder(endpointUri);
+                var query = string.Join("&", parameters.Select(p =>
+                    Uri.EscapeDataString(p.Key) + "=" + Uri.EscapeDataString(p.Value)));
+                if (!string.IsNullOrEmpty(query))
+                    uriBuilder.Query = string.IsNullOrEmpty(uriBuilder.Query) ? query : uriBuilder.Query.TrimStart('?') + "&" + query;
+
+                using var request = new HttpRequestMessage(method, uriBuilder.Uri);
+                AddCustomAuthentication(request, settings);
+                foreach (var header in settings.Headers.Where(h => !string.IsNullOrWhiteSpace(h.Name) &&
+                    (!balanceRequest || h.IncludeInBalance)))
+                {
+                    var value = RenderHeaderValue(header.Value, settings);
+                    if (!request.Headers.TryAddWithoutValidation(header.Name.Trim(), value) && request.Content != null)
+                        request.Content.Headers.TryAddWithoutValidation(header.Name.Trim(), value);
+                }
+
+                if (method != HttpMethod.Get)
+                {
+                    var template = balanceRequest ? settings.BalanceRequestBodyJson : settings.SendRequestBodyJson;
+                    var rendered = RenderBody(template, settings, context);
+                    using var parsed = JsonDocument.Parse(rendered);
+                    request.Content = new StringContent(rendered, Encoding.UTF8, "application/json");
+                }
+
+                using var response = await _httpClient.SendAsync(request, cancellationToken);
+                var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var detail = TryExtractCustomError(raw);
+                    return (false, raw, detail == null
+                        ? $"Custom SMS gateway returned HTTP {(int)response.StatusCode}."
+                        : $"Custom SMS gateway returned HTTP {(int)response.StatusCode}: {detail}");
+                }
+                return (true, raw, null);
+            }
+            catch (JsonException)
+            {
+                return (false, null, "Custom gateway request or response settings contain invalid JSON.");
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return (false, null, "Custom SMS gateway did not respond in time.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Custom SMS gateway request failed.");
+                return (false, null, $"Could not reach the custom SMS gateway: {ex.Message}");
+            }
+        }
+
+        private static Dictionary<string, string> RenderParameters(
+            string json, CustomSmsGatewaySettings settings, CustomSmsRequestContext? context)
+        {
+            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new JsonException("Parameters must be a JSON object.");
+            var result = new Dictionary<string, string>();
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                var value = property.Value.ValueKind == JsonValueKind.String
+                    ? property.Value.GetString() ?? string.Empty
+                    : property.Value.GetRawText();
+                result[property.Name] = RenderPlainText(value, settings, context);
+            }
+            return result;
+        }
+
+        private static string RenderBody(string template, CustomSmsGatewaySettings settings, CustomSmsRequestContext? context)
+        {
+            if (string.IsNullOrWhiteSpace(template)) return "{}";
+            var recipients = context?.Recipients ?? Array.Empty<string>();
+            var encodedMessages = context?.Messages == null ? "[]" : JsonSerializer.Serialize(context.Messages);
+            var body = template
+                .Replace("{{message}}", JsonSerializer.Serialize(context?.Message ?? string.Empty), StringComparison.Ordinal)
+                .Replace("{{recipient}}", JsonSerializer.Serialize(string.Join(",", recipients)), StringComparison.Ordinal)
+                .Replace("{{recipients}}", JsonSerializer.Serialize(recipients), StringComparison.Ordinal)
+                .Replace("{{messages}}", encodedMessages, StringComparison.Ordinal)
+                .Replace("{{senderId}}", JsonSerializer.Serialize(context?.SenderId ?? string.Empty), StringComparison.Ordinal)
+                .Replace("{{footer}}", JsonSerializer.Serialize(settings.Footer ?? string.Empty), StringComparison.Ordinal)
+                .Replace("{{scheduledFor}}", JsonSerializer.Serialize(context?.ScheduledFor?.ToString("O") ?? string.Empty), StringComparison.Ordinal)
+                .Replace("{{apiKey}}", JsonSerializer.Serialize(settings.AuthenticationValue ?? string.Empty), StringComparison.Ordinal);
+            return body;
+        }
+
+        private static string RenderPlainText(string value, CustomSmsGatewaySettings settings, CustomSmsRequestContext? context)
+        {
+            var recipients = context?.Recipients ?? Array.Empty<string>();
+            var messages = context?.Messages == null ? "[]" : JsonSerializer.Serialize(context.Messages);
+            return value
+                .Replace("{{message}}", context?.Message ?? string.Empty, StringComparison.Ordinal)
+                .Replace("{{recipient}}", string.Join(",", recipients), StringComparison.Ordinal)
+                .Replace("{{recipients}}", JsonSerializer.Serialize(recipients), StringComparison.Ordinal)
+                .Replace("{{messages}}", messages, StringComparison.Ordinal)
+                .Replace("{{senderId}}", context?.SenderId ?? string.Empty, StringComparison.Ordinal)
+                .Replace("{{footer}}", settings.Footer ?? string.Empty, StringComparison.Ordinal)
+                .Replace("{{scheduledFor}}", context?.ScheduledFor?.ToString("O") ?? string.Empty, StringComparison.Ordinal)
+                .Replace("{{apiKey}}", settings.AuthenticationValue ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        private static string RenderHeaderValue(string value, CustomSmsGatewaySettings settings) =>
+            value.Replace("{{apiKey}}", settings.AuthenticationValue ?? string.Empty, StringComparison.Ordinal)
+                .Replace("{{token}}", settings.AuthenticationValue ?? string.Empty, StringComparison.Ordinal);
+
+        private static void AddCustomAuthentication(HttpRequestMessage request, CustomSmsGatewaySettings settings)
+        {
+            if (string.IsNullOrWhiteSpace(settings.AuthenticationValue)) return;
+            switch (settings.AuthenticationType)
+            {
+                case "Bearer":
+                    request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", settings.AuthenticationValue);
+                    break;
+                case "Basic":
+                    request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic",
+                        Convert.ToBase64String(Encoding.UTF8.GetBytes(settings.AuthenticationValue)));
+                    break;
+                case "ApiKey":
+                    request.Headers.TryAddWithoutValidation(
+                        string.IsNullOrWhiteSpace(settings.AuthenticationHeaderName) ? "X-Api-Key" : settings.AuthenticationHeaderName,
+                        settings.AuthenticationValue);
+                    break;
+            }
+        }
+
+        private static bool TryReadJsonPath(string json, string path, out JsonElement value)
+        {
+            value = default;
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            try
+            {
+                using var document = JsonDocument.Parse(json);
+                var current = document.RootElement;
+                foreach (var segment in path.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var name = segment;
+                    var index = -1;
+                    var bracket = segment.IndexOf('[');
+                    if (bracket >= 0 && segment.EndsWith(']'))
+                    {
+                        name = segment[..bracket];
+                        if (!int.TryParse(segment[(bracket + 1)..^1], out index)) return false;
+                    }
+                    if (name.Length > 0)
+                    {
+                        if (current.ValueKind != JsonValueKind.Object || !current.TryGetProperty(name, out current)) return false;
+                    }
+                    if (index >= 0)
+                    {
+                        if (current.ValueKind != JsonValueKind.Array || index >= current.GetArrayLength()) return false;
+                        current = current[index];
+                    }
+                }
+                value = current;
+                return true;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+        private static string JsonElementText(JsonElement value) => value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString() ?? string.Empty,
+            JsonValueKind.Null => string.Empty,
+            _ => value.GetRawText()
+        };
+
+        private static string? TryExtractCustomError(string body)
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(body);
+                if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+                foreach (var key in new[] { "error", "message", "response-description", "detail" })
+                    if (document.RootElement.TryGetProperty(key, out var value)) return JsonElementText(value);
+            }
+            catch (JsonException) { }
+            return null;
+        }
+
+        private sealed record CustomSmsRequestContext(
+            string SenderId, IReadOnlyList<string> Recipients, string? Message,
+            object? Messages, DateTime? ScheduledFor);
         private async Task<(bool Success, string? Raw, string? Error)> PostAsync(
             string endpoint, Dictionary<string, object> payload, string? baseUrl,
             CancellationToken cancellationToken)
         {
-            // Company-specific gateway URLs override the platform default. This
-            // keeps existing accounts working when they have credentials but no
-            // per-company URL configured yet.
-            var effectiveBaseUrl = string.IsNullOrWhiteSpace(baseUrl)
-                ? _settings.BaseUrl
-                : baseUrl;
-
-            if (!Uri.TryCreate(effectiveBaseUrl, UriKind.Absolute, out var baseUri) ||
-                (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
+            // Every request uses the URL carried by the exact account whose
+            // credentials are being sent. Never borrow the platform owner's
+            // URL for a landlord account.
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri) ||
+                baseUri.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(baseUri.Host) ||
+                !string.IsNullOrEmpty(baseUri.UserInfo))
             {
                 return (false, null,
-                    "The Advanta base URL is missing or invalid. Set a gateway URL for this company or configure the platform default.");
+                    "This account's Advanta base URL is missing or invalid. Set the gateway URL in this account's SMS Provider Settings.");
             }
 
             var url = new Uri(baseUri.ToString().TrimEnd('/') + $"/api/services/{endpoint}");
@@ -516,9 +817,19 @@ namespace BomaFiti.Services.Sms
                 if (!response.IsSuccessStatusCode)
                 {
                     _logger.LogError(
-                        "Advanta {Endpoint} returned HTTP {Status}. Body: {Body}",
-                        endpoint, response.StatusCode, body);
-                    return (false, body, $"Gateway returned HTTP {(int)response.StatusCode}.");
+                        "Advanta {Endpoint} returned HTTP {Status}.",
+                        endpoint, response.StatusCode);
+                    var error = response.StatusCode switch
+                    {
+                        System.Net.HttpStatusCode.Unauthorized =>
+                            "Gateway returned HTTP 401 Unauthorized. Check that this is the Advanta API Key (not an App Key), the Partner ID matches that key, the account has an active user, and any configured IP allowlist permits this server." +
+                            FormatSafeProviderDetail(body, payload),
+                        System.Net.HttpStatusCode.Forbidden =>
+                            "Gateway returned HTTP 403 Forbidden. Check API access and any IP allowlist configured for this Advanta account." +
+                            FormatSafeProviderDetail(body, payload),
+                        _ => $"Gateway returned HTTP {(int)response.StatusCode}."
+                    };
+                    return (false, body, error);
                 }
 
                 return (true, body, null);
@@ -535,6 +846,30 @@ namespace BomaFiti.Services.Sms
                 _logger.LogError(ex, "Advanta {Endpoint} request failed.", endpoint);
                 return (false, null, $"Could not reach the SMS gateway: {ex.Message}");
             }
+        }
+
+        private static string FormatSafeProviderDetail(string body, Dictionary<string, object> request)
+        {
+            if (string.IsNullOrWhiteSpace(body)) return string.Empty;
+            try
+            {
+                using var document = JsonDocument.Parse(body);
+                var root = document.RootElement;
+                foreach (var name in new[] { "response-description", "message", "error_description", "error", "detail", "title" })
+                {
+                    if (!root.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String) continue;
+                    var detail = value.GetString()?.Trim();
+                    if (string.IsNullOrWhiteSpace(detail)) continue;
+                    foreach (var secretName in new[] { "apikey", "partnerID" })
+                    {
+                        if (request.TryGetValue(secretName, out var secret) && secret is string text && !string.IsNullOrEmpty(text))
+                            detail = detail.Replace(text, "[redacted]", StringComparison.OrdinalIgnoreCase);
+                    }
+                    return $" Provider detail: {detail[..Math.Min(detail.Length, 240)]}";
+                }
+            }
+            catch (JsonException) { }
+            return string.Empty;
         }
 
         /// <summary>

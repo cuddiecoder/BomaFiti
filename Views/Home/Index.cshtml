@@ -1,8 +1,12 @@
-﻿@{
-    ViewData["Title"] = "Boma Fiti Property Management";
+@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Property Management Software in Kenya | Boma Fiti";
     ViewData["Description"] = "Manage rental properties, units, tenants, leases, rent invoices, payments, M-Pesa reconciliation, water billing and arrears from one Kenyan property management platform.";
+    var publicSiteUrl = (Configuration["SiteBaseUrl"] ?? "https://boma.trustlinecyber.co.ke" ).TrimEnd('/') + "/";
+    var publicLogoUrl = (Configuration["SiteBaseUrl"] ?? "https://boma.trustlinecyber.co.ke" ).TrimEnd('/') + "/images/boma-fiti-logo.png";
 }
 
+@section Head {
 <script type="application/ld+json">
 {
   "@@context": "https://schema.org",
@@ -16,13 +20,29 @@
 }
 </script>
 
+<script type="application/ld+json">
+{
+  "@@context": "https://schema.org",
+  "@@type": "WebSite",
+  "name": "Boma Fiti",
+  "url": "@publicSiteUrl",
+  "publisher": {
+    "@@type": "Organization",
+  "name": "Trustline Cyber and Cloud Group",
+    "url": "https://trustlinecyber.co.ke/",
+    "logo": "@publicLogoUrl"
+  }
+}
+</script>
+}
+
 <!--==========================================================
 PHOTO SLOTS. Every picture on this page is an illustration by
 default. To use a real photograph, save a file at one of these
 paths and it appears over the illustration automatically (no code
 change). If the file is missing, the illustration stays.
 
-  /wwwroot/images/boma-fiti/hero.jpg          (about 1280 x 920)
+  /wwwroot/images/boma-fiti/hero.png          (about 1280 x 920)
   /wwwroot/images/boma-fiti/bedsitters.jpg    (about 960 x 600)
   /wwwroot/images/boma-fiti/apartments.jpg
   /wwwroot/images/boma-fiti/maisonettes.jpg
@@ -49,8 +69,10 @@ lifts, a matatu drives past and rent payments float up.
       <h1 class="bf-rise" style="--d:.1s">One property platform for <span>rent, people and operations.</span></h1>
       <p class="bf-lead bf-rise" style="--d:.2s">
         Manage properties, units, tenants, leases, rent invoices, payments and
-        water billing in one place. Boma Fiti is built for Kenyan landlords and
-        property teams, from a single building to a multi-property portfolio.
+        water billing in one place. Configure monthly rent, water, service and
+        parking charges by tenant, unit, block or property, then track the portfolio
+        from one workspace. Boma Fiti is built for Kenyan property teams, from a
+        single building to a multi-property portfolio.
         The BomaFiti platform owner onboards landlord companies; each company
         manages its own properties, staff and renters.
       </p>
@@ -66,10 +88,6 @@ lifts, a matatu drives past and rent payments float up.
     </div>
 
     <div class="bf-scene-wrap bf-rise" style="--d:.25s">
-
-      <div class="bf-float f1"><i class="bi bi-droplet-half"></i> Reading recorded</div>
-      <div class="bf-float f2"><i class="bi bi-flag-fill"></i> Held for review</div>
-
       <div class="bf-art bf-scene" id="bf-scene">
         <svg viewBox="0 0 640 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
@@ -183,7 +201,7 @@ lifts, a matatu drives past and rent payments float up.
             <ellipse cx="630" cy="334" rx="40" ry="10" fill="#166534"/>
           </g>
         </svg>
-        <img class="bf-photo" src="/images/boma-fiti/hero.jpg" alt="Apartment estate in Kenya" onerror="this.remove()" />
+        <img class="bf-photo" src="/images/boma-fiti/hero1.png" alt="Apartment estate in Kenya" onerror="this.remove()" />
       </div>
 
       <ul class="bf-feed" id="bf-feed"></ul>
@@ -408,7 +426,7 @@ WHAT BOMA FITI DOES: tabbed showcase, auto-advances, pauses on hover.
       <div class="bf-tablist" role="tablist">
         <button class="bf-tab active" role="tab" aria-selected="true" type="button">
           <span class="bf-tab-icon"><i class="bi bi-buildings-fill"></i></span>
-          <span><b>Properties &amp; units</b><span class="bf-tab-desc">Set up properties, unit types with default rents, and every unit once.</span></span>
+          <span><b>Properties &amp; units</b><span class="bf-tab-desc">Set property types, locations, blocks, unit types, images, and occupancy in one portfolio.</span></span>
         </button>
         <button class="bf-tab" role="tab" aria-selected="false" type="button">
           <span class="bf-tab-icon"><i class="bi bi-droplet-half"></i></span>
@@ -416,7 +434,7 @@ WHAT BOMA FITI DOES: tabbed showcase, auto-advances, pauses on hover.
         </button>
         <button class="bf-tab" role="tab" aria-selected="false" type="button">
           <span class="bf-tab-icon"><i class="bi bi-file-earmark-text-fill"></i></span>
-          <span><b>Leases &amp; charges</b><span class="bf-tab-desc">Recurring charges per lease, bulk-add, and one-off mid-month charges.</span></span>
+          <span><b>Leases &amp; charges</b><span class="bf-tab-desc">Choose rent, metered water, and recurring charges by lease; block and property defaults can be overridden per tenant.</span></span>
         </button>
         <button class="bf-tab" role="tab" aria-selected="false" type="button">
           <span class="bf-tab-icon"><i class="bi bi-safe-fill"></i></span>
@@ -480,6 +498,21 @@ WHAT BOMA FITI DOES: tabbed showcase, auto-advances, pauses on hover.
       </div>
     </div>
 
+  </div>
+</section>
+
+<section class="bf-product-links-section">
+  <div class="container">
+    <div class="bf-product-links-heading">
+      <div><span class="bf-pill"><i class="bi bi-grid-1x2"></i> Explore Boma Fiti</span><h2>One platform. <span>Connected property workflows.</span></h2></div>
+      <p>Go deeper on the tools your property team uses to manage buildings, bills, water and everyday operations.</p>
+    </div>
+    <div class="bf-product-links-grid">
+      <a href="/property-management-software"><i class="bi bi-buildings"></i><b>Property management</b><span>Properties, blocks, units, occupancy and tenancy records.</span><em>Explore portfolio management <i class="bi bi-arrow-right"></i></em></a>
+      <a href="/rental-billing"><i class="bi bi-receipt"></i><b>Rent and recurring billing</b><span>Rent, service charge, parking and other tenant-specific charges.</span><em>Explore rental billing <i class="bi bi-arrow-right"></i></em></a>
+      <a href="/water-billing"><i class="bi bi-droplet-half"></i><b>Water billing</b><span>Meter readings, dated rates, usage calculations and review.</span><em>Explore water billing <i class="bi bi-arrow-right"></i></em></a>
+      <a href="/property-operations"><i class="bi bi-tools"></i><b>Property operations</b><span>Maintenance, team assignments, expense approvals and access.</span><em>Explore operations <i class="bi bi-arrow-right"></i></em></a>
+    </div>
   </div>
 </section>
 
@@ -659,32 +692,32 @@ FAQ
     <div class="bf-faq">
 
       <div class="bf-faq-item" data-aos="fade-up">
-        <button class="bf-faq-q" type="button">Who is Boma Fiti for? <i class="bi bi-plus-lg"></i></button>
+        <button class="bf-faq-q" type="button" aria-expanded="false">Who is Boma Fiti for? <i class="bi bi-plus-lg" aria-hidden="true"></i></button>
         <div class="bf-faq-body"><div><p>Landlords, caretakers, property managers and managing agents who bill rent, water and other charges across many units and want one record instead of spreadsheets.</p></div></div>
       </div>
 
       <div class="bf-faq-item" data-aos="fade-up">
-        <button class="bf-faq-q" type="button">Can tenants sign in too? <i class="bi bi-plus-lg"></i></button>
+        <button class="bf-faq-q" type="button" aria-expanded="false">Can tenants sign in too? <i class="bi bi-plus-lg" aria-hidden="true"></i></button>
         <div class="bf-faq-body"><div><p>Yes. A property owner can invite a tenant to a separate account portal. Tenants sign in through the same Boma Fiti login page and see their own tenancy invoices and payment history.</p></div></div>
       </div>
 
       <div class="bf-faq-item" data-aos="fade-up">
-        <button class="bf-faq-q" type="button">How does the water billing work? <i class="bi bi-plus-lg"></i></button>
+        <button class="bf-faq-q" type="button" aria-expanded="false">How does the water billing work? <i class="bi bi-plus-lg" aria-hidden="true"></i></button>
         <div class="bf-faq-body"><div><p>Each unit has a meter. You enter the month's readings in one grid per property, and Boma Fiti works out the units used, applies the current water rate and shows the charge as you type. The first reading for a unit is its opening reading and is not charged.</p></div></div>
       </div>
 
       <div class="bf-faq-item" data-aos="fade-up">
-        <button class="bf-faq-q" type="button">Can charges differ between tenants? <i class="bi bi-plus-lg"></i></button>
+        <button class="bf-faq-q" type="button" aria-expanded="false">Can charges differ between tenants? <i class="bi bi-plus-lg" aria-hidden="true"></i></button>
         <div class="bf-faq-body"><div><p>Yes. Charge types such as garbage or security are assigned to individual leases or added to many leases at once, and one-off mid-month charges can be added at any time.</p></div></div>
       </div>
 
       <div class="bf-faq-item" data-aos="fade-up">
-        <button class="bf-faq-q" type="button">How does a deposit refund work? <i class="bi bi-plus-lg"></i></button>
+        <button class="bf-faq-q" type="button" aria-expanded="false">How does a deposit refund work? <i class="bi bi-plus-lg" aria-hidden="true"></i></button>
         <div class="bf-faq-body"><div><p>Deductions are recorded against the deposit as fixed amounts or percentages. Boma Fiti shows the refundable balance, and if deductions exceed the deposit it shows how much the tenant owes. The refund is finalized only after the amount is typed to confirm.</p></div></div>
       </div>
 
       <div class="bf-faq-item" data-aos="fade-up">
-        <button class="bf-faq-q" type="button">Is Boma Fiti the same as the Digital Water Billing System? <i class="bi bi-plus-lg"></i></button>
+        <button class="bf-faq-q" type="button" aria-expanded="false">Is Boma Fiti the same as the Digital Water Billing System? <i class="bi bi-plus-lg" aria-hidden="true"></i></button>
         <div class="bf-faq-body"><div><p>No. Boma Fiti manages properties, tenants and leases, with water billing inside them. The Digital Water Billing System is a standalone post-paid billing system with its own site. <a href="https://water.trustlinecyber.co.ke" target="_blank" rel="noopener noreferrer">Visit it here</a>.</p></div></div>
       </div>
 
@@ -703,11 +736,11 @@ CLOSING CTA
       <div>
         <h2>See Boma Fiti on your own properties.</h2>
       <p>Access to Boma Fiti is invite only. Contact our team to arrange an introduction and account.</p>
-      <a class="btn btn-accent" href="mailto:support@trustlinecyber.co.ke?subject=Boma%20Fiti%20access%20request">Request an invitation</a>
+      <a class="btn btn-accent" href="/contact?intent=demo#demo-request">Book a Demo</a>
       </div>
       <div class="bf-cta-actions">
         <a href="/account/login" class="btn btn-outline-light">Sign in</a>
-        <a href="mailto:support@trustlinecyber.co.ke?subject=Boma%20Fiti%20access%20request" class="btn btn-accent">Request an Invitation</a>
+        <a href="/contact?intent=demo#demo-request" class="btn btn-accent">Book a Demo</a>
         <a href="https://water.trustlinecyber.co.ke" class="btn btn-outline-light">Digital Water Billing System <i class="bi bi-box-arrow-up-right"></i></a>
       </div>
     </div>

@@ -32,6 +32,12 @@ namespace Trustline.Boma.Models
 
         public bool IsActive { get; set; } = true;
 
+        /// <summary>Whether recurring rent is included in invoices for this lease.</summary>
+        public bool BillRent { get; set; } = true;
+
+        /// <summary>Whether metered water usage is included in rent invoices for this lease.</summary>
+        public bool BillWater { get; set; } = true;
+
         public LeaseStatus Status { get; set; } = LeaseStatus.Active;
 
         public Deposit? Deposit { get; set; }

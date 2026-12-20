@@ -35,11 +35,6 @@ namespace BomaFiti.Models
         [Display(Name = "Airtime App-Token")]
         public string? AirtimeAppToken { get; set; }
 
-        [Required]
-        [Range(0.0001, 100, ErrorMessage = "Cost rate must be greater than zero.")]
-        [Display(Name = "Cost rate (KSh per unit)")]
-        public decimal CostRatePerUnit { get; set; } = 0.20m;
-
         // ---- Display only; never posted ----
         public decimal? ParentBalance { get; set; }
         public DateTime? ParentBalanceCheckedAtUtc { get; set; }

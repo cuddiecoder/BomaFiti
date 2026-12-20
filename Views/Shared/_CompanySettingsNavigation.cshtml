@@ -1,0 +1,12 @@
+@{
+    var area = ViewContext.RouteData.Values["area"]?.ToString();
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var companyActive = string.Equals(area, "Dashboard", StringComparison.OrdinalIgnoreCase) && string.Equals(controller, "Settings", StringComparison.OrdinalIgnoreCase);
+    var billingActive = string.Equals(area, "Boma", StringComparison.OrdinalIgnoreCase) && string.Equals(controller, "BillingSettings", StringComparison.OrdinalIgnoreCase);
+    var smsActive = string.Equals(area, "Communications", StringComparison.OrdinalIgnoreCase) && string.Equals(controller, "SmsSettings", StringComparison.OrdinalIgnoreCase);
+}
+<nav aria-label="Company settings" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px;padding:10px;background:#fff;border:1px solid #dce5f0;border-radius:12px;">
+    <a asp-area="Dashboard" asp-controller="Settings" asp-action="Index" class="btn btn-sm @(companyActive ? "btn-primary" : "btn-outline")"><i class="bi bi-building-gear"></i> Company profile</a>
+    <a asp-area="Boma" asp-controller="BillingSettings" asp-action="Index" class="btn btn-sm @(billingActive ? "btn-primary" : "btn-outline")"><i class="bi bi-sliders"></i> Billing &amp; notices</a>
+    <a asp-area="Communications" asp-controller="SmsSettings" asp-action="Index" class="btn btn-sm @(smsActive ? "btn-primary" : "btn-outline")"><i class="bi bi-chat-dots-fill"></i> SMS provider</a>
+</nav>

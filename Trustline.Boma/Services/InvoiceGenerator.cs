@@ -89,6 +89,23 @@ namespace Trustline.Boma.Services
             var periodEnd = periodStart.AddMonths(1).AddDays(-1);
             var monthName = periodStart.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 
+            var currentMonth = FirstOfMonth(today);
+            if (periodStart > currentMonth)
+            {
+                return Skip($"Invoices cannot be generated for future months. The current billing month is {currentMonth:MMMM yyyy}.");
+            }
+
+            var laterInvoiceMonth = await _db.Invoices.AsNoTracking()
+                .Where(i => i.CompanyId == companyId && i.LeaseId == lease.Id &&
+                    i.Status != InvoiceStatus.Void && i.PeriodStart > periodStart)
+                .OrderBy(i => i.PeriodStart)
+                .Select(i => (DateTime?)i.PeriodStart)
+                .FirstOrDefaultAsync(ct);
+            if (laterInvoiceMonth.HasValue)
+            {
+                return Skip($"Cannot generate {monthName}; an invoice already exists for a later month ({laterInvoiceMonth.Value:MMMM yyyy}).");
+            }
+
             if (lease.StartDate.Date > periodEnd)
             {
                 return Skip($"The lease starts after {monthName}.");
@@ -115,8 +132,8 @@ namespace Trustline.Boma.Services
 
             // --- RENT: in advance, for the month being billed. A snapshot of the
             // --- rent today, so a later rent change never alters this invoice.
-            var rent = lease.Unit.MonthlyRentOverride ?? lease.Unit.UnitType.DefaultRent;
-            lines.Add(new InvoiceLine
+            var rent = lease.BillRent ? lease.Unit.MonthlyRentOverride ?? lease.Unit.UnitType.DefaultRent : 0m;
+            if (lease.BillRent) lines.Add(new InvoiceLine
             {
                 LineType = InvoiceLineType.Rent,
                 Description = $"Rent for {monthName}",
@@ -129,64 +146,71 @@ namespace Trustline.Boma.Services
             // January usage is billed on February's rent invoice. We use one
             // month key, one property rate, and retain the calculation snapshot.
             var unitId = lease.UnitId;
-            var usageMonth = waterUsageMonth == null
+            DateTime? usageMonth = lease.BillWater ? waterUsageMonth == null
                 ? WaterBillingRules.UsageMonth(periodStart)
-                : FirstOfMonth(waterUsageMonth.Value);
-            var reading = await _db.WaterMeterReadings
-                .Where(r => r.UnitId == unitId && (r.MonthStart == usageMonth
-                    || (r.MonthStart == null && r.ReadingDate >= usageMonth && r.ReadingDate < periodStart)))
-                .OrderByDescending(r => r.ReadingDate).ThenByDescending(r => r.Id).FirstOrDefaultAsync(ct);
-            if (reading?.InvoiceId != null)
-                return Skip($"The {usageMonth:MMMM yyyy} water reading has already been billed on another invoice.");
-            var separateWaterBill = reading == null ? null : await _db.WaterBills
-                .Include(b => b.Allocations).ThenInclude(a => a.Payment)
-                .FirstOrDefaultAsync(b => b.ReadingId == reading.Id && b.CompanyId == companyId, ct);
-            var estimated = reading == null;
-            decimal used;
-            decimal previousReading;
-            decimal currentReading;
-            if (reading != null)
+                : FirstOfMonth(waterUsageMonth.Value) : null;
+            WaterMeterReading? reading = null;
+            WaterBill? separateWaterBill = null;
+            var estimated = false;
+            decimal used = 0;
+            decimal previousReading = 0;
+            decimal currentReading = 0;
+            decimal? rate = null;
+            if (lease.BillWater)
             {
-                if (reading.IsFlagged) return Fail($"The {usageMonth:MMMM yyyy} water reading is held for review.");
-                used = reading.UnitsConsumed;
-                previousReading = reading.PreviousReading;
-                currentReading = reading.CurrentReading;
-            }
-            else
-            {
-                var historyRows = await _db.WaterMeterReadings.AsNoTracking()
-                    .Where(r => r.UnitId == unitId && (r.MonthStart == null ? r.ReadingDate < usageMonth : r.MonthStart < usageMonth))
-                    .OrderByDescending(r => r.MonthStart ?? r.ReadingDate)
-                    .Take(100).Select(r => new { Month = r.MonthStart ?? new DateTime(r.ReadingDate.Year, r.ReadingDate.Month, 1), r.UnitsConsumed }).ToListAsync(ct);
-                var history = historyRows.GroupBy(r => r.Month).OrderByDescending(g => g.Key).Take(3)
-                    .Select(g => g.OrderByDescending(r => r.Month).First().UnitsConsumed).ToList();
-                if (history.Count == 0)
-                    return Fail($"Cannot issue {monthName}: no water reading history exists for unit {lease.Unit.UnitNumber}. Add a reading first.");
-                used = WaterBillingRules.AverageUse(history);
-                previousReading = 0;
-                currentReading = used;
-            }
-
-            var rate = separateWaterBill?.Rate ?? await _db.WaterRateSettings.AsNoTracking()
-                .Where(w => w.CompanyId == companyId
-                         && (w.PropertyId == lease.Unit.PropertyId || w.PropertyId == null)
-                         && w.EffectiveFrom <= usageMonth.AddMonths(1).AddTicks(-1)
-                         && (w.EffectiveTo == null || w.EffectiveTo > usageMonth.AddMonths(1).AddTicks(-1)))
-                .OrderByDescending(w => w.PropertyId == lease.Unit.PropertyId)
-                .ThenByDescending(w => w.EffectiveFrom)
-                .Select(w => (decimal?)w.RatePerUnit).FirstOrDefaultAsync(ct);
-            if (rate == null) return Fail($"No water rate is set for {lease.Unit.Property.Name} in {usageMonth:MMMM yyyy}.");
-            if (separateWaterBill == null)
-            {
-                water = WaterBillingRules.Charge(used, rate.Value);
-                lines.Add(new InvoiceLine
+                var billedUsageMonth = usageMonth!.Value;
+                reading = await _db.WaterMeterReadings
+                    .Where(r => r.UnitId == unitId && (r.MonthStart == billedUsageMonth
+                        || (r.MonthStart == null && r.ReadingDate >= billedUsageMonth && r.ReadingDate < periodStart)))
+                    .OrderByDescending(r => r.ReadingDate).ThenByDescending(r => r.Id).FirstOrDefaultAsync(ct);
+                if (reading?.InvoiceId != null)
+                    return Skip($"The {billedUsageMonth:MMMM yyyy} water reading has already been billed on another invoice.");
+                separateWaterBill = reading == null ? null : await _db.WaterBills
+                    .Include(b => b.Allocations).ThenInclude(a => a.Payment)
+                    .FirstOrDefaultAsync(b => b.ReadingId == reading.Id && b.CompanyId == companyId, ct);
+                estimated = reading == null;
+                if (reading != null)
                 {
-                    LineType = InvoiceLineType.Water,
-                    Description = estimated
-                        ? $"Water estimate for {usageMonth:MMMM yyyy} (average of recent use)"
-                        : $"Water {previousReading:N2} to {currentReading:N2} for {usageMonth:MMMM yyyy}",
-                    Quantity = used, UnitPrice = rate.Value, Amount = water, SortOrder = sort++
-                });
+                    if (reading.IsFlagged) return Fail($"The {billedUsageMonth:MMMM yyyy} water reading is held for review.");
+                    used = reading.UnitsConsumed;
+                    previousReading = reading.PreviousReading;
+                    currentReading = reading.CurrentReading;
+                }
+                else
+                {
+                    var historyRows = await _db.WaterMeterReadings.AsNoTracking()
+                        .Where(r => r.UnitId == unitId && (r.MonthStart == null ? r.ReadingDate < billedUsageMonth : r.MonthStart < billedUsageMonth))
+                        .OrderByDescending(r => r.MonthStart ?? r.ReadingDate)
+                        .Take(100).Select(r => new { Month = r.MonthStart ?? new DateTime(r.ReadingDate.Year, r.ReadingDate.Month, 1), r.UnitsConsumed }).ToListAsync(ct);
+                    var history = historyRows.GroupBy(r => r.Month).OrderByDescending(g => g.Key).Take(3)
+                        .Select(g => g.OrderByDescending(r => r.Month).First().UnitsConsumed).ToList();
+                    if (history.Count == 0)
+                        return Fail($"Cannot issue {monthName}: no water reading history exists for unit {lease.Unit.UnitNumber}. Add a reading first.");
+                    used = WaterBillingRules.AverageUse(history);
+                    currentReading = used;
+                }
+
+                rate = separateWaterBill?.Rate ?? await _db.WaterRateSettings.AsNoTracking()
+                    .Where(w => w.CompanyId == companyId
+                             && (w.PropertyId == lease.Unit.PropertyId || w.PropertyId == null)
+                             && w.EffectiveFrom <= billedUsageMonth.AddMonths(1).AddTicks(-1)
+                             && (w.EffectiveTo == null || w.EffectiveTo > billedUsageMonth.AddMonths(1).AddTicks(-1)))
+                    .OrderByDescending(w => w.PropertyId == lease.Unit.PropertyId)
+                    .ThenByDescending(w => w.EffectiveFrom)
+                    .Select(w => (decimal?)w.RatePerUnit).FirstOrDefaultAsync(ct);
+                if (rate == null) return Fail($"No water rate is set for {lease.Unit.Property.Name} in {billedUsageMonth:MMMM yyyy}.");
+                if (separateWaterBill == null)
+                {
+                    water = WaterBillingRules.Charge(used, rate.Value);
+                    lines.Add(new InvoiceLine
+                    {
+                        LineType = InvoiceLineType.Water,
+                        Description = estimated
+                            ? $"Water estimate for {billedUsageMonth:MMMM yyyy} (average of recent use)"
+                            : $"Water {previousReading:N2} to {currentReading:N2} for {billedUsageMonth:MMMM yyyy}",
+                        Quantity = used, UnitPrice = rate.Value, Amount = water, SortOrder = sort++
+                    });
+                }
             }
             // --- RECURRING CHARGES: active assignments for this tenant or company.
             // Monthly assignments bill every invoice. Quarterly assignments bill
@@ -196,13 +220,16 @@ namespace Trustline.Boma.Services
                 .Include(a => a.ChargeType)
                 .Where(a => a.IsActive
                          && a.ChargeType.CompanyId == companyId
-                         && a.ChargeType.IsMandatory
-                         && (a.AppliesCompanyWide || a.LeaseId == lease.Id || a.UnitId == unitId || a.PropertyId == lease.Unit.PropertyId))
+                         && (!a.EffectiveFrom.HasValue || a.EffectiveFrom.Value <= periodStart)
+                         && (!a.EffectiveTo.HasValue || a.EffectiveTo.Value >= periodStart)
+                         && (a.AppliesCompanyWide || a.LeaseId == lease.Id || a.UnitId == unitId || a.BlockId == lease.Unit.BlockId || a.PropertyId == lease.Unit.PropertyId))
                 .OrderBy(a => a.Id)
                 .ToListAsync(ct);
 
-            foreach (var assignment in recurring)
+            foreach (var assignment in RecurringChargeRules.Resolve(recurring, lease.Unit.PropertyId,
+                         lease.UnitId, lease.Id, lease.Unit.BlockId, periodStart))
             {
+                if (assignment.IsExcluded) continue;
                 if (assignment.Frequency == ChargeFrequency.OneOff) continue;
                 if (assignment.Frequency == ChargeFrequency.Quarterly && periodStart.Month % 3 != 1) continue;
                 if (assignment.Amount == 0) continue;
@@ -280,7 +307,7 @@ namespace Trustline.Boma.Services
                 WaterPreviousReading = previousReading,
                 WaterCurrentReading = currentReading,
                 WaterUnits = used,
-                WaterRate = rate.Value,
+                WaterRate = rate ?? 0m,
                 WaterUsageMonth = usageMonth,
                 WaterBill = separateWaterBill,
                 WaterEstimated = estimated,

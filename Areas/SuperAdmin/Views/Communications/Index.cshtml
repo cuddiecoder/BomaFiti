@@ -1,0 +1,93 @@
+@model BomaFiti.Models.PlatformCommunicationViewModel
+@{
+    ViewData["Title"] = "Communications";
+}
+
+<div class="comms-hero" style="margin-bottom:20px;">
+    <div class="comms-hero-right" style="width:100%;background:var(--grad-hero);padding:28px;border-radius:16px;box-shadow:var(--shadow-sm);">
+        <div class="panel-head" style="margin:0;color:#fff;">
+            <div>
+                <span class="tag" style="color:#dbeafe;">Platform owner</span>
+                <h1 style="color:#fff;margin:8px 0;">Communications</h1>
+                <p style="color:#e2e8f0;">Send an SMS to landlord owners, company staff, or both.</p>
+            </div>
+            <a asp-action="Logs" class="btn btn-outline btn-sm" style="color:#0B3D91 !important;background:#fff !important;border-color:#fff !important;white-space:nowrap;">
+                <i class="bi bi-list-ul"></i> SMS Logs
+            </a>
+        </div>
+    </div>
+</div>
+
+@if (TempData["StatusMessage"] is string status)
+{
+    <div class="auth-error-banner auth-error-banner-success" role="status"><i class="bi bi-check-circle-fill"></i> @status</div>
+}
+
+<form asp-action="Send" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="auth-error-banner"></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(360px,.85fr);gap:18px;align-items:start;">
+        <section class="panel">
+            <div class="panel-head"><div><h3>Choose recipients</h3><p>Select companies and recipient type.</p></div></div>
+            <div class="form-row" style="grid-template-columns:minmax(180px,.5fr) 1fr;align-items:end;">
+                <div class="form-group">
+                    <label asp-for="RecipientType">Recipient type</label>
+                    <select asp-for="RecipientType" class="form-control">
+                        <option value="Landlords">Landlords</option>
+                        <option value="Staff">Staff</option>
+                        <option value="All">All</option>
+                    </select>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;margin-bottom:18px;">
+                    <input type="search" class="form-control" id="companySearch" placeholder="Filter companies" aria-label="Filter companies" />
+                    <button type="button" class="btn btn-outline btn-sm" id="toggleCompanies" style="white-space:nowrap;">Select all shown</button>
+                </div>
+            </div>
+            <div class="data-table-wrap">
+                <table class="data-table">
+                    <thead><tr><th></th><th>Company</th><th>Landlords</th><th>Staff</th><th>Invalid phones</th></tr></thead>
+                    <tbody id="companyRows">
+                    @foreach (var company in Model.Companies)
+                    {
+                        <tr data-company-name="@company.Name.ToLowerInvariant()">
+                            <td><input type="checkbox" name="SelectedCompanyIds" value="@company.Id" checked="@Model.SelectedCompanyIds.Contains(company.Id)" aria-label="Select @company.Name" /></td>
+                            <td><strong>@company.Name</strong></td><td>@company.OwnerCount</td><td>@company.StaffCount</td><td>@company.MissingPhoneCount</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.Companies.Count == 0) { <div class="empty-state"><h3>No landlord companies</h3></div> }
+        </section>
+
+        <section class="panel">
+            <h3><i class="bi bi-chat-dots-fill"></i> Compose SMS</h3>
+            <div class="form-group"><label asp-for="CampaignName">Campaign name (optional)</label><input asp-for="CampaignName" class="form-control" placeholder="e.g. December service update" /></div>
+            <div class="form-group">
+                <label asp-for="Message">Message</label>
+                <textarea asp-for="Message" class="form-control" rows="8" maxlength="1600" placeholder="Write your message to landlords and staff..."></textarea>
+                <small class="field-hint">Use <code>{{name}}</code> and <code>{{company}}</code> to personalize each message. Sends through the platform owner's SMS account.</small>
+            </div>
+            <button class="btn btn-primary" type="submit" style="width:100%;"><i class="bi bi-send-fill"></i> Send SMS</button>
+        </section>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(() => {
+    const search = document.getElementById('companySearch');
+    const rows = Array.from(document.querySelectorAll('#companyRows tr'));
+    search.addEventListener('input', () => {
+        const value = search.value.trim().toLowerCase();
+        rows.forEach(row => row.hidden = !row.dataset.companyName.includes(value));
+    });
+    document.getElementById('toggleCompanies').addEventListener('click', event => {
+        const shown = rows.filter(row => !row.hidden);
+        const shouldCheck = shown.some(row => !row.querySelector('input[type="checkbox"]').checked);
+        shown.forEach(row => row.querySelector('input[type="checkbox"]').checked = shouldCheck);
+        event.currentTarget.textContent = shouldCheck ? 'Clear shown' : 'Select all shown';
+    });
+})();
+</script>
+}

@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Company Settings";
 }
+@await Html.PartialAsync("_CompanySettingsNavigation")
 
 @if (TempData["StatusMessage"] != null)
 {

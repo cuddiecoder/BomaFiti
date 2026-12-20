@@ -29,9 +29,7 @@ namespace BomaFiti.Models
         public int Id { get; set; }
 
         /// <summary>
-        /// Base URL of the white-label Advanta platform, e.g.
-        /// https://sms.trustlinecyber.co.ke - Advanta issue a subdomain
-        /// pointing at their servers, and the API lives under it.
+        /// API domain Advanta issued for this account. The API lives beneath it.
         /// </summary>
         [MaxLength(200)]
         [Display(Name = "Advanta base URL")]
@@ -69,9 +67,9 @@ namespace BomaFiti.Models
         public string? AirtimeAppToken { get; set; }
 
         /// <summary>
-        /// What Trustline pays Advanta per unit. From the partner list this
-        /// is 0.20 for the reseller account, versus the 0.80 charged on to
-        /// children - the difference is Trustline's margin.
+        /// Legacy value retained for existing database compatibility. The
+        /// ISP owns SMS pricing; Boma Fiti does not configure or use this
+        /// value when setting up accounts or sending messages.
         /// </summary>
         [Display(Name = "Cost rate (KSh per unit)")]
         public decimal CostRatePerUnit { get; set; } = 0.20m;

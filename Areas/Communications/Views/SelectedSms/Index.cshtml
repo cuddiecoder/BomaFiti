@@ -1,0 +1,58 @@
+@model BomaFiti.Models.SelectedSmsViewModel
+@{
+    ViewData["Title"] = "Send to Selected";
+}
+
+<div class="panel-head" style="margin-bottom:16px"><div><h3>Send SMS to selected recipients</h3><p>Choose tenants or staff, review the filtered list, then compose a personal message.</p></div><a asp-area="Communications" asp-controller="Sms" asp-action="Logs" class="btn btn-outline">SMS Logs</a></div>
+
+<form method="get" asp-action="Index" class="panel" style="margin-bottom:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end">
+    <label>Recipient type<select name="recipientType" id="recipientType" class="form-control"><option value="Tenants" selected="@(Model.RecipientType == "Tenants")">Tenants</option><option value="Staff" selected="@(Model.RecipientType == "Staff")">Staff</option><option value="All" selected="@(Model.RecipientType == "All")">All</option></select></label>
+    <label id="tenantStatusWrap">Tenant status<select name="tenantStatus" class="form-control"><option value="Active" selected="@(Model.TenantStatus == "Active")">Active</option><option value="Former" selected="@(Model.TenantStatus == "Former")">Former</option><option value="All" selected="@(Model.TenantStatus == "All")">All</option></select></label>
+    <label>Property<select name="propertyId" class="form-control"><option value="">All properties</option>@foreach (var p in Model.Properties) { <option value="@p.Id" selected="@(Model.PropertyId == p.Id)">@p.Name</option> }</select></label>
+    <label style="grid-column:span 2">Search by name or mobile<input type="search" name="search" class="form-control" maxlength="100" value="@Model.Search" /></label>
+    <label id="arrearsWrap" class="form-check"><input type="checkbox" name="hasArrears" value="true" checked="@Model.HasArrears" /><span>Tenants with arrears</span></label>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-funnel"></i> Apply filters</button>
+</form>
+
+<form asp-action="Send" method="post" id="sendSelectedForm">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="RecipientType" /><input type="hidden" asp-for="TenantStatus" /><input type="hidden" asp-for="PropertyId" /><input type="hidden" asp-for="Search" /><input type="hidden" asp-for="HasArrears" />
+    @if (!ViewData.ModelState.IsValid) { <div class="auth-error-banner">@Html.ValidationSummary(false)</div> }
+    @if (TempData["StatusMessage"] != null) { <div class="notice-success">@TempData["StatusMessage"]</div> }
+    <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,.8fr);gap:18px;align-items:start">
+        <div class="panel">
+            <div class="panel-head"><div><h3>Recipients <span style="font-size:12px;color:var(--text-light)">(@Model.Recipients.Count shown)</span></h3><p>Only records belonging to your company appear here.</p></div><label class="form-check"><input type="checkbox" id="selectAll" /><span>Select all shown</span></label></div>
+            <div class="data-table-wrap"><table class="data-table"><thead><tr><th></th><th>Name</th><th>House</th><th>Mobile</th><th>Status</th>@if (Model.RecipientType == "Tenants") { <th>Balance</th> }</tr></thead><tbody>
+            @foreach (var r in Model.Recipients)
+            {
+                <tr><td><input type="checkbox" name="SelectedRecipientKeys" value="@r.Key" class="recipient-check" disabled="@(string.IsNullOrWhiteSpace(r.Mobile))" checked="@(Model.SelectedRecipientKeys.Contains(r.Key))" /></td><td>@r.Name</td><td>@(r.HouseNumber ?? "-")</td><td>@(string.IsNullOrWhiteSpace(r.Mobile) ? "No mobile on file" : BomaFiti.Services.Sms.PhoneNumberNormalizer.ToDisplayFormat(r.Mobile))</td><td>@r.Status</td>@if (Model.RecipientType == "Tenants") { <td>@r.Balance.ToString("N2")</td> }</tr>
+            }
+            </tbody></table></div>
+            @if (Model.Recipients.Count == 0) { <div class="empty-state"><h3>No recipients match</h3><p>Try All status, another property, or clear the search.</p></div> }
+        </div>
+        <div class="panel">
+            <h3>Compose SMS</h3>
+            <div class="form-group"><label asp-for="CampaignName">Campaign name (optional)</label><input asp-for="CampaignName" class="form-control" maxlength="200" /></div>
+            <div class="form-group"><label asp-for="Message">Message</label><textarea asp-for="Message" class="form-control" rows="8" placeholder="Type your message..."></textarea></div>
+            <div class="field-hint">Placeholders: <code>{{name}}</code>, <code>{{houseNumber}}</code>, <code>{{balance}}</code>. Tenant balances are calculated from unpaid invoices. Staff balance and house number are blank.</div>
+            <div class="notice-info" style="margin-top:12px"><i class="bi bi-broadcast"></i><div>Sending as <strong>@(Model.SenderId ?? "No sender ID configured")</strong><br />Gateway balance: @Model.CurrentBalance.ToString("N0")</div></div>
+            <button class="btn btn-primary" type="submit" style="width:100%;margin-top:14px"><i class="bi bi-send-fill"></i> Send to selected</button>
+        </div>
+    </div>
+</form>
+
+<script>
+    const recipientType = document.getElementById('recipientType');
+    const statusWrap = document.getElementById('tenantStatusWrap');
+    const arrearsWrap = document.getElementById('arrearsWrap');
+    function updateRecipientFilters() {
+        const tenantOnly = recipientType.value === 'Tenants';
+        statusWrap.hidden = recipientType.value === 'Staff';
+        arrearsWrap.hidden = !tenantOnly;
+    }
+    recipientType.addEventListener('change', updateRecipientFilters);
+    updateRecipientFilters();
+    document.getElementById('selectAll').addEventListener('change', event => {
+        document.querySelectorAll('.recipient-check:not(:disabled)').forEach(box => box.checked = event.target.checked);
+    });
+</script>

@@ -27,7 +27,7 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
     /// outcome, same principle as the append-only unit ledger.
     /// </summary>
     [Area("SuperAdmin")]
-    [Authorize(Roles = AppRoles.SuperAdmin)]
+    [Authorize(Policy = "AreaAccess:account:mpesa-reconciliation")]
     public class MpesaReconciliationController : Controller
     {
         private readonly BomaPlatformDbContext _db;

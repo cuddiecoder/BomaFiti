@@ -93,6 +93,7 @@ namespace BomaFiti.Areas.Boma.Controllers
                 .Where(t => t.CompanyId == companyId)
                 .OrderBy(t => t.Name)
                 .ToListAsync();
+            ViewBag.Blocks = await _boma.PropertyBlocks.Where(b => b.PropertyId == propertyId && b.IsActive).OrderBy(b => b.Name).ToListAsync();
 
             return View(new Unit { PropertyId = propertyId });
         }
@@ -137,8 +138,12 @@ namespace BomaFiti.Areas.Boma.Controllers
                 ViewBag.Property = property;
                 ViewBag.UnitTypes = await _boma.UnitTypes
                     .Where(t => t.CompanyId == companyId).OrderBy(t => t.Name).ToListAsync();
+                ViewBag.Blocks = await _boma.PropertyBlocks.Where(b => b.PropertyId == model.PropertyId && b.IsActive).OrderBy(b => b.Name).ToListAsync();
                 return View(model);
             }
+
+            if (model.BlockId.HasValue && !await _boma.PropertyBlocks.AnyAsync(b => b.Id == model.BlockId && b.PropertyId == model.PropertyId && b.IsActive))
+                return BadRequest("Select a block in this property.");
 
             _boma.Units.Add(model);
             await _boma.SaveChangesAsync();
@@ -164,6 +169,7 @@ namespace BomaFiti.Areas.Boma.Controllers
             ViewBag.Property = unit.Property;
             ViewBag.UnitTypes = await _boma.UnitTypes
                 .Where(t => t.CompanyId == companyId).OrderBy(t => t.Name).ToListAsync();
+            ViewBag.Blocks = await _boma.PropertyBlocks.Where(b => b.PropertyId == unit.PropertyId && b.IsActive).OrderBy(b => b.Name).ToListAsync();
 
             return View(unit);
         }
@@ -193,11 +199,22 @@ namespace BomaFiti.Areas.Boma.Controllers
                 ViewBag.Property = unit.Property;
                 ViewBag.UnitTypes = await _boma.UnitTypes
                     .Where(t => t.CompanyId == companyId).OrderBy(t => t.Name).ToListAsync();
+                ViewBag.Blocks = await _boma.PropertyBlocks.Where(b => b.PropertyId == unit.PropertyId && b.IsActive).OrderBy(b => b.Name).ToListAsync();
+                return View(model);
+            }
+
+            if (model.BlockId.HasValue && !await _boma.PropertyBlocks.AnyAsync(b => b.Id == model.BlockId && b.PropertyId == unit.PropertyId && b.IsActive))
+            {
+                ModelState.AddModelError(nameof(model.BlockId), "Select a block in this property.");
+                ViewBag.Property = unit.Property;
+                ViewBag.UnitTypes = await _boma.UnitTypes.Where(t => t.CompanyId == companyId).OrderBy(t => t.Name).ToListAsync();
+                ViewBag.Blocks = await _boma.PropertyBlocks.Where(b => b.PropertyId == unit.PropertyId && b.IsActive).OrderBy(b => b.Name).ToListAsync();
                 return View(model);
             }
 
             unit.UnitNumber = model.UnitNumber;
             unit.UnitTypeId = model.UnitTypeId;
+            unit.BlockId = model.BlockId;
             unit.MonthlyRentOverride = model.MonthlyRentOverride;
             unit.Status = model.Status;
 

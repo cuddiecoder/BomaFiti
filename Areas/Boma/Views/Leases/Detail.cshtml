@@ -4,6 +4,8 @@
     var charges = ViewBag.Charges as List<Trustline.Boma.Models.LeaseCharge> ?? new List<Trustline.Boma.Models.LeaseCharge>();
     var deposit = Model.Deposit;
     var totalDeductions = deposit != null ? deposit.Deductions.Sum(d => d.ComputedAmount) : 0m;
+    var currentInvoiceMonth = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+    var earliestInvoiceMonth = new DateTime(Model.StartDate.Year, Model.StartDate.Month, 1);
 }
 
 <a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to leases</a>
@@ -15,6 +17,7 @@
         <p>@Model.Unit.Property.Name, Unit @Model.Unit.UnitNumber</p>
     </div>
     <a asp-controller="LeaseCharges" asp-action="Create" asp-route-leaseId="@Model.Id" class="btn btn-light"><i class="bi bi-plus-lg"></i> Add charge</a>
+    <a asp-controller="LeaseBilling" asp-action="Setup" asp-route-leaseId="@Model.Id" class="btn btn-outline"><i class="bi bi-toggles"></i> Monthly bill setup</a>
 </div>
 
 @if (TempData["StatusMessage"] != null)
@@ -227,13 +230,19 @@
             <button name="status" value="Renewed" class="btn btn-outline btn-sm">Mark renewed</button>
             @if (Model.Status != Trustline.Boma.Models.LeaseStatus.Active) { <button name="status" value="Active" class="btn btn-outline btn-sm">Mark active</button> }
         </form>
-        <p class="panel-mini-body" style="margin-bottom:12px">Creates this lease's invoice for the current month: the month's rent, due on your billing due day.</p>
+        <p class="panel-mini-body" style="margin-bottom:12px">Choose a billing month. Invoices cannot be duplicated, backdated behind a later invoice, or generated for future months.</p>
         <form asp-controller="Invoices" asp-action="GenerateForLease" method="post">
             @Html.AntiForgeryToken()
             <input type="hidden" name="leaseId" value="@Model.Id" />
-            <button type="submit" class="btn btn-primary btn-block"
-                    onclick="return confirm('Generate the invoice for the current month?')">
-                <i class="bi bi-receipt"></i> Generate this month's invoice
+            <label for="invoiceMonth" style="display:block;margin-bottom:8px;font-weight:600;">Invoice month</label>
+            <select id="invoiceMonth" name="month" class="form-control" required style="margin-bottom:10px;">
+                @for (var month = currentInvoiceMonth; month >= earliestInvoiceMonth && month >= currentInvoiceMonth.AddMonths(-35); month = month.AddMonths(-1))
+                {
+                    <option value="@month.ToString("yyyy-MM")">@month.ToString("MMMM yyyy")</option>
+                }
+            </select>
+            <button type="submit" class="btn btn-primary btn-block" onclick="return confirm('Generate the invoice for the selected month?')">
+                <i class="bi bi-receipt"></i> Generate invoice
             </button>
         </form>
 

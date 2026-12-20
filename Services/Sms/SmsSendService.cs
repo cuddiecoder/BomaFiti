@@ -121,17 +121,20 @@ namespace BomaFiti.Services.Sms
         private readonly IAdvantaSmsClient _gateway;
         private readonly ISmsBalanceService _balanceService;
         private readonly ILogger<SmsSendService> _logger;
+        private readonly CustomSmsGatewaySettingsProtector _customSettingsProtector;
 
         public SmsSendService(
             BomaPlatformDbContext db,
             IAdvantaSmsClient gateway,
             ISmsBalanceService balanceService,
-            ILogger<SmsSendService> logger)
+            ILogger<SmsSendService> logger,
+            CustomSmsGatewaySettingsProtector customSettingsProtector)
         {
             _db = db;
             _gateway = gateway;
             _balanceService = balanceService;
             _logger = logger;
+            _customSettingsProtector = customSettingsProtector;
         }
 
         /// <summary>
@@ -209,11 +212,15 @@ namespace BomaFiti.Services.Sms
 
             if (string.IsNullOrWhiteSpace(account.SenderId))
             {
-                return Fail("No sender ID has been configured for this company.", invalidNumbers);
+                _logger.LogError(
+                    "SMS account {SmsAccountId} for company {CompanyId} has no sender ID.",
+                    account.Id, companyId);
+                return Fail(
+                    $"SMS account {account.Id} for company {companyId} has no sender ID. Save the approved sender ID in this company's SMS Provider Settings.",
+                    invalidNumbers);
             }
 
-            if (string.IsNullOrWhiteSpace(account.AdvantaApiKey) ||
-                string.IsNullOrWhiteSpace(account.AdvantaPartnerId))
+            if (string.Equals(account.SmsProvider, "Custom", StringComparison.OrdinalIgnoreCase) ? _customSettingsProtector.Unprotect(account.CustomSmsGatewaySettingsProtected) == null : string.IsNullOrWhiteSpace(account.AdvantaApiKey) || string.IsNullOrWhiteSpace(account.AdvantaPartnerId))
             {
                 // Caught here rather than letting the gateway reject it with
                 // an opaque "invalid credentials" code, which would look like
@@ -324,10 +331,7 @@ namespace BomaFiti.Services.Sms
             // configuration - each tenant is a separate Partner on Advanta's
             // platform with their own API key, so a send must be made under
             // the credentials belonging to the company being billed for it.
-            var credentials = new AdvantaCredentials(
-                account.AdvantaApiKey ?? string.Empty,
-                account.AdvantaPartnerId ?? string.Empty,
-                account.AdvantaBaseUrl);
+            var credentials = SmsGatewayAccountCredentials.Create(account, _customSettingsProtector);
 
             var gatewayResult = await _gateway.SendAsync(
                 credentials,
@@ -453,11 +457,15 @@ namespace BomaFiti.Services.Sms
 
             if (string.IsNullOrWhiteSpace(account.SenderId))
             {
-                return Fail("No sender ID has been configured for this company.", empty);
+                _logger.LogError(
+                    "SMS account {SmsAccountId} for company {CompanyId} has no sender ID.",
+                    account.Id, companyId);
+                return Fail(
+                    $"SMS account {account.Id} for company {companyId} has no sender ID. Save the approved sender ID in this company's SMS Provider Settings.",
+                    empty);
             }
 
-            if (string.IsNullOrWhiteSpace(account.AdvantaApiKey) ||
-                string.IsNullOrWhiteSpace(account.AdvantaPartnerId))
+            if (string.Equals(account.SmsProvider, "Custom", StringComparison.OrdinalIgnoreCase) ? _customSettingsProtector.Unprotect(account.CustomSmsGatewaySettingsProtected) == null : string.IsNullOrWhiteSpace(account.AdvantaApiKey) || string.IsNullOrWhiteSpace(account.AdvantaPartnerId))
             {
                 return Fail(
                     "This company's SMS gateway credentials are not configured. Contact Boma Fiti support.",
@@ -525,6 +533,7 @@ namespace BomaFiti.Services.Sms
                         SmsCampaignId = campaign.Id,
                         CompanyId = companyId,
                         Mobile = m.Mobile,
+                        MessageBody = m.Message,
                         Status = SmsDeliveryStatus.Pending
                     });
                 }
@@ -546,10 +555,7 @@ namespace BomaFiti.Services.Sms
                 await tx.CommitAsync(cancellationToken);
             }
 
-            var credentials = new AdvantaCredentials(
-                account.AdvantaApiKey ?? string.Empty,
-                account.AdvantaPartnerId ?? string.Empty,
-                account.AdvantaBaseUrl);
+            var credentials = SmsGatewayAccountCredentials.Create(account, _customSettingsProtector);
 
             // clientsmsid is the campaign's message index, so a gateway result
             // can be traced back to the spreadsheet row that produced it.

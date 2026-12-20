@@ -1,20 +1,15 @@
 namespace BomaFiti.Services.Sms
 {
     /// <summary>
-    /// Advanta gateway configuration.
+        /// Advanta gateway behavior and request limits.
     ///
-    /// NOTE on credentials: the ApiKey/PartnerId here are legacy fallbacks.
-    /// Real credentials now live per-tenant on SmsAccount, and Boma Fiti's own
-    /// reseller credentials live in the PlatformSettings table so they can be
-    /// rotated from the UI. These config values remain only so a completely
-    /// unconfigured environment has something to fall back on.
+        /// Credentials and API domains are stored separately for each SMS account.
     /// </summary>
     public class AdvantaSettings
     {
         /// <summary>
-        /// Base URL of the white-label platform, e.g.
-        /// https://sms.trustlinecyber.co.ke
-        /// Stored without a trailing slash; the client normalises either way.
+        /// Legacy configuration value. Account-level SMS requests use each
+        /// account's saved base URL instead.
         /// </summary>
         public string BaseUrl { get; set; } = string.Empty;
 
@@ -40,8 +35,5 @@ namespace BomaFiti.Services.Sms
         /// the documented 1000.
         /// </summary>
         public int MaxRecipientsPerRequest { get; set; } = 1000;
-
-        /// <summary>What Trustline pays Advanta per unit, in KSh. Used for margin reporting.</summary>
-        public decimal CostRatePerUnit { get; set; } = 0.20m;
     }
 }

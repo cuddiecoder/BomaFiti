@@ -477,13 +477,25 @@ namespace BomaFiti.Migrations.BomaDb
                     b.Property<bool>("AppliesCompanyWide")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("BlockId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ChargeTypeId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EffectiveTo")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Frequency")
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsExcluded")
                         .HasColumnType("boolean");
 
                     b.Property<int?>("LeaseId")
@@ -497,13 +509,33 @@ namespace BomaFiti.Migrations.BomaDb
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ChargeTypeId");
+                    b.HasIndex("BlockId");
+
+                    b.HasIndex("ChargeTypeId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = TRUE AND \"AppliesCompanyWide\" = TRUE");
 
                     b.HasIndex("LeaseId");
 
                     b.HasIndex("PropertyId");
 
                     b.HasIndex("UnitId");
+
+                    b.HasIndex("ChargeTypeId", "BlockId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = TRUE AND \"BlockId\" IS NOT NULL");
+
+                    b.HasIndex("ChargeTypeId", "LeaseId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = TRUE AND \"LeaseId\" IS NOT NULL");
+
+                    b.HasIndex("ChargeTypeId", "PropertyId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = TRUE AND \"PropertyId\" IS NOT NULL");
+
+                    b.HasIndex("ChargeTypeId", "UnitId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = TRUE AND \"UnitId\" IS NOT NULL");
 
                     b.ToTable("ChargeTypeAssignments");
                 });
@@ -756,6 +788,12 @@ namespace BomaFiti.Migrations.BomaDb
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("BillRent")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("BillWater")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("BillingDay")
                         .HasColumnType("integer");
 
@@ -835,6 +873,81 @@ namespace BomaFiti.Migrations.BomaDb
                     b.HasIndex("LeaseId", "Status");
 
                     b.ToTable("LeaseCharges");
+                });
+
+            modelBuilder.Entity("Trustline.Boma.Models.MaintenanceRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AssignedToName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("AssignedToUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("character varying(3000)");
+
+                    b.Property<decimal?>("EstimatedCost")
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<decimal?>("FinalCost")
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PropertyId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<int?>("UnitId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("UnitId");
+
+                    b.HasIndex("CompanyId", "Status", "CreatedAtUtc");
+
+                    b.ToTable("MaintenanceRequests");
                 });
 
             modelBuilder.Entity("Trustline.Boma.Models.Payment", b =>
@@ -1003,6 +1116,15 @@ namespace BomaFiti.Migrations.BomaDb
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("LifecycleStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("MpesaPaybill")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -1016,6 +1138,14 @@ namespace BomaFiti.Migrations.BomaDb
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("PropertyType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Town")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -1025,6 +1155,157 @@ namespace BomaFiti.Migrations.BomaDb
                     b.HasIndex("CompanyId");
 
                     b.ToTable("Properties");
+                });
+
+            modelBuilder.Entity("Trustline.Boma.Models.PropertyBlock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("PropertyId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("PropertyBlocks");
+                });
+
+            modelBuilder.Entity("Trustline.Boma.Models.PropertyExpense", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int?>("BlockId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime>("ExpenseDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("PaidAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PropertyId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReviewedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("ReviewedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlockId");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("CompanyId", "ExpenseDate", "Status");
+
+                    b.ToTable("PropertyExpenses");
+                });
+
+            modelBuilder.Entity("Trustline.Boma.Models.PropertyImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<long>("Length")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("PropertyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId", "CreatedAtUtc");
+
+                    b.ToTable("PropertyImages");
                 });
 
             modelBuilder.Entity("Trustline.Boma.Models.Tenant", b =>
@@ -1089,6 +1370,9 @@ namespace BomaFiti.Migrations.BomaDb
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int?>("BlockId")
+                        .HasColumnType("integer");
+
                     b.Property<decimal?>("MonthlyRentOverride")
                         .HasColumnType("decimal(12,2)");
 
@@ -1107,6 +1391,8 @@ namespace BomaFiti.Migrations.BomaDb
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BlockId");
 
                     b.HasIndex("UnitTypeId");
 
@@ -1140,6 +1426,20 @@ namespace BomaFiti.Migrations.BomaDb
                     b.HasIndex("CompanyId");
 
                     b.ToTable("UnitTypes");
+                });
+
+            modelBuilder.Entity("Trustline.Boma.Models.UserPropertyAccess", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<int>("PropertyId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "PropertyId");
+
+                    b.ToTable("UserPropertyAccess");
                 });
 
             modelBuilder.Entity("Trustline.Boma.Models.WaterBill", b =>
@@ -1368,6 +1668,11 @@ namespace BomaFiti.Migrations.BomaDb
 
             modelBuilder.Entity("Trustline.Boma.Models.ChargeTypeAssignment", b =>
                 {
+                    b.HasOne("Trustline.Boma.Models.PropertyBlock", "Block")
+                        .WithMany()
+                        .HasForeignKey("BlockId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Trustline.Boma.Models.ChargeType", "ChargeType")
                         .WithMany("Assignments")
                         .HasForeignKey("ChargeTypeId")
@@ -1388,6 +1693,8 @@ namespace BomaFiti.Migrations.BomaDb
                         .WithMany()
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Block");
 
                     b.Navigation("ChargeType");
 
@@ -1504,6 +1811,24 @@ namespace BomaFiti.Migrations.BomaDb
                     b.Navigation("Lease");
                 });
 
+            modelBuilder.Entity("Trustline.Boma.Models.MaintenanceRequest", b =>
+                {
+                    b.HasOne("Trustline.Boma.Models.Property", "Property")
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Trustline.Boma.Models.Unit", "Unit")
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Property");
+
+                    b.Navigation("Unit");
+                });
+
             modelBuilder.Entity("Trustline.Boma.Models.Payment", b =>
                 {
                     b.HasOne("Trustline.Boma.Models.Lease", "Lease")
@@ -1539,8 +1864,53 @@ namespace BomaFiti.Migrations.BomaDb
                     b.Navigation("WaterBill");
                 });
 
+            modelBuilder.Entity("Trustline.Boma.Models.PropertyBlock", b =>
+                {
+                    b.HasOne("Trustline.Boma.Models.Property", "Property")
+                        .WithMany("Blocks")
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Property");
+                });
+
+            modelBuilder.Entity("Trustline.Boma.Models.PropertyExpense", b =>
+                {
+                    b.HasOne("Trustline.Boma.Models.PropertyBlock", "Block")
+                        .WithMany()
+                        .HasForeignKey("BlockId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Trustline.Boma.Models.Property", "Property")
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Block");
+
+                    b.Navigation("Property");
+                });
+
+            modelBuilder.Entity("Trustline.Boma.Models.PropertyImage", b =>
+                {
+                    b.HasOne("Trustline.Boma.Models.Property", "Property")
+                        .WithMany("Images")
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Property");
+                });
+
             modelBuilder.Entity("Trustline.Boma.Models.Unit", b =>
                 {
+                    b.HasOne("Trustline.Boma.Models.PropertyBlock", "Block")
+                        .WithMany("Units")
+                        .HasForeignKey("BlockId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Trustline.Boma.Models.Property", "Property")
                         .WithMany("Units")
                         .HasForeignKey("PropertyId")
@@ -1552,6 +1922,8 @@ namespace BomaFiti.Migrations.BomaDb
                         .HasForeignKey("UnitTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Block");
 
                     b.Navigation("Property");
 
@@ -1644,6 +2016,15 @@ namespace BomaFiti.Migrations.BomaDb
                 });
 
             modelBuilder.Entity("Trustline.Boma.Models.Property", b =>
+                {
+                    b.Navigation("Blocks");
+
+                    b.Navigation("Images");
+
+                    b.Navigation("Units");
+                });
+
+            modelBuilder.Entity("Trustline.Boma.Models.PropertyBlock", b =>
                 {
                     b.Navigation("Units");
                 });

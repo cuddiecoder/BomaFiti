@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
+using System.Threading;
 using Trustline.Boma.Data;
 using Trustline.Boma.Models;
 using BomaFiti.Services;
@@ -33,6 +34,8 @@ namespace BomaFiti.Areas.Boma.Controllers
                     .ThenInclude(a => a.Property)
                 .Include(t => t.Assignments)
                     .ThenInclude(a => a.Unit)
+                .Include(t => t.Assignments)
+                    .ThenInclude(a => a.Block)
                 .Include(t => t.Assignments)
                     .ThenInclude(a => a.Lease).ThenInclude(l => l!.Tenant)
                 .Include(t => t.Assignments)
@@ -94,13 +97,6 @@ namespace BomaFiti.Areas.Boma.Controllers
 
             if (!ModelState.IsValid) return View(model);
 
-            if (type.IsMandatory && !model.IsMandatory)
-            {
-                var recurringAssignments = await _boma.ChargeTypeAssignments
-                    .Where(a => a.ChargeTypeId == type.Id && a.IsActive).ToListAsync();
-                foreach (var assignment in recurringAssignments) assignment.IsActive = false;
-            }
-
             type.Name = model.Name;
             type.IsMandatory = model.IsMandatory;
             await _boma.SaveChangesAsync();
@@ -151,12 +147,12 @@ namespace BomaFiti.Areas.Boma.Controllers
             ViewBag.ChargeType = type;
             await LoadAssignmentOptionsAsync(companyId.Value);
 
-            return View(new ChargeTypeAssignment { ChargeTypeId = chargeTypeId });
+            return View(new ChargeTypeAssignment { ChargeTypeId = chargeTypeId, EffectiveFrom = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1) });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Assign(ChargeTypeAssignment model)
+        public async Task<IActionResult> Assign(ChargeTypeAssignment model, CancellationToken ct)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
             if (companyId == null) return Forbid();
@@ -175,28 +171,13 @@ namespace BomaFiti.Areas.Boma.Controllers
             var type = await _boma.ChargeTypes
                 .FirstOrDefaultAsync(t => t.Id == model.ChargeTypeId && t.CompanyId == companyId);
             if (type == null) return NotFound();
-            if (!type.IsMandatory)
-            {
-                TempData["StatusMessage"] = "Optional charge types are added directly to a selected invoice from Mid-month Charges.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            var targetCount = (model.PropertyId.HasValue ? 1 : 0)
+            var targetCount = (model.PropertyId.HasValue ? 1 : 0) + (model.BlockId.HasValue ? 1 : 0)
                 + (model.UnitId.HasValue ? 1 : 0) + (model.LeaseId.HasValue ? 1 : 0)
                 + (model.AppliesCompanyWide ? 1 : 0);
             if (targetCount != 1)
             {
-                ModelState.AddModelError(string.Empty, "Select exactly one target: all active tenants, property, unit, or tenant.");
+                ModelState.AddModelError(string.Empty, "Select exactly one target: all active tenants, property, block, unit, or tenant.");
             }
-
-            var hasCompanyWideAssignment = await _boma.ChargeTypeAssignments.AnyAsync(a =>
-                a.ChargeTypeId == type.Id && a.IsActive && a.AppliesCompanyWide);
-            var hasOtherActiveAssignment = await _boma.ChargeTypeAssignments.AnyAsync(a =>
-                a.ChargeTypeId == type.Id && a.IsActive);
-            if ((model.AppliesCompanyWide && hasOtherActiveAssignment)
-                || (!model.AppliesCompanyWide && hasCompanyWideAssignment))
-                ModelState.AddModelError(string.Empty,
-                    "Remove the existing active assignment before changing this charge between companywide and a narrower scope.");
 
             if (model.PropertyId != null)
             {
@@ -208,12 +189,29 @@ namespace BomaFiti.Areas.Boma.Controllers
             if (model.UnitId != null && !await _boma.Units.AnyAsync(u => u.Id == model.UnitId && u.Property.CompanyId == companyId))
                 ModelState.AddModelError(nameof(model.UnitId), "Select a valid unit.");
 
+            if (model.BlockId != null && !await _boma.PropertyBlocks.AnyAsync(b => b.Id == model.BlockId && b.Property.CompanyId == companyId && b.IsActive))
+                ModelState.AddModelError(nameof(model.BlockId), "Select a valid active block in your company.");
+
             if (model.LeaseId != null && !await _boma.Leases.AnyAsync(l => l.Id == model.LeaseId
                     && l.IsActive && l.Unit.Property.CompanyId == companyId))
                 ModelState.AddModelError(nameof(model.LeaseId), "Select a current tenant in your company.");
 
             if (model.Amount <= 0)
                 ModelState.AddModelError(nameof(model.Amount), "Amount must be greater than zero.");
+
+            var duplicateAssignment = await _boma.ChargeTypeAssignments.AnyAsync(a => a.IsActive && a.ChargeTypeId == type.Id
+                && ((model.AppliesCompanyWide && a.AppliesCompanyWide)
+                    || (model.PropertyId.HasValue && a.PropertyId == model.PropertyId)
+                    || (model.BlockId.HasValue && a.BlockId == model.BlockId)
+                    || (model.UnitId.HasValue && a.UnitId == model.UnitId)
+                    || (model.LeaseId.HasValue && a.LeaseId == model.LeaseId)), ct);
+            if (duplicateAssignment) ModelState.AddModelError(string.Empty, "This charge type already has an active assignment at that scope. Edit its existing assignment instead of adding a duplicate.");
+
+            if (model.EffectiveFrom.HasValue && model.EffectiveTo.HasValue && model.EffectiveTo.Value.Date < model.EffectiveFrom.Value.Date)
+                ModelState.AddModelError(nameof(model.EffectiveTo), "The end period must not be before the start period.");
+
+            if (model.EffectiveFrom.HasValue) model.EffectiveFrom = new DateTime(model.EffectiveFrom.Value.Year, model.EffectiveFrom.Value.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            if (model.EffectiveTo.HasValue) model.EffectiveTo = new DateTime(model.EffectiveTo.Value.Year, model.EffectiveTo.Value.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
             if (!ModelState.IsValid)
             {
@@ -234,6 +232,9 @@ namespace BomaFiti.Areas.Boma.Controllers
             ViewBag.Properties = await _boma.Properties
                 .Where(p => p.CompanyId == companyId && p.IsActive)
                 .OrderBy(p => p.Name).ToListAsync();
+            ViewBag.Blocks = await _boma.PropertyBlocks.Where(b => b.Property.CompanyId == companyId && b.IsActive)
+                .OrderBy(b => b.Property.Name).ThenBy(b => b.Name)
+                .Select(b => new AssignmentBlockOption(b.Id, b.Property.Name, b.Name)).ToListAsync();
             ViewBag.Units = await _boma.Units
                 .Where(u => u.Property.CompanyId == companyId && u.Property.IsActive)
                 .OrderBy(u => u.Property.Name).ThenBy(u => u.UnitNumber)
@@ -268,4 +269,5 @@ namespace BomaFiti.Areas.Boma.Controllers
 
     public record AssignmentUnitOption(int Id, string PropertyName, string UnitNumber);
     public record AssignmentTenantOption(int Id, string TenantName, string PropertyName, string UnitNumber);
+    public record AssignmentBlockOption(int Id, string PropertyName, string Name);
 }

@@ -78,6 +78,13 @@ namespace BomaFiti.Areas.Boma.Controllers
             var tenants = await query.Skip((page - 1) * 50).Take(50).ToListAsync();
             var ids = tenants.Select(t => t.Id).ToList();
             ViewBag.AllocatedIds = await _boma.Leases.Where(l => ids.Contains(l.TenantId) && l.IsActive).Select(l => l.TenantId).Distinct().ToListAsync();
+            var tenantProperties = await _boma.Leases.AsNoTracking()
+                .Where(l => ids.Contains(l.TenantId))
+                .OrderByDescending(l => l.IsActive).ThenByDescending(l => l.StartDate)
+                .Select(l => new { l.TenantId, PropertyName = l.Unit.Property.Name })
+                .ToListAsync();
+            ViewBag.TenantProperties = tenantProperties.GroupBy(x => x.TenantId)
+                .ToDictionary(g => g.Key, g => g.First().PropertyName);
             ViewBag.Properties = await _boma.Properties.Where(p => p.CompanyId == companyId && p.IsActive).OrderBy(p => p.Name).ToListAsync();
             ViewBag.UnitTypes = await _boma.UnitTypes.Where(t => t.CompanyId == companyId && (propertyId == null || _boma.Units.Any(u => u.UnitTypeId == t.Id && u.PropertyId == propertyId))).OrderBy(t => t.Name).ToListAsync();
             ViewBag.TotalCount = total;
@@ -85,6 +92,40 @@ namespace BomaFiti.Areas.Boma.Controllers
             ViewBag.Filter = new { q, propertyId, unitTypeId, status, allocated, arrears, endFrom, endTo, page, sort, total };
 
             return View(tenants);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Suggest(string? q)
+        {
+            var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
+            if (companyId == null) return Forbid();
+            if (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 2) return Json(Array.Empty<object>());
+
+            var term = q.Trim().ToLower();
+            var matches = await _boma.Tenants.AsNoTracking()
+                .Where(t => t.CompanyId == companyId &&
+                    (t.Name.ToLower().Contains(term) || (t.Phone ?? "").Contains(term) || (t.NationalId ?? "").ToLower().Contains(term) ||
+                     _boma.Leases.Any(l => l.TenantId == t.Id &&
+                         (l.Unit.UnitNumber.ToLower().Contains(term) || l.Unit.Property.Name.ToLower().Contains(term)))))
+                .OrderBy(t => t.Name).Take(8)
+                .Select(t => new { t.Id, t.Name, t.Phone, t.NationalId })
+                .ToListAsync();
+            var ids = matches.Select(t => t.Id).ToArray();
+            var properties = await _boma.Leases.AsNoTracking()
+                .Where(l => ids.Contains(l.TenantId))
+                .OrderByDescending(l => l.IsActive).ThenByDescending(l => l.StartDate)
+                .Select(l => new { l.TenantId, PropertyName = l.Unit.Property.Name })
+                .ToListAsync();
+            var propertyByTenant = properties.GroupBy(x => x.TenantId)
+                .ToDictionary(g => g.Key, g => g.First().PropertyName);
+            return Json(matches.Select(t => new
+            {
+                t.Id,
+                t.Name,
+                t.Phone,
+                t.NationalId,
+                Property = propertyByTenant.GetValueOrDefault(t.Id)
+            }));
         }
 
         [HttpGet]

@@ -1,11 +1,11 @@
 @model BomaFiti.Models.AddTeamMemberViewModel
 @{
-    ViewData["Title"] = "Add Team Member";
+    ViewData["Title"] = "Add Staff";
     var matrix = (BomaFiti.Models.PermissionMatrixViewModel)ViewBag.Matrix;
 }
 
 <div class="panel" style="max-width:720px;">
-    <h3 style="margin-bottom:18px;">Add a Team Member</h3>
+    <h3 style="margin-bottom:18px;">Add Staff</h3>
 
     <form asp-action="Add" method="post">
         @Html.AntiForgeryToken()
@@ -23,13 +23,35 @@
         </div>
 
         <div class="form-group">
+            <label>Property access</label>
+            <p class="field-hint">Staff can only view records from the properties selected here. Property managers can be assigned several properties and switch between them.</p>
+            <label class="form-check"><input asp-for="AllPropertiesAccess" id="allPropertiesAccess" /><span>Access all company properties</span></label>
+            <div id="propertyList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:10px;">
+                @foreach (var property in Model.AvailableProperties)
+                {
+                    <label class="form-check"><input type="checkbox" name="SelectedPropertyIds" value="@property.Id" checked="@(Model.SelectedPropertyIds.Contains(property.Id))" /><span>@property.Name</span></label>
+                }
+            </div>
+            @if (Model.AvailableProperties.Count == 0) { <span class="field-hint">Create a property before adding staff.</span> }
+        </div>
+
+        <div class="form-group">
             <label asp-for="Email"></label>
             <input asp-for="Email" class="form-control" />
         </div>
 
         <div class="form-group">
             <label asp-for="PhoneNumber"></label>
-            <input asp-for="PhoneNumber" class="form-control" placeholder="e.g. 0712345678" type="tel" />
+            <input asp-for="PhoneNumber" class="form-control" placeholder="e.g. 0712345678" type="tel" required />
+            <span asp-validation-for="PhoneNumber" class="invalid-feedback"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="JobTitle"></label>
+            <input asp-for="JobTitle" class="form-control" list="bomaRoleSuggestions" placeholder="e.g. Caretaker or Property Manager" />
+            <datalist id="bomaRoleSuggestions"><option value="Landlord"></option><option value="Property Manager"></option><option value="Caretaker"></option><option value="Security"></option><option value="Accountant"></option></datalist>
+            <span class="field-hint">This labels the team member. Set actual permissions and property access below.</span>
+            <span asp-validation-for="JobTitle" class="invalid-feedback"></span>
         </div>
 
         <div class="form-group">
@@ -43,9 +65,17 @@
         </div>
 
         <button type="submit" class="btn btn-primary" style="margin-top:14px;">
-            <i class="bi bi-person-plus-fill"></i> Create Account
+                <i class="bi bi-person-plus-fill"></i> Add Staff
         </button>
     </form>
 
-    <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Team</a></p>
+    <p style="margin-top:20px;"><a asp-action="Index" class="back-link"><i class="bi bi-arrow-left"></i> Back to Staff</a></p>
 </div>
+
+<script>
+    const allAccess = document.getElementById('allPropertiesAccess');
+    const propertyList = document.getElementById('propertyList');
+    function toggleProperties() { propertyList.hidden = allAccess.checked; }
+    allAccess.addEventListener('change', toggleProperties);
+    toggleProperties();
+</script>

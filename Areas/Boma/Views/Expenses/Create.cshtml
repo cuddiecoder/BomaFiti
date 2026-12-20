@@ -1,0 +1,21 @@
+@model Trustline.Boma.Models.PropertyExpense
+@{
+    ViewData["Title"] = "Record Expense";
+    var properties = (List<Trustline.Boma.Models.Property>)ViewBag.Properties;
+    var blocks = (List<BomaFiti.Areas.Boma.Controllers.ExpenseBlockOption>)ViewBag.Blocks;
+}
+<div class="panel panel-accent panel-md">
+    <div class="panel-head"><div><h3>Record property expense</h3><p>Every expense is submitted for owner approval before it can be marked paid.</p></div></div>
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
+        <div class="form-row">
+            <div class="form-group"><label asp-for="PropertyId">Property</label><select asp-for="PropertyId" class="form-control"><option value="">Select property</option>@foreach (var p in properties) { <option value="@p.Id">@p.Name</option> }</select><span asp-validation-for="PropertyId" class="invalid-feedback"></span></div>
+            <div class="form-group"><label asp-for="BlockId">Block (optional)</label><select asp-for="BlockId" class="form-control"><option value="">Property-wide</option>@foreach (var block in blocks) { <option value="@block.Id">@block.PropertyName · @block.Name</option> }</select><span asp-validation-for="BlockId" class="invalid-feedback"></span></div>
+        </div>
+        <div class="form-group"><label asp-for="Description">Description</label><input asp-for="Description" class="form-control" maxlength="300" required /><span asp-validation-for="Description" class="invalid-feedback"></span></div>
+        <div class="form-row"><div class="form-group"><label asp-for="Category">Category</label><input asp-for="Category" class="form-control" maxlength="50" placeholder="Repairs, utilities, cleaning" /></div><div class="form-group"><label asp-for="Supplier">Supplier</label><input asp-for="Supplier" class="form-control" maxlength="150" /></div></div>
+        <div class="form-row"><div class="form-group"><label asp-for="Amount">Amount (KSh)</label><input asp-for="Amount" type="number" min="0.01" step="0.01" class="form-control" required /><span asp-validation-for="Amount" class="invalid-feedback"></span></div><div class="form-group"><label asp-for="ExpenseDate">Expense date</label><input asp-for="ExpenseDate" type="date" class="form-control" required /><span asp-validation-for="ExpenseDate" class="invalid-feedback"></span></div></div>
+        <button class="btn btn-primary" type="submit">Submit for approval</button><a asp-action="Index" class="btn btn-outline">Cancel</a>
+    </form>
+</div>

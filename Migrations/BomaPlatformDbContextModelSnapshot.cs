@@ -187,6 +187,10 @@ namespace BomaFiti.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("JobTitle")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");
 
@@ -252,8 +256,22 @@ namespace BomaFiti.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("AccountStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("AccountStatusChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AccountStatusReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<string>("LogoUrl")
                         .HasColumnType("text");
@@ -775,6 +793,9 @@ namespace BomaFiti.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CustomSmsGatewaySettingsProtected")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -788,6 +809,11 @@ namespace BomaFiti.Migrations
                     b.Property<string>("SenderId")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("SmsProvider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<decimal>("UnitBalance")
                         .HasColumnType("decimal(18,4)");
@@ -903,6 +929,10 @@ namespace BomaFiti.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("MessageBody")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<int?>("NetworkId")
                         .HasColumnType("integer");
@@ -1601,5 +1631,7 @@ namespace BomaFiti.Migrations
                 });
 #pragma warning restore 612, 618
         }
+
+        internal void BuildTargetModelForMigration(ModelBuilder modelBuilder) => BuildModel(modelBuilder);
     }
 }

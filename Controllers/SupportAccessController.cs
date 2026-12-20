@@ -34,6 +34,11 @@ namespace BomaFiti.Controllers
             {
                 return NotFound();
             }
+            if (!company.IsActive || company.AccountStatus != CompanyAccountStatus.Active)
+            {
+                TempData["StatusMessage"] = "This company is suspended or unsubscribed. Reactivate it before opening support access.";
+                return RedirectToAction("Index", "Companies", new { area = "SuperAdmin" });
+            }
 
             var operatorUser = await _userManager.GetUserAsync(User);
 

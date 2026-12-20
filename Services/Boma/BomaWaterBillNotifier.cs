@@ -36,7 +36,21 @@ public sealed class BomaWaterBillNotifier(BomaDbContext db, ISmsSendService sms,
         var lease = await db.Leases.Include(l => l.Tenant).Include(l => l.Unit).ThenInclude(u => u.Property)
             .FirstOrDefaultAsync(l => l.UnitId == reading.UnitId && l.StartDate <= monthEnd
                 && (l.EndDate == null || l.EndDate >= month), ct);
-        if (lease == null) return new(false, "There is no tenant lease for this unit during the reading month.");
+        if (lease == null)
+        {
+            // A first reading can be recorded for the month before a new tenant
+            // moves in. Keep it unbilled so the next month's rent invoice can
+            // include the usage instead of creating a separate water receivable.
+            var invoiceMonth = new DateTime(month.Year, month.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1);
+            var invoiceMonthEnd = invoiceMonth.AddMonths(1).AddTicks(-1);
+            var incomingLease = await db.Leases.AsNoTracking()
+                .AnyAsync(l => l.UnitId == reading.UnitId && l.IsActive &&
+                    l.StartDate <= invoiceMonthEnd && (l.EndDate == null || l.EndDate >= invoiceMonth), ct);
+            if (incomingLease)
+                return new(true, $"The {month:MMMM yyyy} water usage will be included with rent on the {invoiceMonth:MMMM yyyy} invoice. No separate water bill was sent.");
+
+            return new(false, "There is no tenant lease for this unit during the reading month or the following invoice month.");
+        }
 
         var bill = await db.WaterBills.Include(b => b.Allocations).ThenInclude(a => a.Payment)
             .FirstOrDefaultAsync(b => b.CompanyId == companyId && b.ReadingId == reading.Id, ct);

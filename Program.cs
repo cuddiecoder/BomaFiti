@@ -74,6 +74,7 @@ builder.Services.AddDbContext<BomaDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection"),
         b => b.MigrationsAssembly("BomaFiti")));
+builder.Services.AddScoped<ICurrentPropertyScope, CurrentPropertyScope>();
 
 builder.Services.AddScoped<IInvoiceGenerator, InvoiceGenerator>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
@@ -146,6 +147,7 @@ builder.Services.AddScoped<BomaFiti.Services.IEmailSender,
 // Registered via AddHttpClient so the HttpClient is pooled and its lifetime
 // managed correctly - constructing one per request causes socket exhaustion
 // under load.
+builder.Services.AddSingleton<BomaFiti.Services.Sms.CustomSmsGatewaySettingsProtector>();
 builder.Services.Configure<BomaFiti.Services.Sms.AdvantaSettings>(
     builder.Configuration.GetSection("Advanta"));
 
@@ -229,6 +231,9 @@ app.Use(async (context, next) =>
     context.Response.Headers["X-Frame-Options"] = "DENY";
     context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    var requestPath = context.Request.Path;
+    if (requestPath.StartsWithSegments("/account") || requestPath.StartsWithSegments("/Dashboard") || requestPath.StartsWithSegments("/Boma") || requestPath.StartsWithSegments("/Communications") || requestPath.StartsWithSegments("/SuperAdmin") || requestPath.StartsWithSegments("/Tenant"))
+        context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
     await next();
 });
 app.UseStaticFiles();
@@ -240,6 +245,7 @@ app.UseRouting();
 app.UseSession();
 
 app.UseAuthentication();
+app.UseMiddleware<PropertyScopeMiddleware>();
 app.UseAuthorization();
 
 app.MapControllerRoute(

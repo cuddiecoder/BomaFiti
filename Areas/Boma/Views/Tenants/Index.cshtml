@@ -3,17 +3,60 @@
     ViewData["Title"] = "Tenants";
 }
 
-<form method="get" class="toolbar-row boma-filter-row" style="gap:8px;flex-wrap:wrap">
-    <input type="search" name="q" value="@Context.Request.Query["q"]" placeholder="Name, phone, ID, house" />
+<form method="get" id="tenantFilters" class="toolbar-row boma-filter-row" style="gap:8px;flex-wrap:wrap">
+    <div class="tenant-search-wrap">
+        <input type="search" id="tenantSearch" name="q" value="@Context.Request.Query["q"]" placeholder="Name, phone, ID, house" autocomplete="off" aria-label="Search tenants" aria-controls="tenantSuggestions" aria-expanded="false" />
+        <div id="tenantSuggestions" class="tenant-suggestions" role="listbox" hidden></div>
+    </div>
     <select name="propertyId"><option value="">All properties</option>@foreach (var p in (List<Trustline.Boma.Models.Property>)ViewBag.Properties) { <option value="@p.Id" selected="@(Context.Request.Query["propertyId"] == p.Id.ToString())">@p.Name</option> }</select>
     <select name="unitTypeId"><option value="">All house types</option>@foreach (var t in (List<Trustline.Boma.Models.UnitType>)ViewBag.UnitTypes) { <option value="@t.Id" selected="@(Context.Request.Query["unitTypeId"] == t.Id.ToString())">@t.Name</option> }</select>
-    <select name="status"><option value="">All statuses</option><option value="active">Active</option><option value="notice">Notice given</option><option value="ended">Ended / former</option></select>
-    <select name="allocated"><option value="">Any allocation</option><option value="yes">Allocated</option><option value="no">Not allocated</option></select>
-    <select name="arrears"><option value="">Any balance</option><option value="yes">Has arrears</option><option value="no">No arrears</option></select>
+    <select name="status"><option value="">All statuses</option><option value="active" selected="@(Context.Request.Query["status"] == "active")">Active</option><option value="notice" selected="@(Context.Request.Query["status"] == "notice")">Notice given</option><option value="ended" selected="@(Context.Request.Query["status"] == "ended")">Ended / former</option></select>
+    <select name="allocated"><option value="">Any allocation</option><option value="yes" selected="@(Context.Request.Query["allocated"] == "yes")">Allocated</option><option value="no" selected="@(Context.Request.Query["allocated"] == "no")">Not allocated</option></select>
+    <select name="arrears"><option value="">Any balance</option><option value="yes" selected="@(Context.Request.Query["arrears"] == "yes")">Has arrears</option><option value="no" selected="@(Context.Request.Query["arrears"] == "no")">No arrears</option></select>
     <label>Lease end from <input type="date" name="endFrom" value="@Context.Request.Query["endFrom"]" /></label><label>to <input type="date" name="endTo" value="@Context.Request.Query["endTo"]" /></label>
     <button class="btn btn-primary btn-sm">Apply</button><a asp-action="Index" data-clear-boma-filters class="btn btn-outline btn-sm">Clear</a>
     <select name="sort"><option value="">Name A–Z</option><option value="desc" selected="@(Context.Request.Query["sort"] == "desc")">Name Z–A</option></select>
 </form>
+<style>
+    .tenant-search-wrap{position:relative;width:220px;min-width:220px;flex:0 1 220px}.tenant-search-wrap input[type="search"]{display:block;box-sizing:border-box;width:100%;min-height:40px;padding:8px 36px 8px 11px;border:1px solid var(--border,#dce4ee);border-radius:9px;background:#fff;color:var(--text,#243247);font:13px var(--font-body,Arial,sans-serif);line-height:1.3;box-shadow:none;appearance:none;-webkit-appearance:none}.tenant-search-wrap input[type="search"]:focus{outline:none;border-color:var(--primary,#0b3d91);box-shadow:0 0 0 3px rgba(40,99,176,.12)}.tenant-suggestions{position:absolute;z-index:30;top:calc(100% + 5px);left:0;right:0;background:#fff;border:1px solid #d7e1ed;border-radius:10px;box-shadow:0 12px 28px #0b24401c;overflow:hidden}.tenant-suggestions button{display:block;width:100%;border:0;background:#fff;text-align:left;padding:11px 14px;color:#142d4c}.tenant-suggestions button:hover,.tenant-suggestions button:focus{background:#eef6ff}.tenant-suggestions strong{display:block}.tenant-suggestions small{color:#64748b}
+</style>
+<script>
+(() => {
+    const form = document.getElementById('tenantFilters');
+    const input = document.getElementById('tenantSearch');
+    const list = document.getElementById('tenantSuggestions');
+    if (!form || !input || !list) return;
+    let timer; let request;
+    const close = () => { list.hidden = true; list.replaceChildren(); input.setAttribute('aria-expanded', 'false'); };
+    input.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        const query = input.value.trim();
+        if (query.length < 2) { close(); return; }
+        timer = setTimeout(async () => {
+            if (request) request.abort();
+            request = new AbortController();
+            try {
+                const response = await fetch('@Url.Action("Suggest", "Tenants", new { area = "Boma" })?q=' + encodeURIComponent(query), { signal: request.signal });
+                if (!response.ok) return close();
+                const matches = await response.json();
+                list.replaceChildren();
+                for (const tenant of matches) {
+                    const button = document.createElement('button'); button.type = 'button'; button.setAttribute('role', 'option');
+                    const name = document.createElement('strong'); name.textContent = tenant.name;
+                    const detail = document.createElement('small'); detail.textContent = [tenant.phone, tenant.property].filter(Boolean).join(' · ') || 'No property allocation';
+                    button.append(name, detail);
+                    button.addEventListener('click', () => { input.value = tenant.name; form.requestSubmit(); });
+                    list.append(button);
+                }
+                list.hidden = matches.length === 0;
+                input.setAttribute('aria-expanded', String(matches.length > 0));
+            } catch (error) { if (error.name !== 'AbortError') close(); }
+        }, 220);
+    });
+    document.addEventListener('click', event => { if (!event.target.closest('.tenant-search-wrap')) close(); });
+})();
+</script>
 
 @functions {
     static string Initials(string name)
@@ -78,6 +121,7 @@ else
                 <tr>
                     <th>Tenant</th>
                     <th>Allocation</th>
+                    <th>Property</th>
                     <th>Phone</th>
                     <th>Email</th>
                     <th>Actions</th>
@@ -101,6 +145,7 @@ else
                             </div>
                         </td>
                         <td>@(((List<int>)ViewBag.AllocatedIds).Contains(t.Id) ? "Allocated" : "Not allocated")</td>
+                        <td>@(((Dictionary<int, string>)ViewBag.TenantProperties).TryGetValue(t.Id, out var tenantProperty) ? tenantProperty : "—")</td>
                         <td>
                             @if (!string.IsNullOrWhiteSpace(t.Phone))
                             {

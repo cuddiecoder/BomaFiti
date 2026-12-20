@@ -17,7 +17,7 @@ namespace BomaFiti.Areas.Communications.Controllers
     /// Bulk SMS UI for a tenant company.
     ///
     /// ACCESS CONTROL - note the policy on the class:
-    /// [Authorize(Policy = "ModuleAccess:communications")] enforces BOTH
+    /// [Authorize(Policy = "ModuleAccess:boma")] enforces BOTH
     /// layers in one attribute: the company must have Communications enabled,
     /// AND the specific signed-in user must have been granted it (unless they
     /// are an Owner, who gets everything their company has). A SuperAdmin
@@ -33,7 +33,7 @@ namespace BomaFiti.Areas.Communications.Controllers
     /// anyone send SMS billed to another tenant.
     /// </summary>
     [Area("Communications")]
-    [Authorize(Policy = "ModuleAccess:communications")]
+    [Authorize(Policy = "ModuleAccess:boma")]
     public class SmsController : Controller
     {
         private readonly BomaPlatformDbContext _db;
@@ -43,6 +43,7 @@ namespace BomaFiti.Areas.Communications.Controllers
         private readonly IAdvantaSmsClient _gateway;
         private readonly ICurrentCompanyContext _companyContext;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly CustomSmsGatewaySettingsProtector _customSettingsProtector;
 
         public SmsController(
             BomaPlatformDbContext db,
@@ -51,7 +52,8 @@ namespace BomaFiti.Areas.Communications.Controllers
             IRecipientResolver recipientResolver,
             IAdvantaSmsClient gateway,
             ICurrentCompanyContext companyContext,
-            UserManager<ApplicationUser> userManager)
+            UserManager<ApplicationUser> userManager,
+            CustomSmsGatewaySettingsProtector customSettingsProtector)
         {
             _db = db;
             _smsService = smsService;
@@ -60,6 +62,7 @@ namespace BomaFiti.Areas.Communications.Controllers
             _gateway = gateway;
             _companyContext = companyContext;
             _userManager = userManager;
+            _customSettingsProtector = customSettingsProtector;
         }
 
         /// <summary>
@@ -152,7 +155,7 @@ namespace BomaFiti.Areas.Communications.Controllers
         // ==================== SINGLE ====================
 
         [HttpGet]
-        [Authorize(Policy = "AreaAccess:communications:send-single")]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
         public async Task<IActionResult> SendSingle()
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
@@ -169,7 +172,7 @@ namespace BomaFiti.Areas.Communications.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Policy = "AreaAccess:communications:send-single")]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
         public async Task<IActionResult> SendSingle(SendSingleSmsViewModel model, CancellationToken cancellationToken)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
@@ -224,7 +227,7 @@ namespace BomaFiti.Areas.Communications.Controllers
         // ==================== BULK ====================
 
         [HttpGet]
-        [Authorize(Policy = "AreaAccess:communications:send-bulk")]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
         public async Task<IActionResult> SendBulk()
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
@@ -239,9 +242,44 @@ namespace BomaFiti.Areas.Communications.Controllers
             });
         }
 
+        /// <summary>
+        /// Live estimate for the bulk composer. It only reads the active
+        /// company's cached balance and never creates a campaign or changes
+        /// SMS settings. The recipient list is normalized with the same
+        /// server rules as the eventual send.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Policy = "AreaAccess:communications:send-bulk")]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
+        public async Task<IActionResult> Estimate(
+            [FromForm] string? message,
+            [FromForm] string? recipients,
+            CancellationToken cancellationToken)
+        {
+            var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
+            if (companyId == null) return Forbid();
+
+            var rawRecipients = (recipients ?? string.Empty).Split(
+                new[] { ',', ';', '\n', '\r', '\t', ' ' },
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var estimate = await _smsService.EstimateAsync(companyId.Value, message, rawRecipients);
+
+            return Json(new
+            {
+                validRecipients = estimate.ValidRecipients,
+                invalidRecipients = estimate.InvalidRecipients,
+                segments = estimate.SegmentsPerRecipient,
+                encoding = estimate.Encoding.ToString(),
+                characters = estimate.CharacterCount,
+                totalUnits = estimate.TotalUnits,
+                balance = estimate.CurrentBalance,
+                sufficient = estimate.HasSufficientBalance
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
         public async Task<IActionResult> SendBulk(SendSmsViewModel model, CancellationToken cancellationToken)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
@@ -305,7 +343,7 @@ namespace BomaFiti.Areas.Communications.Controllers
         // ==================== GROUP ====================
 
         [HttpGet]
-        [Authorize(Policy = "AreaAccess:communications:send-group")]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
         public async Task<IActionResult> SendGroup(CancellationToken cancellationToken)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
@@ -323,7 +361,7 @@ namespace BomaFiti.Areas.Communications.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Policy = "AreaAccess:communications:send-group")]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
         public async Task<IActionResult> SendGroup(SendGroupSmsViewModel model, CancellationToken cancellationToken)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
@@ -399,7 +437,7 @@ namespace BomaFiti.Areas.Communications.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Policy = "AreaAccess:communications:send-group")]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
         public async Task<IActionResult> EstimateGroup(
             [FromForm] string? message,
             [FromForm] List<string>? groupKeys,
@@ -430,7 +468,7 @@ namespace BomaFiti.Areas.Communications.Controllers
         /// <summary>
         /// Outbox: every campaign this company has sent.
         /// </summary>
-        [Authorize(Policy = "AreaAccess:communications:outbox")]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
         public async Task<IActionResult> Outbox()
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
@@ -447,6 +485,116 @@ namespace BomaFiti.Areas.Communications.Controllers
             return View(campaigns);
         }
 
+        [HttpGet]
+        public IActionResult Send() => RedirectToAction("Index", "SelectedSms");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
+        public async Task<IActionResult> Resend(int campaignId, List<long>? messageIds, CancellationToken cancellationToken)
+        {
+            var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
+            if (companyId == null) return Forbid();
+
+            var selectedIds = (messageIds ?? new List<long>()).Distinct().Take(1000).ToList();
+            var campaign = await _db.SmsCampaigns.AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == campaignId && c.CompanyId == companyId, cancellationToken);
+            if (campaign == null) return NotFound();
+            if (selectedIds.Count == 0)
+            {
+                TempData["StatusMessage"] = "Select at least one failed recipient to resend.";
+                return RedirectToAction(nameof(Campaign), new { id = campaignId, failedOnly = true });
+            }
+
+            var failedMessages = await _db.SmsMessages.AsNoTracking()
+                .Where(m => m.SmsCampaignId == campaignId && m.CompanyId == companyId
+                    && selectedIds.Contains(m.Id)
+                    && (m.Status == SmsDeliveryStatus.Rejected || m.Status == SmsDeliveryStatus.Failed))
+                .ToListAsync(cancellationToken);
+            if (failedMessages.Count != selectedIds.Count)
+            {
+                TempData["StatusMessage"] = "Only failed or rejected messages from this campaign can be resent. Refresh the failed list and try again.";
+                return RedirectToAction(nameof(Campaign), new { id = campaignId, failedOnly = true });
+            }
+
+            var messages = failedMessages.Select(m => new CustomMessage(
+                m.Mobile, m.MessageBody ?? campaign.Message, (int)Math.Min(m.Id, int.MaxValue))).ToList();
+            var actor = await _userManager.GetUserAsync(User);
+            var resendName = $"Resend: {campaign.Name ?? $"Campaign #{campaign.Id}"}";
+            if (resendName.Length > 200) resendName = resendName[..200];
+            var result = await _smsService.SendCustomAsync(
+                companyId.Value, actor?.Id, messages,
+                resendName,
+                cancellationToken);
+
+            TempData["StatusMessage"] = result.Success
+                ? $"Resend created as campaign #{result.Campaign!.Id}: {result.AcceptedCount} accepted, {result.RejectedCount} rejected."
+                : $"Resend did not complete: {result.Error ?? "The gateway accepted no messages."}";
+            return RedirectToAction(nameof(Campaign), new { id = campaignId, failedOnly = true });
+        }
+
+        /// <summary>Searches recent recipient outcomes for this company only.</summary>
+        [Authorize(Policy = "AreaAccess:boma:communications")]
+        public async Task<IActionResult> Logs(DateTime? from, DateTime? to, string? status, string? search, int page = 1, CancellationToken cancellationToken = default)
+        {
+            var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
+            if (companyId == null) return Forbid();
+
+            var today = DateTime.UtcNow.Date;
+            var start = (from ?? today.AddDays(-30)).Date;
+            var end = (to ?? today).Date;
+            if (end < start) (start, end) = (end, start);
+            end = end.AddDays(1); // inclusive end date in the date filter
+            search = string.IsNullOrWhiteSpace(search) ? null : search.Trim()[..Math.Min(search.Trim().Length, 100)];
+
+            var query = _db.SmsMessages.AsNoTracking()
+                .Include(m => m.Campaign)
+                .Where(m => m.CompanyId == companyId && m.CreatedAtUtc >= start && m.CreatedAtUtc < end);
+
+            if (Enum.TryParse<SmsDeliveryStatus>(status, true, out var parsedStatus) && Enum.IsDefined(parsedStatus))
+                query = query.Where(m => m.Status == parsedStatus);
+            else
+                status = null;
+
+            if (search != null)
+                query = query.Where(m => m.Mobile.Contains(search)
+                    || (m.GatewayMessageId != null && m.GatewayMessageId.Contains(search))
+                    || (m.ResponseDescription != null && m.ResponseDescription.Contains(search))
+                    || (m.Campaign.Name != null && m.Campaign.Name.Contains(search)));
+
+            const int pageSize = 50;
+            var total = await query.CountAsync(cancellationToken);
+            var pageCount = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+            page = Math.Clamp(page, 1, pageCount);
+            var messages = await query.OrderByDescending(m => m.CreatedAtUtc)
+                .ThenByDescending(m => m.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            // Whole-request failures may have no recipient rows, so show them separately.
+            var failedCampaigns = await _db.SmsCampaigns.AsNoTracking()
+                .Where(c => c.CompanyId == companyId && c.CreatedAtUtc >= start && c.CreatedAtUtc < end
+                    && c.Status == SmsCampaignStatus.Failed && !c.Messages.Any())
+                .OrderByDescending(c => c.CreatedAtUtc)
+                .Take(20)
+                .ToListAsync(cancellationToken);
+
+            await LoadAccountAsync(companyId.Value);
+            return View(new SmsLogsViewModel
+            {
+                From = start,
+                To = end.AddDays(-1),
+                Status = status,
+                Search = search,
+                Page = page,
+                PageSize = pageSize,
+                TotalRows = total,
+                Messages = messages,
+                FailedCampaigns = failedCampaigns
+            });
+        }
+
         /// <summary>
         /// Polls Advanta for delivery reports on a campaign's messages.
         ///
@@ -461,7 +609,7 @@ namespace BomaFiti.Areas.Communications.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Policy = "AreaAccess:communications:outbox")]
+        [Authorize(Policy = "AreaAccess:boma:communications")]
         public async Task<IActionResult> CheckDelivery(int id, CancellationToken cancellationToken)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
@@ -496,8 +644,7 @@ namespace BomaFiti.Areas.Communications.Controllers
                 return RedirectToAction(nameof(Campaign), new { id });
             }
 
-            var credentials = new AdvantaCredentials(account.AdvantaApiKey, account.AdvantaPartnerId,
-                account.AdvantaBaseUrl);
+            var credentials = SmsGatewayAccountCredentials.Create(account, _customSettingsProtector);
 
             var updated = 0;
             var stillWaiting = 0;
@@ -553,8 +700,8 @@ namespace BomaFiti.Areas.Communications.Controllers
         /// <summary>
         /// Detail view for one campaign, including per-recipient outcomes.
         /// </summary>
-        [Authorize(Policy = "AreaAccess:communications:outbox")]
-        public async Task<IActionResult> Campaign(int id)
+        [Authorize(Policy = "AreaAccess:boma:communications")]
+        public async Task<IActionResult> Campaign(int id, bool failedOnly = false)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
             if (companyId == null) return Forbid();
@@ -569,6 +716,8 @@ namespace BomaFiti.Areas.Communications.Controllers
                 .FirstOrDefaultAsync(c => c.Id == id && c.CompanyId == companyId);
 
             if (campaign == null) return NotFound();
+
+            ViewBag.FailedOnly = failedOnly;
 
             return View(campaign);
         }

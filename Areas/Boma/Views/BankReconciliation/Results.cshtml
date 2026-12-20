@@ -1,0 +1,4 @@
+@model BomaFiti.Models.BankStatementImportResultViewModel
+@{ ViewData["Title"] = "Bank Import Results"; var posted=Model.Rows.Count(x=>x.Success); }
+<div class="module-hero boma"><div class="module-hero-text"><span class="tag">Bank import</span><h1>Import results</h1><p>@posted of @Model.Rows.Count transaction(s) posted. Review any errors and re-import only the affected rows.</p></div><a asp-action="Import" class="btn btn-light">Import another statement</a><a asp-controller="Payments" asp-action="Index" class="btn btn-outline">View payments</a></div>
+<div class="data-table-wrap data-table-wrap-accent"><table class="data-table"><thead><tr><th>Row</th><th>Bank reference</th><th>Result</th></tr></thead><tbody>@foreach(var r in Model.Rows){<tr><td>@r.RowNumber</td><td>@r.Reference</td><td><span class="badge @(r.Success?"success":"danger")">@(r.Success?"Posted":"Not posted")</span><span class="cell-sub">@r.Message</span></td></tr>}</tbody></table></div>

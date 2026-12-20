@@ -1,132 +1,247 @@
 @using BomaFiti.Authorization
 @inject IPermissionService Permissions
-@model List<BomaFiti.Models.Company>
+@model BomaFiti.Models.CompanyDirectoryViewModel
 @{
     ViewData["Title"] = "Companies";
-    var userCounts = ViewBag.UserCounts as Dictionary<int, int> ?? new Dictionary<int, int>();
-
     var isSuperAdmin = User.IsInRole(BomaFiti.Models.AppRoles.SuperAdmin);
-
-    // Write is needed to onboard a landlord company. Deactivate
-    // and Reactivate are SuperAdmin only, whatever a platform admin is granted.
-    var canWrite = isSuperAdmin
-        || await Permissions.HasAccessAsync(User, PermissionCatalogue.ConsoleKey, "companies", AccessLevels.Write);
+    var canWrite = isSuperAdmin || await Permissions.HasAccessAsync(User, PermissionCatalogue.ConsoleKey, "companies", AccessLevels.Write);
 }
+
+<style>
+    .company-filters { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin:0 0 18px; }
+    .company-filter { min-width:170px; flex:1; }
+    .company-search-wrap { position:relative; flex:2; min-width:260px; }
+    .company-suggestions { position:absolute; z-index:20; top:100%; left:0; right:0; background:#fff; border:1px solid var(--border); border-radius:10px; box-shadow:0 12px 30px #0b1d3520; max-height:260px; overflow:auto; }
+    .company-suggestions button { display:block; width:100%; border:0; background:#fff; padding:10px 12px; text-align:left; color:var(--text); }
+    .company-suggestions button:hover,.company-suggestions button:focus { background:#f1f6ff; }
+    .company-suggestions small { display:block; color:var(--text-light); }
+    .company-table { min-width:1100px; }
+    .company-table td { vertical-align:top; }
+    .company-actions { position:relative; }
+    .company-actions summary { list-style:none; cursor:pointer; white-space:nowrap; }
+    .company-actions summary::-webkit-details-marker { display:none; }
+    .company-action-menu { position:fixed; z-index:9999; width:245px; max-width:calc(100vw - 24px); max-height:calc(100vh - 24px); overflow-y:auto; padding:8px; background:white; border:1px solid var(--border); border-radius:12px; box-shadow:0 12px 30px #0b1d3525; }
+    .company-action-menu a,.company-action-menu button { display:block; width:100%; border:0; background:transparent; text-align:left; padding:9px 10px; color:var(--text); text-decoration:none; border-radius:7px; font:inherit; cursor:pointer; }
+    .company-action-menu a:hover,.company-action-menu button:hover { background:#f2f6fc; }
+    .company-action-menu form { margin:0; }
+    .company-actions[open] { z-index:16; }
+    .company-select { width:18px; height:18px; }
+    .company-bulk-panel { display:flex; align-items:end; gap:12px; flex-wrap:wrap; padding:14px 16px; border-bottom:1px solid var(--border); background:#f7f9fc; }
+    .company-bulk-panel[hidden] { display:none; }
+    .company-bulk-control { min-width:220px; }
+    .company-bulk-summary { margin-right:auto; color:var(--text-light); font-size:13px; }
+</style>
 
 @if (TempData["StatusMessage"] != null)
 {
     <div class="auth-error-banner" style="background:rgba(10,77,140,.06);border-color:rgba(10,77,140,.2);color:var(--primary-dark);">
-        <i class="bi bi-info-circle-fill"></i>
-        <span>@TempData["StatusMessage"]</span>
+        <i class="bi bi-info-circle-fill"></i><span>@TempData["StatusMessage"]</span>
     </div>
 }
 
 <div class="panel-head" style="margin-bottom:20px;">
-    <div>
-        <h3>Companies @if (!canWrite) { <span class="badge neutral" style="margin-left:8px;">View only</span> }</h3>
-        <p>Landlord companies, their owner accounts and subscription settings.</p>
-    </div>
-    @if (canWrite)
-    {
-        <a asp-action="Create" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> Onboard a New Company
-        </a>
-    }
+    <div><h3>Companies @if (!canWrite) { <span class="badge neutral" style="margin-left:8px;">View only</span> }</h3>
+    <p>Landlord companies, owner contacts, account status and subscription settings.</p></div>
+    @if (canWrite) { <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Onboard a New Company</a> }
 </div>
 
+<form method="get" asp-action="Index" class="company-filters" id="company-filters">
+    <div class="company-search-wrap">
+        <label for="company-query">Search companies</label>
+        <input class="form-control" id="company-query" name="q" value="@Model.Query" placeholder="Name, slug, phone, email or address" autocomplete="off" />
+        <div id="company-suggestions" class="company-suggestions" hidden></div>
+    </div>
+    <div class="company-filter"><label for="status-filter">Account status</label><select id="status-filter" name="status" class="form-control">
+        <option value="">All statuses</option><option value="active" selected="@(Model.StatusFilter == "active")">Active</option><option value="suspended" selected="@(Model.StatusFilter == "suspended")">Suspended</option><option value="unsubscribed" selected="@(Model.StatusFilter == "unsubscribed")">Unsubscribed</option>
+    </select></div>
+    <div class="company-filter"><label for="cycle-filter">Billing cycle</label><select id="cycle-filter" name="billingCycle" class="form-control">
+        <option value="">All billing cycles</option><option value="none" selected="@(Model.BillingCycleFilter == "none")">Not configured</option>
+        <option value="1" selected="@(Model.BillingCycleFilter == "1")">Monthly</option><option value="2" selected="@(Model.BillingCycleFilter == "2")">Every 2 months</option><option value="3" selected="@(Model.BillingCycleFilter == "3")">Quarterly</option><option value="6" selected="@(Model.BillingCycleFilter == "6")">Every 6 months</option><option value="12" selected="@(Model.BillingCycleFilter == "12")">Annually</option>
+    </select></div>
+    <div class="company-filter"><label for="mode-filter">Billing method</label><select id="mode-filter" name="billingMode" class="form-control">
+        <option value="">All methods</option><option value="FixedMonthly" selected="@(Model.BillingModeFilter == "FixedMonthly")">Fixed amount</option><option value="PerProperty" selected="@(Model.BillingModeFilter == "PerProperty")">Per property</option><option value="PerUnit" selected="@(Model.BillingModeFilter == "PerUnit")">Per unit</option><option value="PercentageOfCollectedRent" selected="@(Model.BillingModeFilter == "PercentageOfCollectedRent")">Percentage of rent</option><option value="inactive" selected="@(Model.BillingModeFilter == "inactive")">Billing paused</option>
+    </select></div>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Search</button>
+    <a asp-action="Index" class="btn btn-outline">Clear</a>
+</form>
+
 <div class="data-table-wrap">
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th>Company</th>
-                <th>Status</th>
-                <th>Users</th>
-                <th style="text-align:right;">Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-        @foreach (var c in Model)
-        {
-            var userCount = userCounts.TryGetValue(c.Id, out var count) ? count : 0;
-
-            <tr>
-                <td>
-                    <b>@c.Name</b><br />
-                    <span style="color:var(--text-light);font-size:12px;">@c.Slug</span>
-                </td>
-                <td>
-                    @if (c.IsActive)
-                    {
-                        <span class="badge success">Active</span>
-                    }
-                    else
-                    {
-                        <span class="badge danger">Deactivated</span>
-                    }
-                </td>
-                <td>@userCount</td>
-                <td>
-                    <div class="table-actions">
-                        <form asp-controller="SupportAccess" asp-action="AccessCompany" asp-area="" asp-route-companyId="@c.Id" method="post">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-outline btn-sm">
-                                <i class="bi bi-box-arrow-in-right"></i> Access Company
-                            </button>
-                        </form>
-
-                        @if (isSuperAdmin)
+<div style="padding:12px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);">
+    <label style="display:flex;align-items:center;gap:8px;margin:0;"><input type="checkbox" class="company-select" id="select-all-companies" /> Select all shown</label>
+    <span class="field-hint" style="margin:0;">@Model.Companies.Count company(ies)</span>
+</div>
+@if (isSuperAdmin)
+{
+    <form asp-area="SuperAdmin" asp-controller="Companies" asp-action="BulkUpdate" method="post" id="bulk-company-form">
+        @Html.AntiForgeryToken()
+        <div class="company-bulk-panel" id="company-bulk-panel" hidden>
+            <div class="company-bulk-summary"><strong id="selected-company-count">0</strong> companies selected</div>
+            <div class="company-bulk-control"><label for="bulk-company-action">Bulk action</label><select class="form-control" id="bulk-company-action" name="action" required>
+                <option value="">Choose an action</option><option value="suspend">Suspend</option><option value="reactivate">Reactivate</option><option value="unsubscribe">Unsubscribe</option>
+            </select></div>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Apply to selected</button>
+            <button type="button" class="btn btn-outline" id="clear-company-selection">Clear selection</button>
+            <input type="hidden" name="reason" id="bulk-company-reason" />
+            <div id="bulk-company-ids"></div>
+        </div>
+    </form>
+}
+<table class="data-table company-table">
+    <thead><tr><th>#</th><th>Select</th><th>Actions</th><th>Company details</th><th>Owner contact</th><th>Users</th><th>Billing</th><th>Status</th></tr></thead>
+    <tbody>
+    @for (var i = 0; i < Model.Companies.Count; i++)
+    {
+        var c = Model.Companies[i];
+        var statusLabel = c.AccountStatus == BomaFiti.Models.CompanyAccountStatus.Unsubscribed ? "Unsubscribed" : c.IsActive ? "Active" : "Suspended";
+        <tr id="company-@c.Id" data-company-search="@string.Join(" ", new[] { c.Name, c.Slug, c.Address, c.OwnerName, c.OwnerEmail, c.OwnerPhone }.Where(x => !string.IsNullOrWhiteSpace(x)))">
+            <td>@(i + 1)</td>
+            <td><input type="checkbox" class="company-select company-row-select" data-company-id="@c.Id" aria-label="Select @c.Name" /></td>
+            <td>
+                <details class="company-actions">
+                    <summary class="btn btn-outline btn-sm"><i class="bi bi-three-dots"></i> Actions <i class="bi bi-chevron-down"></i></summary>
+                    <div class="company-action-menu">
+                        @if (c.IsActive)
                         {
-                            <a asp-area="SuperAdmin" asp-controller="Billing" asp-action="Edit" asp-route-companyId="@c.Id" class="btn btn-outline btn-sm">
-                                <i class="bi bi-currency-dollar"></i> Billing
-                            </a>
+                            <form asp-controller="SupportAccess" asp-action="AccessCompany" asp-area="" asp-route-companyId="@c.Id" method="post">@Html.AntiForgeryToken()<button type="submit"><i class="bi bi-box-arrow-in-right"></i> Access company</button></form>
                         }
-
+                        @if (isSuperAdmin) { <a asp-area="SuperAdmin" asp-controller="Billing" asp-action="Edit" asp-route-companyId="@c.Id"><i class="bi bi-receipt"></i> Billing settings</a> }
+                        @if (canWrite) { <a asp-action="EditOwner" asp-route-companyId="@c.Id"><i class="bi bi-person-lines-fill"></i> Edit owner details</a> }
                         @if (isSuperAdmin)
                         {
-                            <form asp-action="ResetPassword" asp-route-companyId="@c.Id" method="post"
-                                  onsubmit="return confirm('Set a new temporary owner password for @c.Name? The current password will stop working immediately.');">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn btn-outline btn-sm">
-                                    <i class="bi bi-key-fill"></i> Reset Owner Password
-                                </button>
-                            </form>
-
-                            if (c.IsActive)
+                            <form asp-action="ResetPassword" asp-route-companyId="@c.Id" method="post" onsubmit="return confirm('Set a new temporary owner password for this company?');">@Html.AntiForgeryToken()<button type="submit"><i class="bi bi-key"></i> Reset owner password</button></form>
+                            @if (c.IsActive)
                             {
-                                <form asp-action="Deactivate" asp-route-id="@c.Id" method="post"
-                                      onsubmit="return confirm('Deactivate @c.Name? Their users will not be able to sign in until reactivated.');">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit" class="btn btn-outline btn-sm" style="color:var(--accent-dark);">
-                                        <i class="bi bi-pause-circle"></i> Deactivate
-                                    </button>
-                                </form>
+                                <form asp-action="Deactivate" asp-route-id="@c.Id" method="post" onsubmit="const reason=prompt('Reason for suspending this company:');if(reason===null)return false;this.querySelector('[name=reason]').value=reason;return confirm('Suspend this company? Its users will be signed out and blocked.');">@Html.AntiForgeryToken()<input type="hidden" name="reason" /><button type="submit"><i class="bi bi-pause-circle"></i> Suspend company</button></form>
+                                <form asp-action="Unsubscribe" asp-route-id="@c.Id" method="post" onsubmit="const reason=prompt('Reason for unsubscribing this company:');if(reason===null)return false;this.querySelector('[name=reason]').value=reason;return confirm('Unsubscribe and disable access?');">@Html.AntiForgeryToken()<input type="hidden" name="reason" /><button type="submit" style="color:var(--danger);"><i class="bi bi-person-x"></i> Unsubscribe</button></form>
                             }
                             else
                             {
-                                <form asp-action="Reactivate" asp-route-id="@c.Id" method="post">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit" class="btn btn-outline btn-sm" style="color:#15803D;">
-                                        <i class="bi bi-play-circle"></i> Reactivate
-                                    </button>
-                                </form>
+                                <form asp-action="Reactivate" asp-route-id="@c.Id" method="post">@Html.AntiForgeryToken()<button type="submit" style="color:#15803d;"><i class="bi bi-play-circle"></i> Reactivate</button></form>
                             }
                         }
                     </div>
-                </td>
-            </tr>
-        }
-        </tbody>
-    </table>
-
-    @if (!Model.Any())
-    {
-        <div class="empty-state">
-            <i class="bi bi-building"></i>
-            <h3>No companies yet</h3>
-            <p>Onboard your first client company to get started.</p>
-        </div>
+                </details>
+            </td>
+            <td><strong>@c.Name</strong><small class="field-hint" style="display:block;">Slug: @c.Slug</small><small class="field-hint" style="display:block;">@(string.IsNullOrWhiteSpace(c.Address) ? "Address not provided" : c.Address)</small></td>
+            <td>@(c.OwnerName ?? "No owner account")<small class="field-hint" style="display:block;">@(c.OwnerEmail ?? "No email")</small><small class="field-hint" style="display:block;">@(c.OwnerPhone ?? "No phone")</small></td>
+            <td>@c.UserCount</td>
+            <td>@(c.HasSubscription ? c.BillingMode?.ToString() : "Not configured")<small class="field-hint" style="display:block;">@(c.HasSubscription ? (c.BillingCycleMonths == 1 ? "Monthly" : $"Every {c.BillingCycleMonths} months") + (c.SubscriptionActive ? " · Active" : " · Paused") : "—")</small></td>
+            <td><span class="badge @(statusLabel == "Active" ? "success" : statusLabel == "Suspended" ? "danger" : "neutral")">@statusLabel</span>@if (!string.IsNullOrWhiteSpace(c.StatusReason)) { <small class="field-hint" style="display:block;max-width:220px;">@c.StatusReason</small> }</td>
+        </tr>
     }
+    </tbody>
+</table>
+@if (!Model.Companies.Any()) { <div class="empty-state"><i class="bi bi-building"></i><h3>No matching companies</h3><p>Change or clear your filters to see more companies.</p></div> }
 </div>
-<a href="/SuperAdmin/Overview" class="back-link">
-    <i class="bi bi-arrow-left"></i> Back to Overview
-</a>
+
+<div id="company-search-index" hidden>
+@foreach (var c in Model.SearchIndex) { <span data-id="@c.Id" data-name="@c.Name" data-search="@string.Join(" ", new[] { c.Name, c.Slug, c.Address, c.OwnerName, c.OwnerEmail, c.OwnerPhone }.Where(x => !string.IsNullOrWhiteSpace(x)))"></span> }
+</div>
+<script>
+(() => {
+    const input = document.getElementById('company-query');
+    const list = document.getElementById('company-suggestions');
+    const all = [...document.querySelectorAll('#company-search-index span')];
+    const close = () => { list.hidden = true; list.replaceChildren(); };
+    input.addEventListener('input', () => {
+        const term = input.value.trim().toLocaleLowerCase();
+        list.replaceChildren();
+        if (term.length < 1) { close(); return; }
+        const matches = all.filter(item => item.dataset.search.toLocaleLowerCase().includes(term)).slice(0, 8);
+        for (const item of matches) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            const title = document.createElement('strong'); title.textContent = item.dataset.name;
+            const details = document.createElement('small'); details.textContent = item.dataset.search;
+            button.append(title, details);
+            button.addEventListener('click', () => {
+                input.value = item.dataset.name;
+                document.getElementById('company-filters').requestSubmit();
+            });
+            list.append(button);
+        }
+        list.hidden = matches.length === 0;
+    });
+    document.addEventListener('click', event => { if (!list.contains(event.target) && event.target !== input) close(); });
+    const selectAll = document.getElementById('select-all-companies');
+    const rowChecks = [...document.querySelectorAll('.company-row-select')];
+    const bulkPanel = document.getElementById('company-bulk-panel');
+    const selectedCount = document.getElementById('selected-company-count');
+    const hiddenIds = document.getElementById('bulk-company-ids');
+    const syncSelection = () => {
+        const selected = rowChecks.filter(box => box.checked);
+        selectAll.checked = rowChecks.length > 0 && selected.length === rowChecks.length;
+        selectAll.indeterminate = selected.length > 0 && selected.length < rowChecks.length;
+        if (bulkPanel) {
+            bulkPanel.hidden = selected.length === 0;
+            selectedCount.textContent = String(selected.length);
+            hiddenIds.replaceChildren(...selected.map(box => {
+                const input = document.createElement('input');
+                input.type = 'hidden'; input.name = 'companyIds'; input.value = box.dataset.companyId;
+                return input;
+            }));
+        }
+    };
+    selectAll.addEventListener('change', () => { rowChecks.forEach(box => box.checked = selectAll.checked); syncSelection(); });
+    rowChecks.forEach(box => box.addEventListener('change', syncSelection));
+    document.getElementById('clear-company-selection')?.addEventListener('click', () => { rowChecks.forEach(box => box.checked = false); syncSelection(); });
+    document.getElementById('bulk-company-form')?.addEventListener('submit', event => {
+        const count = rowChecks.filter(box => box.checked).length;
+        if (!count) { event.preventDefault(); return; }
+        const action = document.getElementById('bulk-company-action').value;
+        const label = { suspend: 'suspend', reactivate: 'reactivate', unsubscribe: 'unsubscribe' }[action];
+        if (!label || !confirm(`Are you sure you want to ${label} ${count} selected compan${count === 1 ? 'y' : 'ies'}?`)) { event.preventDefault(); return; }
+        if (action === 'suspend' || action === 'unsubscribe') {
+            const verb = action === 'suspend' ? 'suspending' : 'unsubscribing';
+            const reason = prompt(`Reason for ${verb} ${count} selected compan${count === 1 ? 'y' : 'ies'}:`);
+            if (reason === null) { event.preventDefault(); return; }
+            document.getElementById('bulk-company-reason').value = reason;
+        }
+    });
+    syncSelection();
+
+    const actionMenus = [...document.querySelectorAll('.company-actions')];
+    const menuByDetails = new Map();
+    let openDetails = null;
+    let openMenu = null;
+    const placeMenu = details => {
+        const menu = menuByDetails.get(details);
+        const summary = details.querySelector('summary');
+        if (!menu || !summary) return;
+        const anchor = summary.getBoundingClientRect();
+        const menuRect = menu.getBoundingClientRect();
+        const left = Math.max(12, Math.min(anchor.right - menuRect.width, window.innerWidth - menuRect.width - 12));
+        const top = anchor.bottom + menuRect.height + 8 <= window.innerHeight - 12
+            ? anchor.bottom + 6
+            : Math.max(12, anchor.top - menuRect.height - 6);
+        menu.style.left = `${left}px`;
+        menu.style.top = `${top}px`;
+    };
+    actionMenus.forEach(details => {
+        const menu = details.querySelector('.company-action-menu');
+        menuByDetails.set(details, menu);
+        details.addEventListener('toggle', () => {
+            if (details.open) {
+                actionMenus.forEach(other => { if (other !== details && other.open) other.open = false; });
+                openDetails = details;
+                openMenu = menu;
+                document.body.append(menu);
+                requestAnimationFrame(() => placeMenu(details));
+            } else {
+                details.append(menu);
+                openDetails = null;
+                openMenu = null;
+            }
+        });
+    });
+    const repositionOpenMenu = () => { if (openDetails) placeMenu(openDetails); };
+    window.addEventListener('resize', repositionOpenMenu);
+    window.addEventListener('scroll', repositionOpenMenu, true);
+    document.addEventListener('click', event => {
+        if (openDetails && !openDetails.contains(event.target) && !openMenu?.contains(event.target))
+            openDetails.open = false;
+    });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && openDetails) openDetails.open = false; });
+})();
+</script>
+<a href="/SuperAdmin/Overview" class="back-link"><i class="bi bi-arrow-left"></i> Back to Overview</a>

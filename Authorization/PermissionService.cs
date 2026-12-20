@@ -76,8 +76,9 @@ namespace BomaFiti.Authorization
                 return false;
             }
 
-            // The operator console belongs to platform staff alone.
-            if (moduleKey == PermissionCatalogue.ConsoleKey)
+            // Operator-console and account areas belong to platform staff;
+            // their access is controlled directly by explicit grants.
+            if (moduleKey is PermissionCatalogue.ConsoleKey or PermissionCatalogue.AccountKey)
             {
                 return isPlatformAdmin
                     && await HasGrantAsync(user.Id, moduleKey, areaKey, level, cancellationToken);
@@ -134,7 +135,9 @@ namespace BomaFiti.Authorization
 
             var added = false;
 
-            foreach (var module in PermissionCatalogue.TenantModules.Prepend(PermissionCatalogue.Console))
+            foreach (var module in PermissionCatalogue.TenantModules
+                         .Prepend(PermissionCatalogue.Console)
+                         .Append(PermissionCatalogue.Account))
             {
                 foreach (var area in module.Areas)
                 {
@@ -145,8 +148,10 @@ namespace BomaFiti.Authorization
                         UserId = userId,
                         ModuleKey = module.Key,
                         AreaKey = area.Key,
-                        CanRead = (area.Offers & AccessLevels.Read) != 0,
-                        CanWrite = false
+                        CanRead = module.Key == PermissionCatalogue.ConsoleKey
+                                  && area.Key is "overview" or "companies" or "billing",
+                        CanWrite = module.Key == PermissionCatalogue.ConsoleKey
+                                   && area.Key == "communications"
                     });
                     added = true;
                 }

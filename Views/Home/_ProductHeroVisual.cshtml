@@ -1,0 +1,53 @@
+@model BomaFiti.Models.PublicProductPageViewModel
+@{
+    var layoutClass = Model.Path switch
+    {
+        "/rental-billing" => "bf-product-billing",
+        "/water-billing" => "bf-product-water",
+        "/property-operations" => "bf-product-operations",
+        _ => "bf-product-portfolio"
+    };
+}
+<div class="bf-product-visual bf-product-visual--@layoutClass" aria-label="Boma Fiti @Model.Eyebrow workspace preview">
+    @if (layoutClass == "bf-product-portfolio")
+    {
+        <div class="bf-editorial-scene bf-portfolio-scene">
+            <div class="bf-scene-heading"><span>YOUR PORTFOLIO, IN VIEW</span><i class="bi bi-three-dots"></i></div>
+            <div class="bf-property-photo"><img src="/images/boma-fiti/apartments.jpg" alt="Modern apartment property" /><span><i class="bi bi-geo-alt-fill"></i> Nairobi &middot; Residential</span></div>
+            <div class="bf-portfolio-stats"><div><small>UNIT RECORDS</small><b>One clear register</b><span>Blocks &middot; units &middot; tenants</span></div><div><small>PROPERTY RECORD</small><b><i class="bi bi-check-circle-fill"></i> Up to date</b><span>Leases and occupancy</span></div></div>
+            <div class="bf-mini-list"><span><i class="bi bi-buildings-fill"></i> Multi-property portfolio</span><b>Organized</b></div>
+            <div class="bf-scene-note"><i class="bi bi-pin-map-fill"></i> Property context, contacts and images together</div>
+        </div>
+    }
+    else if (layoutClass == "bf-product-billing")
+    {
+        <div class="bf-editorial-scene bf-billing-scene">
+            <div class="bf-invoice-top"><span><i class="bi bi-receipt-cutoff"></i> MONTHLY TENANT STATEMENT</span><b>REVIEW READY</b></div>
+            <div class="bf-invoice-title"><small>UNIT B2 &middot; SAMPLE ACCOUNT</small><strong>Charges, clearly itemized.</strong><span>Billing period &middot; December</span></div>
+            <div class="bf-invoice-line"><span><i class="bi bi-house-door"></i> Monthly rent</span><b>KSh 28,000</b></div>
+            <div class="bf-invoice-line"><span><i class="bi bi-stars"></i> Service charge</span><b>KSh 3,500</b></div>
+            <div class="bf-invoice-line"><span><i class="bi bi-car-front"></i> Parking</span><b>KSh 2,000</b></div>
+            <div class="bf-invoice-total"><span>Invoice total</span><b>KSh 33,500</b></div>
+            <div class="bf-scene-note"><i class="bi bi-sliders"></i> Choose the charges that apply to each tenancy</div>
+        </div>
+    }
+    else if (layoutClass == "bf-product-water")
+    {
+        <div class="bf-editorial-scene bf-water-scene">
+            <div class="bf-water-header"><span><i class="bi bi-droplet-half"></i> WATER USAGE &middot; UNIT A4</span><span>READING REVIEW</span></div>
+            <div class="bf-water-main"><div class="bf-water-gauge"><div><b>18.4</b><small>UNITS USED</small></div></div><div class="bf-water-reading"><small>PREVIOUS READING</small><b>1,204.6</b><i class="bi bi-arrow-down"></i><small>CURRENT READING</small><b>1,223.0</b></div></div>
+            <div class="bf-water-rate"><span>Current rate <b>KSh 120 / unit</b></span><strong>KSh 2,208</strong></div>
+            <div class="bf-water-track"><i></i></div><div class="bf-scene-note"><i class="bi bi-shield-check"></i> Dated rates and reviewed readings stay traceable</div>
+        </div>
+    }
+    else
+    {
+        <div class="bf-editorial-scene bf-operations-scene">
+            <div class="bf-ops-heading"><div><small>PROPERTY OPERATIONS</small><b>Work that keeps moving</b></div><span><i class="bi bi-calendar3"></i> TODAY</span></div>
+            <div class="bf-ops-card priority"><span class="bf-ops-icon"><i class="bi bi-wrench-adjustable"></i></span><div><small>MAINTENANCE &middot; BLOCK C</small><b>Kitchen leak inspection</b><span>Assigned to caretaker</span></div><em>IN PROGRESS</em></div>
+            <div class="bf-ops-card"><span class="bf-ops-icon amber"><i class="bi bi-receipt"></i></span><div><small>EXPENSE REVIEW</small><b>Water pump service</b><span>Submitted for approval</span></div><em>REVIEW</em></div>
+            <div class="bf-ops-foot"><span><i class="bi bi-person-check-fill"></i> Clear task ownership</span><span><i class="bi bi-clock-history"></i> Recorded history</span></div>
+            <div class="bf-scene-note"><i class="bi bi-diagram-3"></i> Assign work and follow property expenses</div>
+        </div>
+    }
+</div>

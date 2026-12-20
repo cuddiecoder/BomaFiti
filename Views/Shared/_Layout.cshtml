@@ -1,11 +1,51 @@
-﻿<!DOCTYPE html>
+@inject IConfiguration Configuration
+@{
+    var siteOrigin = (Configuration["SiteBaseUrl"] ?? $"{Context.Request.Scheme}://{Context.Request.Host}").TrimEnd('/');
+    var canonicalPath = ViewData["CanonicalPath"] as string ?? Context.Request.Path.Value;
+    canonicalPath = string.IsNullOrWhiteSpace(canonicalPath) || canonicalPath == "/" ? "/" : canonicalPath.TrimEnd('/');
+    var canonicalUrl = siteOrigin + canonicalPath;
+    var title = ViewData["Title"] as string ?? "Property Management Software in Kenya";
+    var pageTitle = title.Contains("Boma Fiti", StringComparison.OrdinalIgnoreCase) ? title : title + " | Boma Fiti";
+    var pageDescription = ViewData["Description"] as string ?? "Manage rental properties, tenants, leases, rent invoices, payments and water billing with Boma Fiti.";
+    var socialImageUrl = siteOrigin + Url.Content("~/images/boma-fiti-social.jpg");
+    var ogType = ViewData["OgType"] as string ?? "website";
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
+    <script type="application/ld+json">
+    {
+      "@@context": "https://schema.org",
+      "@@type": "Organization",
+      "name": "Trustline Cyber and Cloud Group",
+      "url": "https://trustlinecyber.co.ke",
+      "logo": "https://trustlinecyber.co.ke/images/trustline_logo.png",
+      "areaServed": { "@@type": "Country", "name": "Kenya" }
+    }
+    </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="@ViewData["Description"]" />
+    <meta name="description" content="@pageDescription" />
+    <meta name="author" content="Trustline Cyber &amp; Cloud Group" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <link rel="canonical" href="@canonicalUrl" />
+    <meta property="og:locale" content="en_KE" />
+    <meta property="og:type" content="@ogType" />
+    <meta property="og:site_name" content="Boma Fiti" />
+    <meta property="og:title" content="@pageTitle" />
+    <meta property="og:description" content="@pageDescription" />
+    <meta property="og:url" content="@canonicalUrl" />
+    <meta property="og:image" content="@socialImageUrl" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Boma Fiti property management workspace for rental billing, water and operations" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@pageTitle" />
+    <meta name="twitter:description" content="@pageDescription" />
+    <meta name="twitter:image" content="@socialImageUrl" />
     <meta name="theme-color" content="#071726" />
-    <title>@ViewData["Title"] | Boma Fiti</title>
+    <title>@pageTitle</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -13,17 +53,23 @@
     <link rel="stylesheet" href="~/css/boma-site.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="icon" type="image/png" href="~/images/boma-fiti-logo.png" />
+    @await RenderSectionAsync("Head", required: false)
 </head>
 <body class="bf-site">
     <a class="bf-skip-link" href="#main-content">Skip to content</a>
     <header class="bf-header">
         <div class="container bf-header-inner">
             <a class="bf-brand" href="/" aria-label="Boma Fiti home">
+                <img src="~/images/boma-fiti-logo.png" alt="" width="42" height="42" />
                 <span>Boma <b>Fiti</b></span>
             </a>
-            <nav class="bf-header-nav" aria-label="Main navigation">
-                <a class="bf-header-link" href="/#features">Features</a>
-                <a class="bf-header-link" href="/#how">How it works</a>
+            <button class="bf-menu-toggle" type="button" aria-expanded="false" aria-controls="bf-primary-nav" aria-label="Open navigation"><i class="bi bi-list"></i></button>
+            <nav class="bf-header-nav" id="bf-primary-nav" aria-label="Main navigation">
+                <a class="bf-header-link" href="/property-management-software">Property management</a>
+                <a class="bf-header-link" href="/rental-billing">Rental billing</a>
+                <a class="bf-header-link" href="/water-billing">Water billing</a>
+                <a class="bf-header-link" href="/property-operations">Operations</a>
+                <a class="bf-header-link bf-header-demo" href="/contact?intent=demo#demo-request">Book a demo</a>
                 <a class="bf-header-login" href="/account/login">Sign in <i class="bi bi-arrow-right"></i></a>
             </nav>
         </div>
@@ -32,10 +78,17 @@
         @RenderBody()
     </main>
     <footer class="bf-footer">
-        <div class="container bf-footer-inner">
-            <a class="bf-brand" href="/" aria-label="Boma Fiti home"><span>Boma <b>Fiti</b></span></a>
-            <p>Property management, in good order. <span>Built for Kenya.</span></p>
-            <a href="https://trustlinecyber.co.ke" target="_blank" rel="noopener noreferrer">A Trustline Cyber &amp; Cloud product</a>
+        <div class="container">
+          <div class="bf-footer-grid">
+            <div class="bf-footer-brand">
+              <a class="bf-brand" href="/" aria-label="Boma Fiti home"><img src="~/images/boma-fiti-logo.png" alt="" width="40" height="40" /><span>Boma <b>Fiti</b></span></a>
+              <p>Property management, in good order. A connected workspace for Kenyan property teams.</p>
+              <a href="https://trustlinecyber.co.ke" target="_blank" rel="noopener noreferrer">A Trustline Cyber &amp; Cloud Group product <i class="bi bi-arrow-up-right"></i></a>
+            </div>
+            <div><h2>Explore</h2><a href="/property-management-software">Property management</a><a href="/rental-billing">Rent and charge billing</a><a href="/water-billing">Water billing</a><a href="/property-operations">Property operations</a></div>
+            <div><h2>Company</h2><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/robots.txt">Robots.txt</a><a href="/sitemap.xml">XML sitemap</a></div>
+          </div>
+          <div class="bf-footer-bottom"><span>© @DateTime.UtcNow.Year Trustline Cyber &amp; Cloud Group</span><span>Built for property management in Kenya</span></div>
         </div>
     </footer>
     <script src="~/js/boma-site.js" asp-append-version="true"></script>

@@ -7,99 +7,73 @@ using System.Linq;
 using System.Threading.Tasks;
 using BomaFiti.Data;
 using BomaFiti.Models;
-using Trustline.Boma.Data;
-using Trustline.Boma.Models;
 
 namespace BomaFiti.Areas.SuperAdmin.Controllers
 {
     [Area("SuperAdmin")]
-    [Authorize(Roles = AppRoles.AnyPlatform)]
+    [Authorize(Policy = "AreaAccess:console:overview")]
     public class OverviewController : Controller
     {
         private readonly BomaPlatformDbContext _db;
-        private readonly BomaDbContext _bomaDb;
-
-        public OverviewController(BomaPlatformDbContext db, BomaDbContext bomaDb)
+        public OverviewController(BomaPlatformDbContext db)
         {
             _db = db;
-            _bomaDb = bomaDb;
         }
 
         public async Task<IActionResult> Index()
         {
-            var now = DateTime.UtcNow;
-            var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-            var nextMonth = monthStart.AddMonths(1);
             var landlordCompanies = _db.Companies.Where(company => company.Slug != BomaFiti.Data.Seed.DbSeeder.BomaPlatformCompanySlug);
-            var totalCompanies = await landlordCompanies.CountAsync();
-            var activeCompanies = await landlordCompanies.CountAsync(company => company.IsActive);
-            var companies = await landlordCompanies.AsNoTracking()
+            var companies = await landlordCompanies.AsNoTracking().Include(company => company.Subscription)
                 .OrderByDescending(company => company.CreatedAtUtc)
                 .Select(company => new RecentCompanyItem
                 {
                     Id = company.Id,
                     Name = company.Name,
                     IsActive = company.IsActive,
+                    AccountStatus = company.AccountStatus,
+                    AccountStatusReason = company.AccountStatusReason,
+                    SubscriptionActive = company.Subscription != null && company.Subscription.IsActive,
+                    AutoDisconnected = company.Subscription != null && company.Subscription.AutoDisconnectedAtUtc != null,
                     CreatedAtUtc = company.CreatedAtUtc,
                     TeamMembers = company.Users.Count(user => user.TenantId == null)
                 })
                 .ToListAsync();
             var companyIds = companies.Select(company => company.Id).ToArray();
-
-            var propertyStats = await _bomaDb.Properties.AsNoTracking()
-                .Where(property => companyIds.Contains(property.CompanyId))
-                .GroupBy(property => property.CompanyId)
-                .Select(group => new { CompanyId = group.Key, Total = group.Count(), Active = group.Count(property => property.IsActive) })
-                .ToDictionaryAsync(item => item.CompanyId);
-            var unitStats = await _bomaDb.Units.AsNoTracking()
-                .Where(unit => companyIds.Contains(unit.Property.CompanyId) && unit.Property.IsActive)
-                .GroupBy(unit => unit.Property.CompanyId)
-                .Select(group => new { CompanyId = group.Key, Total = group.Count(), Occupied = group.Count(unit => unit.Status == UnitStatus.Occupied) })
-                .ToDictionaryAsync(item => item.CompanyId);
-            var leaseCounts = await _bomaDb.Leases.AsNoTracking()
-                .Where(lease => lease.IsActive && companyIds.Contains(lease.Unit.Property.CompanyId))
-                .GroupBy(lease => lease.Unit.Property.CompanyId)
-                .Select(group => new { CompanyId = group.Key, Count = group.Count() })
-                .ToDictionaryAsync(item => item.CompanyId, item => item.Count);
-            var balances = await _bomaDb.Invoices.AsNoTracking()
-                .Where(invoice => invoice.Status != InvoiceStatus.Void && companyIds.Contains(invoice.CompanyId) && invoice.TotalAmount > invoice.AmountPaid)
-                .GroupBy(invoice => invoice.CompanyId)
-                .Select(group => new { CompanyId = group.Key, Amount = group.Sum(invoice => invoice.TotalAmount - invoice.AmountPaid) })
-                .ToDictionaryAsync(item => item.CompanyId, item => item.Amount);
-            var collections = await _bomaDb.Payments.AsNoTracking()
-                .Where(payment => payment.Status == PaymentStatus.Posted && payment.ReceivedDate >= monthStart &&
-                    payment.ReceivedDate < nextMonth && companyIds.Contains(payment.CompanyId))
-                .GroupBy(payment => payment.CompanyId)
-                .Select(group => new { CompanyId = group.Key, Amount = group.Sum(payment => payment.Amount) })
-                .ToDictionaryAsync(item => item.CompanyId, item => item.Amount);
-
+            var invoices = await _db.CompanySubscriptionInvoices.AsNoTracking()
+                .Where(invoice => companyIds.Contains(invoice.CompanyId)).ToListAsync();
+            var invoicesByCompany = invoices.GroupBy(invoice => invoice.CompanyId)
+                .ToDictionary(group => group.Key, group => group.ToList());
             foreach (var company in companies)
             {
-                propertyStats.TryGetValue(company.Id, out var properties);
-                unitStats.TryGetValue(company.Id, out var units);
-                company.Properties = properties?.Total ?? 0;
-                company.ActiveProperties = properties?.Active ?? 0;
-                company.Units = units?.Total ?? 0;
-                company.OccupiedUnits = units?.Occupied ?? 0;
-                company.ActiveLeases = leaseCounts.GetValueOrDefault(company.Id);
-                company.OutstandingBalance = balances.GetValueOrDefault(company.Id);
-                company.CollectionsThisMonth = collections.GetValueOrDefault(company.Id);
+                invoicesByCompany.TryGetValue(company.Id, out var rows);
+                rows ??= new List<CompanySubscriptionInvoice>();
+                company.OutstandingSubscriptionBalance = rows.Sum(invoice => Math.Max(0m, invoice.Amount - invoice.AmountPaid));
+                company.HasOverdueInvoice = rows.Any(invoice => invoice.Amount > invoice.AmountPaid && invoice.DueAtUtc < DateTime.UtcNow);
+                company.HasInvoices = rows.Count > 0;
+                company.HasPartialPayment = rows.Any(invoice => invoice.AmountPaid > 0m && invoice.AmountPaid < invoice.Amount);
+                company.InvoiceStatus = !company.HasInvoices ? "Not invoiced" : company.HasOverdueInvoice ? "Overdue" :
+                    company.OutstandingSubscriptionBalance <= 0m ? "Paid" : company.HasPartialPayment ? "Partially paid" : "Unpaid";
             }
+
+            var activeCompanies = companies.Count(company => company.IsActive && company.AccountStatus == CompanyAccountStatus.Active);
+            var suspendedCompanies = companies.Count(company => company.AccountStatus == CompanyAccountStatus.Suspended ||
+                (company.AccountStatus != CompanyAccountStatus.Unsubscribed && (!company.IsActive || company.AutoDisconnected)));
+            var unsubscribedCompanies = companies.Count(company => company.AccountStatus == CompanyAccountStatus.Unsubscribed);
 
             var model = new SuperAdminOverviewViewModel
             {
-                TotalCompanies = totalCompanies,
+                TotalCompanies = companies.Count,
                 ActiveCompanies = activeCompanies,
-                InactiveCompanies = totalCompanies - activeCompanies,
+                InactiveCompanies = companies.Count(company => !company.IsActive || company.AccountStatus != CompanyAccountStatus.Active),
+                SuspendedCompanies = suspendedCompanies,
+                UnsubscribedCompanies = unsubscribedCompanies,
+                PaidCompanies = companies.Count(company => company.InvoiceStatus == "Paid"),
+                UnpaidCompanies = companies.Count(company => company.InvoiceStatus == "Unpaid"),
+                OverdueCompanies = companies.Count(company => company.InvoiceStatus == "Overdue"),
+                PartiallyPaidCompanies = companies.Count(company => company.InvoiceStatus == "Partially paid"),
+                NotInvoicedCompanies = companies.Count(company => company.InvoiceStatus == "Not invoiced"),
                 TotalUsers = companies.Sum(company => company.TeamMembers),
-                RecentCompanies = companies.Take(6).ToList(),
-                BomaProperties = companies.Sum(company => company.Properties),
-                BomaUnits = companies.Sum(company => company.Units),
-                OccupiedBomaUnits = companies.Sum(company => company.OccupiedUnits),
-                ActiveBomaLeases = companies.Sum(company => company.ActiveLeases),
-                BomaOutstandingBalance = companies.Sum(company => company.OutstandingBalance),
-                BomaCollectionsThisMonth = companies.Sum(company => company.CollectionsThisMonth),
-                CompanyPerformance = companies
+                RecentCompanies = companies
             };
 
             return View(model);
@@ -111,15 +85,15 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         public int TotalCompanies { get; set; }
         public int ActiveCompanies { get; set; }
         public int InactiveCompanies { get; set; }
+        public int SuspendedCompanies { get; set; }
+        public int UnsubscribedCompanies { get; set; }
+        public int PaidCompanies { get; set; }
+        public int UnpaidCompanies { get; set; }
+        public int OverdueCompanies { get; set; }
+        public int PartiallyPaidCompanies { get; set; }
+        public int NotInvoicedCompanies { get; set; }
         public int TotalUsers { get; set; }
-        public int BomaProperties { get; set; }
-        public int BomaUnits { get; set; }
-        public int OccupiedBomaUnits { get; set; }
-        public int ActiveBomaLeases { get; set; }
-        public decimal BomaOutstandingBalance { get; set; }
-        public decimal BomaCollectionsThisMonth { get; set; }
         public List<RecentCompanyItem> RecentCompanies { get; set; } = new();
-        public List<RecentCompanyItem> CompanyPerformance { get; set; } = new();
     }
 
     public class RecentCompanyItem
@@ -127,14 +101,16 @@ namespace BomaFiti.Areas.SuperAdmin.Controllers
         public int Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public bool IsActive { get; set; }
+        public CompanyAccountStatus AccountStatus { get; set; }
+        public string? AccountStatusReason { get; set; }
+        public bool SubscriptionActive { get; set; }
+        public bool AutoDisconnected { get; set; }
         public DateTime CreatedAtUtc { get; set; }
         public int TeamMembers { get; set; }
-        public int Properties { get; set; }
-        public int ActiveProperties { get; set; }
-        public int Units { get; set; }
-        public int OccupiedUnits { get; set; }
-        public int ActiveLeases { get; set; }
-        public decimal OutstandingBalance { get; set; }
-        public decimal CollectionsThisMonth { get; set; }
+        public string InvoiceStatus { get; set; } = "Not invoiced";
+        public bool HasInvoices { get; set; }
+        public bool HasOverdueInvoice { get; set; }
+        public bool HasPartialPayment { get; set; }
+        public decimal OutstandingSubscriptionBalance { get; set; }
     }
 }

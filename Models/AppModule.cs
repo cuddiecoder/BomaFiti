@@ -8,7 +8,7 @@ namespace BomaFiti.Models
         public int Id { get; set; }
 
         [Required, MaxLength(50)]
-        public string Key { get; set; } = string.Empty; // "erp", "communications", "ids", "cyber-academy"
+        public string Key { get; set; } = string.Empty; // "boma" for the core property-management area
 
         [Required, MaxLength(150)]
         public string Name { get; set; } = string.Empty;

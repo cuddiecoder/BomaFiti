@@ -13,7 +13,7 @@ using Trustline.Boma.Models;
 namespace BomaFiti.Areas.SuperAdmin.Controllers;
 
 [Area("SuperAdmin")]
-[Authorize(Roles = AppRoles.AnyPlatform)]
+[Authorize(Policy = "AreaAccess:console:billing")]
 public sealed class BillingController : Controller
 {
     private readonly BomaPlatformDbContext _platform;
@@ -69,7 +69,7 @@ public sealed class BillingController : Controller
             .Select(group => new
             {
                 CompanyId = group.Key,
-                Amount = group.Sum(allocation => allocation.Amount * allocation.Invoice.RentAmount / allocation.Invoice.TotalAmount)
+                Amount = group.Sum(allocation => allocation.Amount * allocation.Invoice!.RentAmount / allocation.Invoice.TotalAmount)
             })
             .ToDictionaryAsync(item => item.CompanyId, item => item.Amount);
 
@@ -288,6 +288,9 @@ public sealed class BillingController : Controller
             if (!stillOwed)
             {
                 subscription.Company.IsActive = true;
+                subscription.Company.AccountStatus = CompanyAccountStatus.Active;
+                subscription.Company.AccountStatusReason = null;
+                subscription.Company.AccountStatusChangedAtUtc = DateTime.UtcNow;
                 subscription.AutoDisconnectedAtUtc = null;
             }
         }

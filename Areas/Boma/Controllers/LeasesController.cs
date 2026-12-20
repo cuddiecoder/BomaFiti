@@ -19,11 +19,13 @@ namespace BomaFiti.Areas.Boma.Controllers
     {
         private readonly BomaDbContext _boma;
         private readonly ICurrentCompanyContext _companyContext;
+        private readonly ICurrentPropertyScope _propertyScope;
 
-        public LeasesController(BomaDbContext boma, ICurrentCompanyContext companyContext)
+        public LeasesController(BomaDbContext boma, ICurrentCompanyContext companyContext, ICurrentPropertyScope propertyScope)
         {
             _boma = boma;
             _companyContext = companyContext;
+            _propertyScope = propertyScope;
         }
 
         public async Task<IActionResult> Index(int? propertyId, int? unitTypeId, string? status)
@@ -48,6 +50,7 @@ namespace BomaFiti.Areas.Boma.Controllers
                 .ToListAsync();
 
             ViewBag.Properties = await _boma.Properties.Where(p => p.CompanyId == companyId && p.IsActive).OrderBy(p => p.Name).ToListAsync();
+            ViewBag.SelectedPropertyId = propertyId;
             ViewBag.UnitTypes = await _boma.UnitTypes.Where(t => t.CompanyId == companyId && (propertyId == null || _boma.Units.Any(u => u.UnitTypeId == t.Id && u.PropertyId == propertyId))).OrderBy(t => t.Name).ToListAsync();
 
             return View(leases);
@@ -87,18 +90,21 @@ namespace BomaFiti.Areas.Boma.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(int? propertyId)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
             if (companyId == null) return Forbid();
 
-            await LoadFormOptionsAsync(companyId.Value);
+            if (propertyId.HasValue && !_propertyScope.PropertyIds.Contains(propertyId.Value)) return Forbid();
+            if (!propertyId.HasValue && _propertyScope.SelectedPropertyId.HasValue) propertyId = _propertyScope.SelectedPropertyId;
+            await LoadFormOptionsAsync(companyId.Value, propertyId);
+            ViewBag.SelectedPropertyId = propertyId;
             return View(new Lease { StartDate = DateTime.UtcNow.Date, BillingDay = 1 });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Lease model)
+        public async Task<IActionResult> Create(Lease model, int propertyId)
         {
             var companyId = await _companyContext.GetEffectiveCompanyIdAsync();
             if (companyId == null) return Forbid();
@@ -106,15 +112,19 @@ namespace BomaFiti.Areas.Boma.Controllers
             ModelState.Remove(nameof(Lease.Unit));
             ModelState.Remove(nameof(Lease.Tenant));
             ModelState.Remove(nameof(Lease.Deposit));
+            ModelState.Remove("propertyId");
+
+            if (!_propertyScope.PropertyIds.Contains(propertyId)) return Forbid();
 
             model.StartDate = DateTime.SpecifyKind(model.StartDate, DateTimeKind.Utc);
             if (model.EndDate != null)
                 model.EndDate = DateTime.SpecifyKind(model.EndDate.Value, DateTimeKind.Utc);
 
             var unitOwned = await _boma.Units
-                .AnyAsync(u => u.Id == model.UnitId && u.Property.CompanyId == companyId);
+                .AnyAsync(u => u.Id == model.UnitId && u.PropertyId == propertyId && u.Property.CompanyId == companyId && u.Status == UnitStatus.Vacant);
             var tenantOwned = await _boma.Tenants
-                .AnyAsync(t => t.Id == model.TenantId && t.CompanyId == companyId);
+                .AnyAsync(t => t.Id == model.TenantId && t.CompanyId == companyId &&
+                    !_boma.Leases.Any(l => l.TenantId == t.Id && l.Unit.PropertyId != propertyId));
 
             if (!unitOwned) ModelState.AddModelError(nameof(model.UnitId), "Select a valid unit.");
             if (!tenantOwned) ModelState.AddModelError(nameof(model.TenantId), "Select a valid tenant.");
@@ -136,7 +146,8 @@ namespace BomaFiti.Areas.Boma.Controllers
 
             if (!ModelState.IsValid)
             {
-                await LoadFormOptionsAsync(companyId.Value);
+                await LoadFormOptionsAsync(companyId.Value, propertyId);
+                ViewBag.SelectedPropertyId = propertyId;
                 return View(model);
             }
 
@@ -235,11 +246,17 @@ namespace BomaFiti.Areas.Boma.Controllers
             return RedirectToAction(nameof(Detail), new { id });
         }
 
-        private async Task LoadFormOptionsAsync(int companyId)
+        private async Task LoadFormOptionsAsync(int companyId, int? propertyId)
         {
+            ViewBag.Properties = await _boma.Properties.AsNoTracking()
+                .Where(p => p.CompanyId == companyId && _propertyScope.PropertyIds.Contains(p.Id))
+                .OrderBy(p => p.Name).ToListAsync();
+
             ViewBag.Tenants = await _boma.Tenants
                 .Where(t => t.CompanyId == companyId
-                         && !_boma.Leases.Any(l => l.TenantId == t.Id && l.IsActive))
+                         && propertyId.HasValue
+                         && !_boma.Leases.Any(l => l.TenantId == t.Id && l.IsActive)
+                         && !_boma.Leases.Any(l => l.TenantId == t.Id && l.Unit.PropertyId != propertyId.Value))
                 .OrderBy(t => t.Name)
                 .ToListAsync();
 
@@ -248,7 +265,8 @@ namespace BomaFiti.Areas.Boma.Controllers
             ViewBag.Units = await _boma.Units
                 .Include(u => u.Property)
                 .Include(u => u.UnitType)
-                .Where(u => u.Property.CompanyId == companyId && u.Status == UnitStatus.Vacant)
+                .Where(u => u.Property.CompanyId == companyId && u.Status == UnitStatus.Vacant &&
+                    propertyId.HasValue && u.PropertyId == propertyId.Value && _propertyScope.PropertyIds.Contains(u.PropertyId))
                 .OrderBy(u => u.Property.Name).ThenBy(u => u.UnitNumber)
                 .ToListAsync();
         }

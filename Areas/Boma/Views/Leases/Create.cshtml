@@ -2,18 +2,40 @@
 @{
     var tenants = (List<Trustline.Boma.Models.Tenant>)ViewBag.Tenants;
     var units = (List<Trustline.Boma.Models.Unit>)ViewBag.Units;
+    var properties = (List<Trustline.Boma.Models.Property>)ViewBag.Properties;
+    int? selectedPropertyId = ViewBag.SelectedPropertyId;
     ViewData["Title"] = "New Lease";
 }
 
 <a asp-action="Index" class="back-link" style="margin:0 0 16px"><i class="bi bi-arrow-left"></i> Back to leases</a>
 
-@if (!tenants.Any())
+<div class="panel panel-md" style="margin-bottom:16px;">
+    <form asp-action="Create" method="get" class="form-row" style="align-items:end;margin:0;">
+        <div class="form-group" style="margin:0;flex:1;">
+            <label for="propertyId" class="form-required">Property</label>
+            <select id="propertyId" name="propertyId" class="form-control" onchange="this.form.submit()">
+                <option value="">-- Choose a property --</option>
+                @foreach (var property in properties)
+                {
+                    <option value="@property.Id" selected="@(selectedPropertyId == property.Id)">@property.Name</option>
+                }
+            </select>
+        </div>
+        <noscript><button class="btn btn-outline" type="submit">Choose</button></noscript>
+    </form>
+</div>
+
+@if (!selectedPropertyId.HasValue)
+{
+    <div class="empty-state"><i class="bi bi-buildings"></i><h3>Choose a property first</h3><p>Tenant and unit choices are kept within one property to prevent accidental cross-property leases.</p></div>
+}
+else if (!tenants.Any())
 {
     <div class="empty-state">
         <i class="bi bi-people"></i>
         <h3>No tenants yet</h3>
         <p>A lease needs a tenant. Add one first, then come back to create the lease.</p>
-        <a asp-controller="Tenants" asp-action="Create" class="btn btn-primary" style="margin-top:20px"><i class="bi bi-person-plus"></i> Add a tenant</a>
+        <a asp-controller="Tenants" asp-action="Create" asp-route-propertyId="@selectedPropertyId" class="btn btn-primary" style="margin-top:20px"><i class="bi bi-person-plus"></i> Add a tenant</a>
     </div>
 }
 else if (!units.Any())
@@ -36,6 +58,7 @@ else
 
         <form asp-action="Create" method="post">
             @Html.AntiForgeryToken()
+            <input type="hidden" name="propertyId" value="@selectedPropertyId" />
             <div asp-validation-summary="ModelOnly" class="auth-error-banner"></div>
 
             <div class="form-section-label">Tenant &amp; unit</div>

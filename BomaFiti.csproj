@@ -31,6 +31,9 @@
     <Compile Remove="Trustline.Audit\**\*.cs;Trustline.Boma\**\*.cs;Trustline.Boma.Tests\**\*.cs" />
     <Content Remove="Trustline.Audit\**\*;Trustline.Boma\**\*;Trustline.Boma.Tests\**\*" />
     <None Remove="Trustline.Audit\**\*;Trustline.Boma\**\*;Trustline.Boma.Tests\**\*" />
+    <Compile Remove="artifacts\**\*.cs" />
+    <Content Remove="artifacts\**\*" />
+    <None Remove="artifacts\**\*" />
   </ItemGroup>
 
 </Project>

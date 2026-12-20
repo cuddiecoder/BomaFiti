@@ -12,8 +12,8 @@
     "SmtpPort": 587,
     "Username": "",
     "Password": "",
-    "FromEmail": "your-verified-sender@example.com",
-    "FromName": "Boma Fiti",
+    "FromEmail": "info@trustlinecyber.co.ke",
+    "FromName": "Trustline Cyber & Cloud Group",
     "UseConsoleFallback": false
   },
   "Advanta": {

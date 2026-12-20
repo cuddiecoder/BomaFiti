@@ -1,0 +1,13 @@
+@model List<Trustline.Boma.Models.PropertyImage>
+@{
+    var property = (Trustline.Boma.Models.Property)ViewBag.Property;
+    ViewData["Title"] = "Property Images";
+}
+<div class="module-hero boma"><div class="module-hero-text"><span class="tag">@property.Name</span><h1>Property images</h1><p>Images are private to authorized users in your company.</p></div><a asp-action="Edit" asp-route-id="@property.Id" class="btn btn-outline">Back to property</a></div>
+@if (TempData["StatusMessage"] is string message) { <div class="auth-error-banner">@message</div> }
+<div class="panel panel-accent panel-md"><div class="panel-head"><div><h3>Upload an image</h3><p>JPEG, PNG, or WebP; up to 3 MB per file.</p></div></div>
+<form asp-action="UploadImage" asp-route-id="@property.Id" method="post" enctype="multipart/form-data">@Html.AntiForgeryToken()<div class="form-group"><label for="image">Image</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" class="form-control" required /></div><div class="form-group"><label for="caption">Caption</label><input id="caption" name="caption" maxlength="160" class="form-control" /></div><button class="btn btn-primary" type="submit"><i class="bi bi-upload"></i> Upload image</button></form></div>
+<div class="property-image-grid">
+@foreach (var image in Model) { <article class="property-image-card"><img src="@Url.Action("Image", new { imageId = image.Id })" alt="@(image.Caption ?? property.Name + " property image")" loading="lazy" /><div><b>@(image.Caption ?? "Property image")</b><span class="cell-sub">@((image.Length / 1024.0).ToString("N0")) KB · @image.CreatedAtUtc.ToString("dd MMM yyyy")</span><form asp-action="DeleteImage" method="post">@Html.AntiForgeryToken()<input type="hidden" name="imageId" value="@image.Id" /><input type="hidden" name="propertyId" value="@property.Id" /><button type="submit" class="btn btn-outline btn-sm" onclick="return confirm('Delete this image?')">Delete</button></form></div></article> }
+@if (Model.Count == 0) { <div class="empty-state"><i class="bi bi-images"></i><h3>No property images</h3><p>Upload the first image above.</p></div> }
+</div>

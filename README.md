@@ -62,7 +62,7 @@ Apply both database migrations against each target environment before launching 
 
 Communication provider details belong to each landlord company.
 
-- **SMS:** Open the company's SMS provider settings from Communications or Boma Billing Settings. Configure the Advanta Partner ID, Sender ID, and API key. The same company SMS account is used for bulk SMS, rent invoices, receipts, reminders and separately sent water bills. SMS sending also requires a funded/active provider account.
+- **SMS:** Open **Company settings > SMS provider**. Advanta is the built-in default; a company can instead configure a custom HTTP/JSON gateway using that provider's endpoints, headers, request templates, and balance response field. The same company SMS account is used for bulk SMS, invoices, receipts, reminders, and water bills. Use the balance connection check before sending.
 - **Email:** Configure the platform SMTP sender in the deployment's secret configuration. Company billing settings choose which invoice, receipt and water-bill email notices are enabled.
 - **WhatsApp:** In the company's Boma Billing Settings, configure its WhatsApp Cloud API access token, Phone Number ID, approved invoice/receipt/water-bill template names, and language. Set the template channel toggles there as well. The access token is stored protected in the database. WhatsApp template messages require approved templates and a valid recipient opt-in.
 
@@ -73,6 +73,8 @@ Water readings are recorded and billed by usage month. Water bills can be sent b
 Use a separate production database (suggested name `bomafiti_prod`) and application role `bomafiti_prod_app`. Store `ConnectionStrings__DefaultConnection`, initial owner seed credentials, SMTP, SMS, M-Pesa, and site URL settings in IIS environment variables or a secret manager. Do not place secrets in `appsettings.json`, source control, or deployment logs. Persist ASP.NET Core Data Protection keys across restarts and deployments so protected company credentials and authentication cookies remain usable.
 
 Production deployment and domain cutover are not part of the local setup. Review the deployment settings and run the local workflows before publishing to IIS.
+
+Property images are stored outside the public web root under `App_Data/property-images` and served only through company-authorized application routes. Production hosts must grant the app write access to this directory, persist it across releases, and include it in backups. A multi-instance deployment should move this storage behind a shared object-storage service before serving uploads from multiple nodes.
 
 ## License
 

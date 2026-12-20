@@ -22,6 +22,35 @@
             <span asp-validation-for="Name" class="invalid-feedback"></span>
         </div>
 
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="PropertyType">Property type</label>
+                <select asp-for="PropertyType" class="form-control">
+                    <option value="">Select type</option><option>Apartment</option><option>Estate</option><option>Commercial</option><option>Villa</option><option>Hotel</option><option>Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label asp-for="Purpose">Purpose</label>
+                <select asp-for="Purpose" class="form-control">
+                    <option value="">Select purpose</option><option value="LongTermRental">Long-term rental</option><option value="ShortStay">Short stay</option><option value="MixedUse">Mixed use</option><option value="OwnerOccupied">Owner occupied</option><option value="Other">Other</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label asp-for="LifecycleStatus">Portfolio status</label>
+                <select asp-for="LifecycleStatus" asp-items="Html.GetEnumSelectList<Trustline.Boma.Models.PropertyLifecycleStatus>()" class="form-control"></select>
+            </div>
+            <div class="form-group">
+                <label>Location pin (optional)</label>
+                <div class="form-row">
+                    <input asp-for="Latitude" class="form-control" type="number" step="any" placeholder="Latitude" />
+                    <input asp-for="Longitude" class="form-control" type="number" step="any" placeholder="Longitude" />
+                </div>
+                <span asp-validation-for="Latitude" class="invalid-feedback"></span><span asp-validation-for="Longitude" class="invalid-feedback"></span>
+            </div>
+        </div>
+
         <div class="form-group">
             <label asp-for="Address">Address</label>
             <input asp-for="Address" class="form-control" placeholder="Street or plot number" autocomplete="off" />
@@ -64,6 +93,10 @@
                 <label asp-for="Town">Town</label>
                 <input asp-for="Town" class="form-control" autocomplete="off" />
                 <span asp-validation-for="Town" class="invalid-feedback"></span>
+            </div>
+            <div class="form-group">
+                <label>Block structure</label>
+                <span class="field-hint">Create the property first, then add blocks and assign units to them.</span>
             </div>
         </div>
 

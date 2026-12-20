@@ -1,0 +1,87 @@
+@model BomaFiti.Models.PublicProductPageViewModel
+@inject IConfiguration Configuration
+@using System.Text.Json
+@{
+    var origin = (Configuration["SiteBaseUrl"] ?? (Context.Request.Scheme + "://" + Context.Request.Host)).TrimEnd('/');
+    var layoutClass = Model.Path switch
+    {
+        "/rental-billing" => "bf-product-billing",
+        "/water-billing" => "bf-product-water",
+        "/property-operations" => "bf-product-operations",
+        _ => "bf-product-portfolio"
+    };
+    var crumbs = new Dictionary<string, object>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "BreadcrumbList",
+        ["itemListElement"] = new object[]
+        {
+            new Dictionary<string, object> { ["@type"] = "ListItem", ["position"] = 1, ["name"] = "Home", ["item"] = origin + "/" },
+            new Dictionary<string, object> { ["@type"] = "ListItem", ["position"] = 2, ["name"] = Model.Headline, ["item"] = origin + Model.Path }
+        }
+    };
+}
+@section Head {
+    <script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(crumbs))</script>
+}
+
+<div class="bf-product-page @layoutClass">
+    @if (layoutClass == "bf-product-portfolio")
+    {
+        <section class="bf-product-hero bf-product-hero--portfolio">
+            <div class="container bf-hero-portfolio-layout">
+                @await Html.PartialAsync("_ProductHeroCopy", Model)
+                @await Html.PartialAsync("_ProductHeroVisual", Model)
+            </div>
+            <div class="container bf-portfolio-proof-strip"><span><i class="bi bi-buildings"></i> Properties</span><i class="bi bi-arrow-right"></i><span><i class="bi bi-grid-3x3-gap"></i> Units and blocks</span><i class="bi bi-arrow-right"></i><span><i class="bi bi-people"></i> Tenancies</span></div>
+        </section>
+    }
+    else if (layoutClass == "bf-product-billing")
+    {
+        <section class="bf-product-hero bf-product-hero--billing">
+            <div class="container bf-hero-billing-layout">
+                <div class="bf-billing-hero-visual">@await Html.PartialAsync("_ProductHeroVisual", Model)<div class="bf-billing-ledger"><span>RENT</span><span>SERVICE</span><span>PARKING</span><span>WATER</span></div></div>
+                @await Html.PartialAsync("_ProductHeroCopy", Model)
+            </div>
+        </section>
+    }
+    else if (layoutClass == "bf-product-water")
+    {
+        <section class="bf-product-hero bf-product-hero--water">
+            <div class="container bf-hero-water-layout">
+                <div class="bf-water-hero-copy">@await Html.PartialAsync("_ProductHeroCopy", Model)</div>
+                <div class="bf-water-hero-visual">@await Html.PartialAsync("_ProductHeroVisual", Model)<span class="bf-water-side-label">READ / REVIEW / BILL</span></div>
+            </div>
+            <div class="bf-water-bottom-line" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        </section>
+    }
+    else
+    {
+        <section class="bf-product-hero bf-product-hero--operations">
+            <div class="container bf-hero-operations-layout">
+                @await Html.PartialAsync("_ProductHeroCopy", Model)
+                <div class="bf-operations-hero-board">@await Html.PartialAsync("_ProductHeroVisual", Model)<div class="bf-operations-flow"><span>Log request</span><i class="bi bi-arrow-right"></i><span>Assign team</span><i class="bi bi-arrow-right"></i><span>Close the loop</span></div></div>
+            </div>
+        </section>
+    }
+
+    <section class="bf-product-benefits" aria-label="Key capabilities"><div class="container bf-benefit-grid">@foreach(var benefit in Model.Benefits){<div><i class="bi bi-check2-circle"></i><span>@benefit</span></div>}</div></section>
+
+    <section class="bf-section bf-product-features">
+        <div class="container">
+            <div class="bf-head"><span class="bf-pill">Designed for day-to-day work</span><h2>Bring the details <span>into focus.</span></h2><p>Keep the records and actions that matter to your team connected, with clear ownership of each step.</p></div>
+            <div class="bf-product-feature-grid">@foreach(var feature in Model.Features){<article class="bf-product-feature"><span class="bf-feature-icon"><i class="bi @feature.Icon"></i></span><h3>@feature.Title</h3><p>@feature.Description</p></article>}</div>
+        </div>
+    </section>
+
+    <section class="bf-section alt bf-product-flow">
+        <div class="container bf-product-flow-grid">
+            <div class="bf-product-flow-intro"><span class="bf-pill"><i class="bi bi-signpost-2"></i> A practical workflow</span><h2>From set-up to <span>follow-through.</span></h2><p>Give your team a consistent sequence for keeping property records current and acting on what needs attention.</p><a href="/rental-billing">Explore rental billing <i class="bi bi-arrow-right"></i></a></div>
+            <div class="bf-product-steps">@for(var i=0;i<Model.Steps.Length;i++){var step=Model.Steps[i];<article class="bf-product-step"><span class="bf-step-number">0@(i+1)</span><div><h3>@step.Title</h3><p>@step.Description</p></div></article>}</div>
+        </div>
+    </section>
+
+    <section class="bf-section bf-product-faq"><div class="container bf-faq-layout"><div><span class="bf-pill">Questions, answered</span><h2>Clear answers for <span>property teams.</span></h2><p>Need to confirm how Boma Fiti fits your portfolio? Talk to the team about your workflow.</p><a class="bf-faq-contact" href="/contact">Ask us a question <i class="bi bi-arrow-right"></i></a></div><div class="bf-product-faq-list">@foreach(var faq in Model.Faqs){<details><summary>@faq.Question<span><i class="bi bi-plus-lg"></i></span></summary><p>@faq.Answer</p></details>}</div></div></section>
+
+    <section class="bf-product-cta"><div class="container"><div><span class="bf-pill">A more connected way to manage</span><h2>Put your property workflow in order.</h2><p>Tell us how you manage your portfolio and we’ll show you the relevant parts of Boma Fiti.</p></div><a href="/contact?intent=demo#demo-request">Book your Boma Fiti demo <i class="bi bi-arrow-up-right"></i></a></div></section>
+</div>

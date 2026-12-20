@@ -13,6 +13,11 @@ namespace BomaFiti.ViewComponents
 {
     public class DashboardSidebarViewComponent : ViewComponent
     {
+        private static readonly HashSet<string> SupportedModuleKeys = new(System.StringComparer.OrdinalIgnoreCase)
+        {
+            "boma"
+        };
+
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly BomaPlatformDbContext _db;
         private readonly ICurrentCompanyContext _companyContext;
@@ -42,6 +47,7 @@ namespace BomaFiti.ViewComponents
             var companyModules = await _db.CompanyModules
                 .Where(cm => cm.CompanyId == companyId)
                 .Select(cm => cm.Module)
+                .Where(module => SupportedModuleKeys.Contains(module.Key))
                 .ToListAsync();
 
             var isSuperAdmin = claimsUser.IsInRole(AppRoles.SuperAdmin);
